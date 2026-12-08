@@ -1899,8 +1899,8 @@ void Space::initSetup()
 	predCorridorSlider->setValue(30);
 	optionsMenu->add(predCorridorSlider);
 
-	optionsMenu->setPosition("50% - 100", "50% - 180");
-	optionsMenu->setSize(200, 360);
+	optionsMenu->setPosition("50% - 100", "50% - 192");
+	optionsMenu->setSize(200, 385);
 
 	// Quit confirmation dialog
 	quitDialog->setSize(200, 80);
