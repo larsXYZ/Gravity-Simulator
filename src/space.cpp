@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <unordered_map>
+#include <unordered_set>
 #include "particles/particle_container.h"
 #include "user_functions.h"
 #include "physics_utils.h"
@@ -201,6 +202,14 @@ std::string Space::dumpState(const sf::View* view) const
 			<< ",\"temp\":" << jsonNum(p.getTemp())
 			<< ",\"fuel\":" << jsonNum(p.getFuel())
 			<< ",\"age\":" << jsonNum(p.getAge())
+			<< ",\"life_level\":" << static_cast<int>(p.getLife().getTypeEnum())
+			<< ",\"life_biomass\":" << jsonNum(p.getLife().getBmass())
+			<< ",\"civ_id\":" << p.getLife().getId()
+			<< ",\"civ_name\":\"" << jsonEscape(p.getLife().getCivName()) << "\""
+			<< ",\"civ_desc\":\"" << jsonEscape(p.getLife().getDesc()) << "\""
+			<< ",\"civ_r\":" << (int)p.getLife().getCol().r
+			<< ",\"civ_g\":" << (int)p.getLife().getCol().g
+			<< ",\"civ_b\":" << (int)p.getLife().getCol().b
 			<< "}";
 	}
 	oss << "],\"particles\":" << particles->dumpParticles() << "}";
@@ -315,6 +324,23 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 		if (jsonNumberAt(obj, "temp", 0, v) && std::isfinite(v)) p.setTemp(v);
 		if (jsonNumberAt(obj, "fuel", 0, v) && std::isfinite(v)) p.setFuel(v);
 		if (jsonNumberAt(obj, "age", 0, v) && std::isfinite(v)) p.age = v;
+		if (jsonNumberAt(obj, "life_level", 0, v) && std::isfinite(v)) {
+			const int lvl = std::clamp(static_cast<int>(v), 0, 7);
+			p.setLifeLevel(static_cast<lType>(lvl));
+			if (jsonNumberAt(obj, "life_biomass", 0, v) && std::isfinite(v)) p.life.setBiomass(v);
+			double cv;
+			if (jsonNumberAt(obj, "civ_id", 0, cv) && std::isfinite(cv)) p.life.giveId(static_cast<int>(cv));
+			std::string civName, civDesc;
+			if (jsonStringAt(obj, "civ_name", 0, civName) && !civName.empty()) p.life.giveCivName(civName);
+			if (jsonStringAt(obj, "civ_desc", 0, civDesc) && !civDesc.empty()) p.life.giveDesc(civDesc);
+			double cr, cg, cb;
+			if (jsonNumberAt(obj, "civ_r", 0, cr) && jsonNumberAt(obj, "civ_g", 0, cg) &&
+				jsonNumberAt(obj, "civ_b", 0, cb) && std::isfinite(cr) && std::isfinite(cg) && std::isfinite(cb))
+				p.life.giveCol(sf::Color(
+					static_cast<sf::Uint8>(std::clamp(static_cast<int>(cr), 0, 255)),
+					static_cast<sf::Uint8>(std::clamp(static_cast<int>(cg), 0, 255)),
+					static_cast<sf::Uint8>(std::clamp(static_cast<int>(cb), 0, 255))));
+		}
 		std::string name;
 		if (jsonStringAt(obj, "name", 0, name) && !name.empty()) p.setName(name);
 		double idv;
@@ -395,6 +421,16 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 	}
 	syncConfigToWidgets();
 	return true;
+}
+
+std::string Space::lifeEventsText() const
+{
+	std::string out;
+	for (size_t i = 0; i < life_events.size() && i < 10; ++i) {
+		if (!out.empty()) out += " | ";
+		out += life_events[i].text;
+	}
+	return out.empty() ? "(none)" : out;
 }
 
 bool Space::saveStateToFile(const std::string& path, const sf::View* view) const
@@ -836,6 +872,75 @@ void Space::update()
 			int index = findBestPlanetByRef(planet);
 			if (index != -1) 
 				planets[index].colonize(planet.getLife().getId(), planet.getLife().getCol(), planet.getLife().getDesc(), planet.getLife().getCivName());
+		}
+	}
+
+	// LIFE EVENT TICKER (poll level transitions)
+	{
+		const sf::Color cGreen(120, 255, 140), cCiv(120, 220, 255), cRed(255, 110, 110), cAmber(255, 200, 110);
+		std::unordered_set<int> seen;
+		seen.reserve(planets.size());
+		for (auto& planet : planets)
+		{
+			const int pid = planet.getId();
+			seen.insert(pid);
+			const int cur = static_cast<int>(planet.getLife().getTypeEnum());
+			auto snapIt = life_snapshots.find(pid);
+			const int prev = snapIt == life_snapshots.end() ? 0 : snapIt->second.level;
+			const std::string pname = planet.getName();
+			const std::string civ = planet.getLife().getCivName();
+			if (cur != prev)
+			{
+				auto emit = [&](const std::string& text, sf::Color col) {
+					auto cd = life_event_cooldown.find(pid);
+					if (cd != life_event_cooldown.end() && curr_time - cd->second < 1000.0) return;
+					life_event_cooldown[pid] = curr_time;
+					life_events.insert(life_events.begin(), LifeEvent{ text, col, 0 });
+					if (life_events.size() > 12) life_events.pop_back();
+				};
+				if (cur > prev)
+				{
+					switch (cur) {
+					case 1: emit("First life on " + pname, cGreen); break;
+					case 2: emit("Multicellular life on " + pname, cGreen); break;
+					case 3: emit("Complex ecosystems on " + pname, cGreen); break;
+					case 4: emit("The " + civ + " emerge on " + pname, cCiv); break;
+					case 5: emit(civ + " unifies " + pname, cCiv); break;
+					case 6: emit(civ + " reaches the stars from " + pname, cCiv); break;
+					case 7: emit("Colony of " + civ + " founded on " + pname, cCiv); break;
+					default: break;
+					}
+				}
+				else
+				{
+					if (cur == 0)
+						emit(prev >= 4 ? "Extinction — " + civ + " falls silent on " + pname : "Life dies out on " + pname,
+							prev >= 4 ? cRed : cAmber);
+					else if (prev >= 4 && cur < 4)
+						emit(civ + " collapses on " + pname, cRed);
+				}
+			}
+			life_snapshots[pid] = LifeSnapshot{ cur, pname, civ };
+		}
+		std::vector<int> vanished;
+		for (const auto& kv : life_snapshots)
+			if (!seen.count(kv.first)) vanished.push_back(kv.first);
+		for (int pid : vanished)
+		{
+			const auto snap = life_snapshots[pid];
+			if (snap.level >= 4)
+			{
+				auto cd = life_event_cooldown.find(pid);
+				if (cd == life_event_cooldown.end() || curr_time - cd->second >= 1000.0)
+				{
+					life_event_cooldown[pid] = curr_time;
+					life_events.insert(life_events.begin(),
+						LifeEvent{ snap.civName + " lost with " + snap.planetName, cRed, 0 });
+					if (life_events.size() > 12) life_events.pop_back();
+				}
+			}
+			life_snapshots.erase(pid);
+			life_event_cooldown.erase(pid);
 		}
 	}
 	
@@ -1616,6 +1721,31 @@ void Space::updateInfoBox()
 
 	pausedInfo->setVisible(config.paused);
 
+	// Event ticker: age events, fade out over ~30s, show newest 3.
+	for (auto& e : life_events) ++e.frames;
+	while (!life_events.empty() && life_events.back().frames > 2400) life_events.pop_back();
+	for (int i = 0; i < 3; ++i) {
+		auto& lbl = eventLabels[i];
+		if (static_cast<size_t>(i) < life_events.size()) {
+			const auto& ev = life_events[i];
+			if (event_shown[i] != ev.text) {
+				event_shown[i] = ev.text;
+				lbl->setText(ev.text);
+			}
+			const int alpha = ev.frames < 1500 ? 255
+				: std::max(0, 255 - (ev.frames - 1500) * 255 / 900);
+			lbl->getRenderer()->setTextColor(sf::Color(ev.color.r, ev.color.g, ev.color.b,
+				static_cast<sf::Uint8>(alpha)));
+			lbl->setVisible(true);
+		} else {
+			if (!event_shown[i].empty()) {
+				event_shown[i].clear();
+				lbl->setText("");
+			}
+			lbl->setVisible(false);
+		}
+	}
+
 	if (ship.isExist())
 	{
 		toolInfo->setVisible(true);
@@ -1651,6 +1781,17 @@ void Space::initSetup()
 	pausedInfo->getRenderer()->setTextColor(sf::Color::Red);
 	pausedInfo->setText("PAUSED");
 	pausedInfo->setVisible(false);
+
+	for (int i = 0; i < 3; ++i) {
+		auto& lbl = eventLabels[i];
+		if (i == 0) lbl->setPosition(5, "100% - 28");
+		else if (i == 1) lbl->setPosition(5, "100% - 46");
+		else lbl->setPosition(5, "100% - 64");
+		lbl->setSize(460, 18);
+		lbl->setTextSize(13);
+		lbl->getRenderer()->setBackgroundColor(sf::Color(0, 0, 0, 110));
+		lbl->setText("");
+	}
 
 	functions->setItemHeight(14);
 	functions->getScrollbar()->setPolicy(tgui::Scrollbar::Policy::Never);

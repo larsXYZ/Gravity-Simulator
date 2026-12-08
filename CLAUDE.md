@@ -72,6 +72,7 @@ taskkill //F //IM Gravity-Simulator.exe
 | LIST | `LIST` | `<id1> <id2> ...` |
 | COUNT | `COUNT` | `<N>` |
 | STATE | `STATE` | `<paused\|running> <timestep> <count> <iteration>` |
+| EVENTS | `EVENTS` | last life-sim events, newest first |
 | SET | `SET <key> <value>` | `OK` |
 | GET | `GET <key>` | `<value>` |
 

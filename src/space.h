@@ -4,6 +4,7 @@
 #include <random>
 #include <string>
 #include <map>
+#include <unordered_map>
 #include <limits>
 #include <SFML/Graphics.hpp>
 #include <SFML/Window.hpp>
@@ -46,6 +47,13 @@ class Space
 	double curr_time{ 0.0 };
 	int iteration{0};
 	int fps{ 0 };
+
+	struct LifeEvent { std::string text; sf::Color color; int frames{0}; };
+	struct LifeSnapshot { int level{0}; std::string planetName; std::string civName; };
+	std::vector<LifeEvent> life_events;
+	std::unordered_map<int, LifeSnapshot> life_snapshots;
+	std::unordered_map<int, double> life_event_cooldown;
+	std::string event_shown[3];
     bool is_mouse_on_gui{ false };
 	
 	SpaceShip ship;
@@ -92,6 +100,7 @@ class Space
 	tgui::Label::Ptr timeStepLabel = std::make_shared<tgui::Label>();
 	tgui::Label::Ptr saveStateInfo = std::make_shared<tgui::Label>();
 	tgui::Label::Ptr pausedInfo = std::make_shared<tgui::Label>();
+	tgui::Label::Ptr eventLabels[3] = { tgui::Label::create(), tgui::Label::create(), tgui::Label::create() };
 	tgui::ComboBox::Ptr objectTypeSelector = std::make_shared<tgui::ComboBox>();
 	tgui::Slider::Ptr massSlider = std::make_shared<tgui::Slider>();
 	tgui::Slider::Ptr timeStepSlider = std::make_shared<tgui::Slider>();
@@ -155,6 +164,7 @@ public:
 	bool loadState(const std::string& json, sf::View* view, std::string& err);
 	bool saveStateToFile(const std::string& path, const sf::View* view) const;
 	bool loadStateFromFile(const std::string& path, sf::View* view, std::string& err);
+	std::string lifeEventsText() const;
 	void runSim(sf::Vector2i window_size, bool fullscreen, int udp_port = 0);
 	void drawPlanets(sf::RenderTarget &window);
 	void drawBlackHoleDiscs(sf::RenderTarget &window);

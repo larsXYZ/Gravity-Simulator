@@ -304,6 +304,10 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (!space.loadState(json, &view, err)) return "ERR " + err;
         return "OK " + std::to_string(space.getPlanets().size());
     }
+    else if (cmd == "EVENTS")
+    {
+        return space.lifeEventsText();
+    }
     else if (cmd == "GET_OBJECT")
     {
         int id;

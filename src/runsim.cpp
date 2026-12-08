@@ -63,6 +63,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	gui.add(toolInfo);
 	gui.add(saveStateInfo);
 	gui.add(pausedInfo);
+	for (auto& lbl : eventLabels) gui.add(lbl);
 	gui.add(functions);
 	gui.add(editObjectButton);
 	gui.add(newPlanetInfo);
