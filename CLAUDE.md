@@ -65,7 +65,7 @@ taskkill //F //IM Gravity-Simulator.exe
 | STEP | `STEP <n>` | `OK <iteration>` — advances n updates synchronously (uses SET timestep; works while paused) |
 | SEED | `SEED <n>` / `SET seed <n>` | `OK` — reseeds all RNG streams (also `--seed N` CLI flag) |
 | DUMP | `DUMP [path]` | JSON state (inline, or writes savefile to path: `OK <path> <bytes> <count>`) |
-| LOAD | `LOAD <path>` | `OK <count>` / `ERR ...` — loads a DUMP savefile (validates bodies; particles/life-internal state not saved) |
+| LOAD | `LOAD <path>` | `OK <count>` / `ERR ...` — loads a DUMP savefile (validates bodies and particles; life-internal state not saved) |
 | RESET | `RESET` | `OK` |
 | KEY | `KEY <key_name>` | `OK` |
 | GET_OBJECT | `GET_OBJECT <id>` | `<id> <x> <y> <xv> <yv> <mass> <radius> <type>` |

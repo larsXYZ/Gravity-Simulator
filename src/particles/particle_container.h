@@ -1,7 +1,10 @@
 #pragma once
 
-
 #include <SFML/Graphics.hpp>
+#include <cmath>
+#include <iomanip>
+#include <sstream>
+#include <string>
 #include <cmath>
 
 class IParticleContainer
@@ -13,6 +16,8 @@ public:
 	virtual void add_particle(const sf::Vector2f& position, const sf::Vector2f& velocity, double size, double removal_time, double initial_temp, bool ice = false) = 0;
 	virtual void clear() = 0;
 	virtual size_t size() const = 0;
+	virtual std::string dumpParticles() const = 0;
+	virtual bool loadParticles(const std::string& jsonArray, std::string& err) = 0;
 };
 
 
@@ -246,5 +251,97 @@ public:
 			return sum + vec.size();
 			});
 		return total_size;
+	}
+
+	std::string dumpParticles() const override
+	{
+		auto num = [](double v) {
+			if (!std::isfinite(v)) v = 0.0;
+			std::ostringstream oss;
+			oss << std::setprecision(17) << v;
+			return oss.str();
+		};
+		std::ostringstream oss;
+		oss << "[";
+		size_t count = 0;
+		bool first = true;
+		for (const auto& bucket : particles)
+		{
+			for (const auto& p : bucket)
+			{
+				if (count++ >= 100000) break;
+				if (!first) oss << ",";
+				first = false;
+				const auto pos = p.get_position();
+				const auto vel = p.get_velocity();
+				oss << "{\"x\":" << num(pos.x) << ",\"y\":" << num(pos.y)
+					<< ",\"xv\":" << num(vel.x) << ",\"yv\":" << num(vel.y)
+					<< ",\"size\":" << num(p.get_radius())
+					<< ",\"temp\":" << num(p.get_temp())
+					<< ",\"remove_at\":" << num(p.get_removal_time())
+					<< ",\"ice\":" << (p.is_ice() ? 1 : 0) << "}";
+			}
+		}
+		oss << "]";
+		return oss.str();
+	}
+
+	bool loadParticles(const std::string& jsonArray, std::string& err) override
+	{
+		auto numberAt = [](const std::string& s, const std::string& key, double& out) {
+			const std::string pat = "\"" + key + "\"";
+			size_t pos = s.find(pat);
+			if (pos == std::string::npos) return false;
+			pos = s.find(':', pos + pat.size());
+			if (pos == std::string::npos) return false;
+			++pos;
+			while (pos < s.size() && (s[pos] == ' ' || s[pos] == '\t')) ++pos;
+			try {
+				size_t used = 0;
+				out = std::stod(s.substr(pos), &used);
+				return used > 0;
+			} catch (...) { return false; }
+		};
+
+		std::array<std::vector<LegacyParticle>, decimation_factor> loaded;
+		size_t index = 0;
+		size_t pos = 0;
+		while (true)
+		{
+			size_t objStart = jsonArray.find('{', pos);
+			if (objStart == std::string::npos) break;
+			size_t objEnd = jsonArray.find('}', objStart);
+			if (objEnd == std::string::npos) break;
+			const std::string obj = jsonArray.substr(objStart, objEnd - objStart + 1);
+			pos = objEnd + 1;
+
+			double x, y, xv, yv, sz, temp;
+			if (!numberAt(obj, "x", x) || !numberAt(obj, "y", y) || !numberAt(obj, "xv", xv) ||
+				!numberAt(obj, "yv", yv) || !numberAt(obj, "size", sz) || !numberAt(obj, "temp", temp))
+			{
+				err = "particle missing required field";
+				return false;
+			}
+			double removeAt = 1e15;
+			numberAt(obj, "remove_at", removeAt);
+			double iceFlag = 0.0;
+			numberAt(obj, "ice", iceFlag);
+			if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(xv) || !std::isfinite(yv) ||
+				!std::isfinite(sz) || !std::isfinite(temp) || !std::isfinite(removeAt) ||
+				sz <= 0.0 || sz > 1e6)
+			{
+				err = "particle has invalid numeric field";
+				return false;
+			}
+			if (index >= 200000) { err = "too many particles"; return false; }
+			loaded[index % decimation_factor].emplace_back(
+				sf::Vector2f(static_cast<float>(x), static_cast<float>(y)),
+				sf::Vector2f(static_cast<float>(xv), static_cast<float>(yv)),
+				sz, removeAt, temp, iceFlag != 0.0);
+			++index;
+		}
+		particles = std::move(loaded);
+		current_dec_simulation_target = 0;
+		return true;
 	}
 };

@@ -200,7 +200,7 @@ std::string Space::dumpState(const sf::View* view) const
 			<< ",\"age\":" << jsonNum(p.getAge())
 			<< "}";
 	}
-	oss << "]}";
+	oss << "],\"particles\":" << particles->dumpParticles() << "}";
 	return oss.str();
 }
 
@@ -271,12 +271,15 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 	const size_t bodiesPos = json.find("\"bodies\"");
 	if (bodiesPos == std::string::npos) { err = "no bodies array"; return false; }
 
+	const size_t bodiesEnd = json.find(']', bodiesPos);
+	if (bodiesEnd == std::string::npos) { err = "malformed bodies array"; return false; }
+
 	std::vector<Planet> loaded;
 	int maxId = -1;
 	size_t pos = bodiesPos;
 	while (true) {
 		size_t objStart = json.find('{', pos);
-		if (objStart == std::string::npos) break;
+		if (objStart == std::string::npos || objStart > bodiesEnd) break;
 		size_t objEnd = json.find('}', objStart);
 		if (objEnd == std::string::npos) break;
 		const std::string obj = json.substr(objStart, objEnd - objStart + 1);
@@ -320,6 +323,19 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 		loaded.push_back(std::move(p));
 	}
 
+	// Parse particles into a scratch container first; only committed below.
+	std::unique_ptr<IParticleContainer> newParticles;
+	const size_t particlesPos = json.find("\"particles\"");
+	if (particlesPos != std::string::npos) {
+		const size_t arrStart = json.find('[', particlesPos);
+		const size_t arrEnd = arrStart == std::string::npos ? arrStart : json.find(']', arrStart);
+		if (arrStart == std::string::npos || arrEnd == std::string::npos) {
+			err = "malformed particles array"; return false;
+		}
+		newParticles = std::make_unique<DecimatedLegacyParticleContainer>();
+		if (!newParticles->loadParticles(json.substr(arrStart, arrEnd - arrStart + 1), err)) return false;
+	}
+
 	// Commit only after every body parsed and validated.
 	planets = std::move(loaded);
 	pending_planets.clear();
@@ -327,7 +343,8 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 	starshine_fades.clear();
 	trail.clear();
 	missiles.clear();
-	particles->clear();
+	if (newParticles) particles = std::move(newParticles);
+	else particles->clear();
 	bound.setActiveState(false);
 	if (maxId + 1 > next_id) next_id = maxId + 1;
 
