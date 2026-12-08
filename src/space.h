@@ -50,6 +50,19 @@ class Space
 
 	struct LifeEvent { std::string text; sf::Color color; int frames{0}; };
 	struct LifeSnapshot { int level{0}; std::string planetName; std::string civName; };
+	struct ColonyShip {
+		sf::Vector2f pos;
+		sf::Vector2f vel;
+		int civId{-1};
+		int sourceId{-1};
+		int targetId{-1};
+		std::string civName;
+		std::string civDesc;
+		sf::Color color;
+		double launchedAt{0};
+	};
+	std::vector<ColonyShip> colony_ships;
+	std::unordered_map<int, double> colony_launch_cooldown;
 	std::vector<LifeEvent> life_events;
 	std::unordered_map<int, LifeSnapshot> life_snapshots;
 	std::unordered_map<int, double> life_event_cooldown;
@@ -156,6 +169,9 @@ public:
 	void addStarshineFade(sf::Vector2f p, sf::Vector2f v, sf::Color col, double lr_lum, double sr_lum, int l);
 	void addParticle(sf::Vector2f p, sf::Vector2f v, double s, double lifespan, double initial_temp = 2000.0);
 	void addTrail(sf::Vector2f p, int l);
+	bool launchColonyShip(Planet& source);
+	void updateColonyShips();
+	void drawColonyShips(sf::RenderTarget& window);
 	void giveRings(const Planet & planet, int inner, int outer);
 	
 	//SIMULATION FUNCTIONS

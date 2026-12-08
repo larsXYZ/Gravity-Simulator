@@ -94,15 +94,12 @@ void Life::update(double supportedBM, int t, double rad) {
             biomass += t * 0.01 * (supportedBM - biomass);
         }
 
-        // EVOLVE
-        if (modernRandomWithLimits(0, 3500000 * lifeLevel) < (biomass - 900 * lifeLevel) && lifeLevel < 6) {
+        // EVOLVE (capped at 5: level 6 requires a successful colony ship)
+        if (modernRandomWithLimits(0, 3500000 * lifeLevel) < (biomass - 900 * lifeLevel) && lifeLevel < 5) {
             lifeLevel++;
             if (lifeLevel == 4) {
                 genDesc();
                 genCivName();
-            }
-            if (lifeLevel == 6) {
-                expand = true;
             }
         }
 

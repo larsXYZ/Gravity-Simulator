@@ -203,6 +203,8 @@ std::string Space::dumpState(const sf::View* view) const
 			<< ",\"fuel\":" << jsonNum(p.getFuel())
 			<< ",\"age\":" << jsonNum(p.getAge())
 			<< ",\"life_level\":" << static_cast<int>(p.getLife().getTypeEnum())
+			<< ",\"atmo_cur\":" << jsonNum(p.atmoCur)
+			<< ",\"atmo_pot\":" << jsonNum(p.atmoPot)
 			<< ",\"life_biomass\":" << jsonNum(p.getLife().getBmass())
 			<< ",\"civ_id\":" << p.getLife().getId()
 			<< ",\"civ_name\":\"" << jsonEscape(p.getLife().getCivName()) << "\""
@@ -324,6 +326,8 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 		if (jsonNumberAt(obj, "temp", 0, v) && std::isfinite(v)) p.setTemp(v);
 		if (jsonNumberAt(obj, "fuel", 0, v) && std::isfinite(v)) p.setFuel(v);
 		if (jsonNumberAt(obj, "age", 0, v) && std::isfinite(v)) p.age = v;
+		if (jsonNumberAt(obj, "atmo_cur", 0, v) && std::isfinite(v)) p.atmoCur = std::max(0.0, v);
+		if (jsonNumberAt(obj, "atmo_pot", 0, v) && std::isfinite(v)) p.atmoPot = std::max(0.0, v);
 		if (jsonNumberAt(obj, "life_level", 0, v) && std::isfinite(v)) {
 			const int lvl = std::clamp(static_cast<int>(v), 0, 7);
 			p.setLifeLevel(static_cast<lType>(lvl));
@@ -510,6 +514,8 @@ void Space::update()
 		iteration += 1;
 
 	update_spaceship();
+
+	updateColonyShips();
 
 	particles->update(planets, bound, timestep, curr_time, config.gravity_enabled, config.heat_enabled);
 
@@ -864,14 +870,21 @@ void Space::update()
 
 	checkChandrasekharLimit();
 
-	//COLONIZATION
+	//COLONIZATION — by colony ship (gravity-flown, may miss), not teleport.
 	for (auto& planet : planets)
 	{
 		if (planet.getLife().willExp())
+			launchColonyShip(planet);
+	}
+	// Global civs (level 5) also attempt launches on a cooldown; a successful
+	// arrival upgrades the source to interplanetary (level 6) in updateColonyShips.
+	for (auto& planet : planets)
+	{
+		if (planet.getLife().getTypeEnum() == INTELLIGENT_GLOBAL)
 		{
-			int index = findBestPlanetByRef(planet);
-			if (index != -1) 
-				planets[index].colonize(planet.getLife().getId(), planet.getLife().getCol(), planet.getLife().getDesc(), planet.getLife().getCivName());
+			double& nextLaunch = colony_launch_cooldown[planet.getId()];
+			if (curr_time >= nextLaunch)
+				nextLaunch = curr_time + (launchColonyShip(planet) ? 30000.0 : 5000.0);
 		}
 	}
 
@@ -1584,20 +1597,28 @@ Planet* Space::findPlanetPtr(int id)
 
 int Space::findBestPlanetByRef(const Planet& query_planet)
 {
+	// Colony target: the CLOSEST colonizable world (rocky/terrestrial with
+	// life below civilization level) that no ship is already heading to.
 	int ind = -1;
-	double highest = -1;
+	double nearest = std::numeric_limits<double>::max();
 
 	for (size_t i = 0; i < planets.size(); i++)
 	{
 		if (planets[i].getType() == ROCKY || planets[i].getType() == TERRESTRIAL)
 		{
-			int nr = planets[i].getLife().getTypeEnum();
-			if (nr == 6 || nr == 7 || nr == 5 || nr == 4)
+			const int nr = planets[i].getLife().getTypeEnum();
+			if (nr >= 4) continue;
+			if (&planets[i] == &query_planet) continue;
+			bool alreadyTargeted = false;
+			for (const auto& ship : colony_ships)
+				if (ship.targetId == planets[i].getId()) { alreadyTargeted = true; break; }
+			if (alreadyTargeted) continue;
+			const double dx = (double)planets[i].getPosition().x - query_planet.getPosition().x;
+			const double dy = (double)planets[i].getPosition().y - query_planet.getPosition().y;
+			const double dist2 = dx * dx + dy * dy;
+			if (dist2 < nearest)
 			{
-			}
-			else if (planets[i].getSupportedBiomass() > highest && &planets[i] != &query_planet)
-			{
-				highest = planets[i].getSupportedBiomass();
+				nearest = dist2;
 				ind = i;
 			}
 		}
@@ -1609,6 +1630,147 @@ int Space::findBestPlanetByRef(const Planet& query_planet)
 void Space::addTrail(sf::Vector2f p, int l)
 {
 	trail.push_back(Trail(p, l));
+}
+
+bool Space::launchColonyShip(Planet& source)
+{
+	if (colony_ships.size() >= 8) return false;
+	const int idx = findBestPlanetByRef(source);
+	if (idx < 0) return false;
+
+	const Planet& target = planets[idx];
+	const sf::Vector2f srcPos = source.getPosition();
+	const sf::Vector2f srcVel = source.getVelocity();
+	const sf::Vector2f tgtPos = target.getPosition();
+	const sf::Vector2f tgtVel = target.getVelocity();
+
+	const double dist0 = std::hypot(tgtPos.x - srcPos.x, tgtPos.y - srcPos.y);
+	double speed = std::clamp(dist0 / 4000.0, 0.15, 2.0);
+
+	// Launch from altitude at above escape velocity, or the ship just
+	// falls back onto its homeworld.
+	sf::Vector2f toTgt = tgtPos - srcPos;
+	const double toLen = std::hypot(toTgt.x, toTgt.y);
+	if (toLen < 1e-6) return false;
+	toTgt = sf::Vector2f(toTgt.x / (float)toLen, toTgt.y / (float)toLen);
+	const double launchR = source.getRadius() * 3.0;
+	const sf::Vector2f launchPos = sf::Vector2f(
+		srcPos.x + toTgt.x * (float)launchR,
+		srcPos.y + toTgt.y * (float)launchR);
+	const double vEsc = std::sqrt(2.0 * G * source.getMass() / std::max(launchR, 0.01));
+	speed = std::max(speed, 1.3 * vEsc);
+
+	// Lead pursuit: aim where the target will be (iterated, no added error).
+	sf::Vector2f aim = tgtPos;
+	for (int it = 0; it < 3; ++it) {
+		const double t = std::hypot(aim.x - launchPos.x, aim.y - launchPos.y) / speed;
+		aim = sf::Vector2f(tgtPos.x + tgtVel.x * (float)t, tgtPos.y + tgtVel.y * (float)t);
+	}
+	sf::Vector2f dir = aim - launchPos;
+	const double len = std::hypot(dir.x, dir.y);
+	if (len < 1e-6) return false;
+	dir = sf::Vector2f(dir.x / (float)len, dir.y / (float)len);
+
+	ColonyShip ship;
+	ship.pos = launchPos;
+	ship.vel = sf::Vector2f(srcVel.x + dir.x * (float)speed, srcVel.y + dir.y * (float)speed);
+	ship.civId = source.getLife().getId();
+	ship.sourceId = source.getId();
+	ship.targetId = target.getId();
+	ship.civName = source.getLife().getCivName();
+	ship.civDesc = source.getLife().getDesc();
+	ship.color = source.getLife().getCol();
+	ship.launchedAt = curr_time;
+	colony_ships.push_back(ship);
+	return true;
+}
+
+void Space::updateColonyShips()
+{
+	const double dt = timestep;
+	for (size_t i = 0; i < colony_ships.size(); )
+	{
+		ColonyShip& ship = colony_ships[i];
+		// Gravity from all planets (algebraic form, same as main loop).
+		for (const auto& planet : planets)
+		{
+			const double dx = (double)planet.getPosition().x - ship.pos.x;
+			const double dy = (double)planet.getPosition().y - ship.pos.y;
+			const double dist2 = std::max(dx * dx + dy * dy, 0.01);
+			const double dist = std::sqrt(dist2);
+			const double factor = G * planet.getMass() / (dist2 * dist);
+			ship.vel.x += (float)(dx * factor * dt);
+			ship.vel.y += (float)(dy * factor * dt);
+		}
+		ship.pos.x += ship.vel.x * (float)dt;
+		ship.pos.y += ship.vel.y * (float)dt;
+
+		if (iteration % 3 == 0)
+			addParticle(ship.pos, ship.vel * 0.1f, 1.0, 250.0, 900.0);
+
+		bool done = false;
+		const bool departed = (curr_time - ship.launchedAt) > 500.0;
+		for (auto& planet : planets)
+		{
+			const double dx = (double)planet.getPosition().x - ship.pos.x;
+			const double dy = (double)planet.getPosition().y - ship.pos.y;
+			const double hitR = planet.getRadius() + 2.0;
+			if (dx * dx + dy * dy >= hitR * hitR) continue;
+			if (!departed && planet.getId() == ship.sourceId) continue;
+
+			const bool colonizable =
+				(planet.getType() == ROCKY || planet.getType() == TERRESTRIAL) &&
+				static_cast<int>(planet.getLife().getTypeEnum()) < 4;
+			if (colonizable)
+			{
+				planet.colonize(ship.civId, ship.color, ship.civDesc, ship.civName);
+				addExplosion(ship.pos, 6, ship.vel, 10);
+				// A global civ that reaches another world becomes interplanetary.
+				if (Planet* src = findPlanetPtr(ship.sourceId))
+				{
+					if (src->getLife().getTypeEnum() == INTELLIGENT_GLOBAL)
+						src->setLifeLevel(INTELLIGENT_INTERPLANETARY);
+				}
+			}
+			else
+			{
+				addExplosion(ship.pos, 12, ship.vel, 16);
+			}
+			done = true;
+			break;
+		}
+
+		if (!done && curr_time - ship.launchedAt > 80000.0) done = true;
+		if (!done && bound.isActive() && bound.isOutside(ship.pos)) done = true;
+
+		if (done)
+		{
+			colony_ships[i] = std::move(colony_ships.back());
+			colony_ships.pop_back();
+		}
+		else
+		{
+			++i;
+		}
+	}
+}
+
+void Space::drawColonyShips(sf::RenderTarget& window)
+{
+	const float zoom = click_and_drag_handler.get_zoom();
+	for (const auto& ship : colony_ships)
+	{
+		const float len = std::max(3.0f, 6.0f * zoom);
+		const float wid = len * 0.4f;
+		sf::ConvexShape hull(3);
+		hull.setPoint(0, sf::Vector2f(len, 0));
+		hull.setPoint(1, sf::Vector2f(-len * 0.6f, -wid));
+		hull.setPoint(2, sf::Vector2f(-len * 0.6f, wid));
+		hull.setPosition(ship.pos);
+		hull.setRotation((float)(std::atan2(ship.vel.y, ship.vel.x) * 57.29578));
+		hull.setFillColor(ship.color);
+		window.draw(hull);
+	}
 }
 
 void Space::giveRings(const Planet & planet, int inner, int outer)

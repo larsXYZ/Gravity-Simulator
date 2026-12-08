@@ -167,6 +167,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		ship.draw(target);
 		drawDust(target);
 		drawEffects(target);
+		drawColonyShips(target);
 
 		if (bound.isActive())
 			bound.render(target, click_and_drag_handler.get_zoom());
