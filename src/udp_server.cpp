@@ -154,6 +154,8 @@ static sf::Keyboard::Key parseKeyName(const std::string& name)
     if (name == "COMMA") return sf::Keyboard::Comma;
     if (name == "PERIOD") return sf::Keyboard::Period;
     if (name == "F1") return sf::Keyboard::F1;
+    if (name == "F5") return sf::Keyboard::F5;
+    if (name == "F7") return sf::Keyboard::F7;
     return sf::Keyboard::Unknown;
 }
 

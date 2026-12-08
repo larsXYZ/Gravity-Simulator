@@ -90,6 +90,7 @@ class Space
 	tgui::ListBox::Ptr functions = std::make_shared<tgui::ListBox>();
 	tgui::Tabs::Ptr temperatureUnitSelector = std::make_shared<tgui::Tabs>();
 	tgui::Label::Ptr timeStepLabel = std::make_shared<tgui::Label>();
+	tgui::Label::Ptr saveStateInfo = std::make_shared<tgui::Label>();
 	tgui::ComboBox::Ptr objectTypeSelector = std::make_shared<tgui::ComboBox>();
 	tgui::Slider::Ptr massSlider = std::make_shared<tgui::Slider>();
 	tgui::Slider::Ptr timeStepSlider = std::make_shared<tgui::Slider>();
@@ -145,6 +146,8 @@ public:
 	void step(int n, float dt);
 	std::string dumpState(const sf::View* view = nullptr) const;
 	bool loadState(const std::string& json, sf::View* view, std::string& err);
+	bool saveStateToFile(const std::string& path, const sf::View* view) const;
+	bool loadStateFromFile(const std::string& path, sf::View* view, std::string& err);
 	void runSim(sf::Vector2i window_size, bool fullscreen, int udp_port = 0);
 	void drawPlanets(sf::RenderTarget &window);
 	void drawBlackHoleDiscs(sf::RenderTarget &window);

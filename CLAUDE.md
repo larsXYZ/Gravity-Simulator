@@ -89,7 +89,7 @@ Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
 ### KEY names
 
-`P` (pause), `R` (reset), `N`, `O`, `A`, `D`, `C`, `G`, `S`, `Q`, `I`, `F`, `B`, `COMMA`, `PERIOD`, `F1` (toggle GUI)
+`P` (pause), `R` (reset), `N`, `O`, `A`, `D`, `C`, `G`, `S`, `Q`, `I`, `F`, `B`, `COMMA`, `PERIOD`, `F1` (toggle GUI), `F5` (save state), `F7` (load state)
 
 ## Tips
 

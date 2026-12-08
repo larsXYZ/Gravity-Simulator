@@ -4,6 +4,8 @@
 #include <iomanip>
 #include <random>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <unordered_map>
 #include "particles/particle_container.h"
 #include "user_functions.h"
@@ -20,6 +22,17 @@ StellarSubType rollNeutronStarSubType()
 	if (roll < 0.20) return MAGNETAR;     // 20%
 	if (roll < 0.55) return PULSAR;       // 35%
 	return SUBTYPE_NONE;                  // 45%
+}
+
+std::filesystem::path saveStatePath()
+{
+	const char* appData = std::getenv("APPDATA");
+	if (appData) {
+		auto dir = std::filesystem::path(appData) / "Gravity-Simulator";
+		std::filesystem::create_directories(dir);
+		return dir / "savestate.json";
+	}
+	return "savestate.json";
 }
 }
 
@@ -351,6 +364,22 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 	}
 	syncConfigToWidgets();
 	return true;
+}
+
+bool Space::saveStateToFile(const std::string& path, const sf::View* view) const
+{
+	std::ofstream out(path, std::ios::trunc);
+	if (!out) return false;
+	out << dumpState(view);
+	return out.good();
+}
+
+bool Space::loadStateFromFile(const std::string& path, sf::View* view, std::string& err)
+{
+	std::ifstream in(path);
+	if (!in) { err = "cannot read " + path; return false; }
+	const std::string json((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	return loadState(json, view, err);
 }
 
 int Space::get_iteration() const
@@ -944,6 +973,19 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 		case sf::Keyboard::F1:
 			config.show_gui = !config.show_gui;
 			break;
+		case sf::Keyboard::F5:
+		{
+			const bool ok = saveStateToFile(saveStatePath().string(), &view);
+			saveStateInfo->setText(ok ? "State saved" : "Save failed");
+			break;
+		}
+		case sf::Keyboard::F7:
+		{
+			std::string err;
+			const bool ok = loadStateFromFile(saveStatePath().string(), &view, err);
+			saveStateInfo->setText(ok ? "State loaded" : "Load failed");
+			break;
+		}
 		}
 	}
 }
@@ -1544,6 +1586,12 @@ void Space::initSetup()
 	toolInfo->setTextSize(18);
 	toolInfo->getRenderer()->setTextColor(sf::Color::White);
 	toolInfo->setText("Tool: Energy cannon (R-Ctrl to switch)");
+
+	saveStateInfo->setPosition("100% - 140", "100% - 22");
+	saveStateInfo->setSize(130, 18);
+	saveStateInfo->setTextSize(12);
+	saveStateInfo->getRenderer()->setTextColor(sf::Color::Red);
+	saveStateInfo->setText("");
 
 	functions->setItemHeight(14);
 	functions->getScrollbar()->setPolicy(tgui::Scrollbar::Policy::Never);
