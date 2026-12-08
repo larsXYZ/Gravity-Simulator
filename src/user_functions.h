@@ -89,6 +89,7 @@ struct PredictionResult {
 		float size;
 	};
 	std::vector<CollisionMarker> collisionMarkers;
+	std::vector<CollisionMarker> simulatedMarkers;
 };
 
 PredictionResult predict_trajectory(const std::vector<class CelestialBody>& planets_orig, const class CelestialBody& subject, int steps = 200);

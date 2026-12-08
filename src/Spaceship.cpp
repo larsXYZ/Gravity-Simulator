@@ -877,6 +877,25 @@ void SpaceShip::renderTrajectory(sf::RenderTarget& window, float zoom)
 
     window.draw(&last_prediction.path[0], last_prediction.path.size(), sf::PrimitiveType::LineStrip);
 
+    // Mark simulated bodies with corner brackets
+    for (const auto& m : last_prediction.simulatedMarkers)
+    {
+        const float half = std::max(m.size * 1.35f, 10.0f * zoom);
+        const float len = half * 0.45f;
+        const sf::Color mc(100, 150, 255);
+        sf::Vertex brackets[] = {
+            sf::Vertex(m.position + sf::Vector2f(-half, -half), mc), sf::Vertex(m.position + sf::Vector2f(-half + len, -half), mc),
+            sf::Vertex(m.position + sf::Vector2f(-half, -half), mc), sf::Vertex(m.position + sf::Vector2f(-half, -half + len), mc),
+            sf::Vertex(m.position + sf::Vector2f(half, -half), mc), sf::Vertex(m.position + sf::Vector2f(half - len, -half), mc),
+            sf::Vertex(m.position + sf::Vector2f(half, -half), mc), sf::Vertex(m.position + sf::Vector2f(half, -half + len), mc),
+            sf::Vertex(m.position + sf::Vector2f(-half, half), mc), sf::Vertex(m.position + sf::Vector2f(-half + len, half), mc),
+            sf::Vertex(m.position + sf::Vector2f(-half, half), mc), sf::Vertex(m.position + sf::Vector2f(-half, half - len), mc),
+            sf::Vertex(m.position + sf::Vector2f(half, half), mc), sf::Vertex(m.position + sf::Vector2f(half - len, half), mc),
+            sf::Vertex(m.position + sf::Vector2f(half, half), mc), sf::Vertex(m.position + sf::Vector2f(half, half - len), mc)
+        };
+        window.draw(brackets, 16, sf::PrimitiveType::Lines);
+    }
+
     // Render collision markers in blue-ish
     for (const auto& marker : last_prediction.collisionMarkers)
     {
