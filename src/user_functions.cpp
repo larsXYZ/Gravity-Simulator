@@ -61,141 +61,121 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 	const double mass_threshold = opt_strength * 5.0;
 	const double ratio_threshold = opt_strength * 0.05;
 
-	std::vector<PhysicsBody> planets;
-	planets.reserve(planets_orig.size() + 1);
+	// Subject-only prediction: other bodies are frozen attractors.
+	// (Previously every body was integrated with atan2/cos/sin per pair —
+	// O(steps*n^2) transcendentals per frame while dragging.)
+	struct Attractor {
+		sf::Vector2f position;
+		sf::Vector2f velocity;
+		double mass;
+		double radius;
+		BodyType type;
+	};
+	std::vector<Attractor> attractors;
+	attractors.reserve(planets_orig.size());
 	for (const auto& p : planets_orig)
-		planets.push_back({ p.getPosition(), p.getVelocity(), p.getMass(), p.getRadius(), p.getType() });
-	planets.push_back({ subject.getPosition(), subject.getVelocity(), subject.getMass(), subject.getRadius(), subject.getType() });
+		attractors.push_back({ p.getPosition(), p.getVelocity(), p.getMass(), p.getRadius(), p.getType() });
 
-	const size_t subject_index = planets.size() - 1;
-	const double subject_mass = subject.getMass();
+	sf::Vector2f pos = subject.getPosition();
+	sf::Vector2f vel = subject.getVelocity();
+	double subj_mass = subject.getMass();
+	double subj_radius = subject.getRadius();
+
 	PredictionResult result;
 	result.path.reserve(steps);
-
 	const float dt = PredictionConfig::PREDICTION_STEP_SIZE;
 
-	std::vector<Acceleration2D> acc_1(planets.size());
-	std::vector<Acceleration2D> acc_2(planets.size());
+	auto accelerationAt = [&](const sf::Vector2f& at) {
+		Acceleration2D acc{ 0, 0 };
+		for (const auto& a : attractors) {
+			if (a.mass <= 0) continue;
+			if (a.mass < mass_threshold) continue;
+			if (a.mass < subj_mass * ratio_threshold) continue;
+			const double dx = static_cast<double>(a.position.x) - at.x;
+			const double dy = static_cast<double>(a.position.y) - at.y;
+			const double dist2 = std::max(dx * dx + dy * dy, 0.01);
+			const double dist = std::sqrt(dist2);
+			const double factor = G * a.mass / (dist2 * dist);
+			acc.x += static_cast<float>(dx * factor);
+			acc.y += static_cast<float>(dy * factor);
+		}
+		return acc;
+	};
 
 	for (int i = 0; i < steps; i++)
 	{
-		std::fill(acc_1.begin(), acc_1.end(), Acceleration2D{ 0,0 });
+		const Acceleration2D acc1 = accelerationAt(pos);
 
-		// 1. Calculate first acceleration
-		for (size_t j = 0; j < planets.size(); j++)
-		{
-			if (planets[j].mass <= 0) continue;
-			for (size_t k = 0; k < planets.size(); k++)
-			{
-				if (j == k || planets[k].mass <= 0) continue;
-
-				// OPTIMIZATIONS: Ignore small attractors or attractors much smaller than subject
-				if (planets[k].mass < mass_threshold) continue;
-				if (planets[k].mass < subject_mass * ratio_threshold) continue;
-
-				auto dist = PhysicsUtils::calculateDistance(planets[j], planets[k]);
-				PhysicsUtils::accumulate_acceleration_body(dist, acc_1[j], planets[k].mass);
-			}
-		}
-
-		// 2. First integration step (Position)
-		for (size_t j = 0; j < planets.size(); j++)
-		{
-			planets[j].position.x += planets[j].velocity.x * dt + 0.5f * acc_1[j].x * dt * dt;
-			planets[j].position.y += planets[j].velocity.y * dt + 0.5f * acc_1[j].y * dt * dt;
-		}
+		pos.x += vel.x * dt + 0.5f * acc1.x * dt * dt;
+		pos.y += vel.y * dt + 0.5f * acc1.y * dt * dt;
 
 		// CHECK COLLISIONS / ROCHE HERE (using new positions)
-		PhysicsBody& pSub = planets.back();
 		bool absorbed = false;
 		bool disintegration = false;
 
-		for (size_t k = 0; k < planets.size() - 1; ++k) // Check against all others
+		for (auto& a : attractors)
 		{
-			if (planets[k].mass <= 0) continue; // Skip already absorbed planets
+			if (a.mass <= 0) continue;
 
-			auto distRes = PhysicsUtils::calculateDistance(pSub, planets[k]); 
+			const double dx = static_cast<double>(a.position.x) - pos.x;
+			const double dy = static_cast<double>(a.position.y) - pos.y;
+			const double dist = std::sqrt(dx * dx + dy * dy);
+			const double rad_dist = subj_radius + a.radius;
 
 			// Roche
-			if (RocheLimit::hasMinimumBreakupSize(pSub.mass) &&
-				RocheLimit::isBreached(distRes.dist, distRes.rad_dist, pSub.mass, planets[k].mass, planets[k].type == BLACKHOLE || planets[k].type == NEUTRONSTAR || planets[k].type == WHITEDWARF))
+			if (RocheLimit::hasMinimumBreakupSize(subj_mass) &&
+				RocheLimit::isBreached(dist, rad_dist, subj_mass, a.mass, a.type == BLACKHOLE || a.type == NEUTRONSTAR || a.type == WHITEDWARF))
 			{
 				disintegration = true;
 				break;
 			}
 
 			// Collision
-			if (distRes.dist < distRes.rad_dist)
+			if (dist < rad_dist)
 			{
-				if (pSub.mass < planets[k].mass)
+				if (subj_mass < a.mass)
 				{
-					// Subject is absorbed
 					absorbed = true;
-					result.collisionMarkers.push_back({ pSub.position, (float)pSub.radius * 2.0f });
+					result.collisionMarkers.push_back({ pos, (float)subj_radius * 2.0f });
 					break;
 				}
 				else
 				{
-					// Other planet is absorbed by subject
-					result.collisionMarkers.push_back({ pSub.position, (float)planets[k].radius * 1.5f });
+					result.collisionMarkers.push_back({ pos, (float)a.radius * 1.5f });
 
-					// Conservation of momentum
-					pSub.velocity.x = (pSub.mass * pSub.velocity.x + planets[k].mass * planets[k].velocity.x) / (pSub.mass + planets[k].mass);
-					pSub.velocity.y = (pSub.mass * pSub.velocity.y + planets[k].mass * planets[k].velocity.y) / (pSub.mass + planets[k].mass);
-					
-					// Mass and radius update
-					pSub.mass += planets[k].mass;
-					pSub.radius = std::cbrt(pSub.mass) / 0.5; // Using 0.5 as typical density for Rocky/Terrestrial (approx)
-					
-					planets[k].mass = 0; // Mark as absorbed for the rest of prediction
+					vel.x = static_cast<float>((subj_mass * vel.x + a.mass * a.velocity.x) / (subj_mass + a.mass));
+					vel.y = static_cast<float>((subj_mass * vel.y + a.mass * a.velocity.y) / (subj_mass + a.mass));
+
+					subj_mass += a.mass;
+					subj_radius = std::cbrt(subj_mass) / 0.5;
+
+					a.mass = 0; // Mark as absorbed for the rest of prediction
 				}
 			}
 		}
 
-		result.path.emplace_back(pSub.position, sf::Color::Red);
+		result.path.emplace_back(pos, sf::Color::Red);
 
 		if (absorbed) {
 			result.reason = PredictionEndReason::Collision;
-			result.endPoint = pSub.position;
+			result.endPoint = pos;
 			break;
 		}
 		if (disintegration) {
 			result.reason = PredictionEndReason::Disintegration;
-			result.endPoint = pSub.position;
-			result.endVelocity = pSub.velocity;
+			result.endPoint = pos;
+			result.endVelocity = vel;
 			break;
 		}
 
-		std::fill(acc_2.begin(), acc_2.end(), Acceleration2D{ 0,0 });
-
-		// 3. Calculate second acceleration (at new position)
-		for (size_t j = 0; j < planets.size(); j++)
-		{
-			if (planets[j].mass <= 0) continue;
-			for (size_t k = 0; k < planets.size(); k++)
-			{
-				if (j == k || planets[k].mass <= 0) continue;
-
-				// OPTIMIZATIONS
-				if (planets[k].mass < mass_threshold) continue;
-				if (planets[k].mass < subject_mass * ratio_threshold) continue;
-
-				auto dist = PhysicsUtils::calculateDistance(planets[j], planets[k]);
-				PhysicsUtils::accumulate_acceleration_body(dist, acc_2[j], planets[k].mass);
-			}
-		}
-
-		// 4. Second integration step (Velocity)
-		for (size_t j = 0; j < planets.size(); j++)
-		{
-			planets[j].velocity.x += 0.5f * (acc_1[j].x + acc_2[j].x) * dt;
-			planets[j].velocity.y += 0.5f * (acc_1[j].y + acc_2[j].y) * dt;
-		}
+		const Acceleration2D acc2 = accelerationAt(pos);
+		vel.x += 0.5f * (acc1.x + acc2.x) * dt;
+		vel.y += 0.5f * (acc1.y + acc2.y) * dt;
 	}
-	
+
 	if (result.reason == PredictionEndReason::MaxSteps && !result.path.empty())
 	{
-		int fadeLen = std::min((int)result.path.size(), steps); 
+		int fadeLen = std::min((int)result.path.size(), steps);
 		for (int k = 0; k < fadeLen; ++k) {
 			int idx = result.path.size() - 1 - k;
 			sf::Color c = result.path[idx].color;
@@ -203,7 +183,7 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 			result.path[idx].color = c;
 		}
 	}
-	
+
 	return result;
 }
 
