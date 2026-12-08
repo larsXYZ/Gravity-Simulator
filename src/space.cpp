@@ -2213,7 +2213,9 @@ void Space::drawLifeVisuals(sf::RenderTarget& window, const Planet& p)
 	indicator.setPosition(pos);
 	indicator.setOrigin(indicatorRad, indicatorRad);
 	indicator.setFillColor(sf::Color(0, 0, 0, 0));
-	indicator.setOutlineColor(p.getLife().getCol());
+	// Civ identity color only from global civilization on; tribal/earlier
+	// life uses a neutral warm ring.
+	indicator.setOutlineColor(lt >= 5 ? p.getLife().getCol() : sf::Color(240, 230, 200));
 
 	float thickness = 1.0f;
 	if (lt >= 4) thickness = 2.0f;

@@ -711,8 +711,7 @@ void CelestialBody::drawLifeSurface(sf::RenderTarget& window) const
 			position.y + static_cast<float>(std::sin(ang) * rFrac * radius * 0.92));
 		sf::Color c;
 		if (lvl == 4) {
-			const sf::Color civ = life.getCol();
-			c = sf::Color(civ.r, civ.g, civ.b, 150);
+			c = sf::Color(240, 220, 180, 150);
 		} else {
 			const auto alpha = static_cast<sf::Uint8>(200 + frac(h3) * 55);
 			c = sf::Color(255, 222, 168, alpha);
