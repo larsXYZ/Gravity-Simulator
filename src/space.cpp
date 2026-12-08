@@ -1907,7 +1907,6 @@ void Space::initSetup()
 	temperatureUnitSelector->select("K");
 	temperatureUnitSelector->setTextSize(10);
 	temperatureUnitSelector->setTabHeight(12);
-	temperatureUnitSelector->setPosition("100% - 170", tgui::bindBottom(timeStepSlider) + 10);
 
 	// Procedurally generate a cog icon
 	sf::RenderTexture rt;
@@ -2040,8 +2039,17 @@ void Space::initSetup()
 	predCorridorSlider->setValue(30);
 	optionsMenu->add(predCorridorSlider);
 
-	optionsMenu->setPosition("50% - 100", "50% - 192");
-	optionsMenu->setSize(200, 385);
+	temperatureUnitLabel->setText("Temperature unit:");
+	temperatureUnitLabel->setPosition(10, 348);
+	temperatureUnitLabel->setTextSize(12);
+	temperatureUnitLabel->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(temperatureUnitLabel);
+
+	temperatureUnitSelector->setPosition(10, 368);
+	optionsMenu->add(temperatureUnitSelector);
+
+	optionsMenu->setPosition("50% - 100", "50% - 212");
+	optionsMenu->setSize(200, 425);
 
 	// Quit confirmation dialog
 	quitDialog->setSize(200, 80);
@@ -2284,9 +2292,9 @@ void Space::drawEffects(sf::RenderTarget &window)
 	for(size_t i = 0; i < trail.size(); )
 	{
 		trail[i].move(timestep);
-		if (trail[i].getAge(0) < trail[i].maxLifeTime() && !trail[i].killMe())
+		if (trail[i].getAge(inc) < trail[i].maxLifeTime() && !trail[i].killMe())
 		{
-			trail[i].render(window);
+			trail[i].render(window, click_and_drag_handler.get_zoom());
 			i++;
 		}
 		else

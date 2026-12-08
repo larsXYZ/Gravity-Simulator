@@ -71,12 +71,11 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	gui.add(massSlider);
 	gui.add(timeStepLabel);
 	gui.add(timeStepSlider);
-	gui.add(temperatureUnitSelector);
 
 	gui.add(optionsMenu);
 	optionsMenu->setPosition(
 		static_cast<float>((static_cast<int>(window.getSize().x) - 200) / 2),
-		static_cast<float>((static_cast<int>(window.getSize().y) - 385) / 2));
+		static_cast<float>((static_cast<int>(window.getSize().y) - 425) / 2));
 	gui.add(optionsButton);
 	gui.add(quitDialog);
 

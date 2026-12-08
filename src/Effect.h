@@ -124,9 +124,44 @@ public:
 		royk.setFillColor(getcol());
 		royk.setOrigin(TRAILRAD, TRAILRAD);
 	}
-	void render(sf::RenderTarget &w)
+	void render(sf::RenderTarget &w) override
 	{
+		render(w, 1.0f);
+	}
 
+	// zoom is click_and_drag_handler.get_zoom(): world units per screen
+	// pixel (1.0 = 1 world unit per pixel). Same convention as
+	// Bound::render / Space::drawLifeVisuals, which scale a world-space
+	// size by zoom to keep its on-screen size constant.
+	void render(sf::RenderTarget &w, float zoom)
+	{
+		const int max_life = maxLifeTime();
+		float life_ratio = 0.0f;
+		if (max_life > 0)
+		{
+			life_ratio = static_cast<float>(getAge(0)) / static_cast<float>(max_life);
+			if (life_ratio < 0.0f) life_ratio = 0.0f;
+			if (life_ratio > 1.0f) life_ratio = 1.0f;
+		}
+		else
+		{
+			life_ratio = 1.0f;
+		}
+
+		// Screen-space sizing: at least TRAIL_MIN_SCREEN_RADIUS px on
+		// screen regardless of zoom, but never below the historic
+		// world-space TRAILRAD when zoomed in.
+		float screen_rad_world = TRAIL_MIN_SCREEN_RADIUS * zoom;
+		float rad = screen_rad_world > static_cast<float>(TRAILRAD)
+			? screen_rad_world
+			: static_cast<float>(TRAILRAD);
+
+		sf::Color col = getcol(); // base alpha 130
+		col.a = static_cast<sf::Uint8>(static_cast<float>(col.a) * (1.0f - life_ratio));
+
+		royk.setRadius(rad);
+		royk.setOrigin(rad, rad);
+		royk.setFillColor(col);
 		royk.setPosition(getpos().x, getpos().y);
 
 		w.draw(royk);

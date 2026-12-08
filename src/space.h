@@ -97,6 +97,7 @@ class Space
 	tgui::TextArea::Ptr newPlanetInfo = std::make_shared<tgui::TextArea>();
 	tgui::ListBox::Ptr functions = std::make_shared<tgui::ListBox>();
 	tgui::Tabs::Ptr temperatureUnitSelector = std::make_shared<tgui::Tabs>();
+	tgui::Label::Ptr temperatureUnitLabel = tgui::Label::create();
 	tgui::Label::Ptr timeStepLabel = std::make_shared<tgui::Label>();
 	tgui::Label::Ptr saveStateInfo = std::make_shared<tgui::Label>();
 	tgui::Label::Ptr pausedInfo = std::make_shared<tgui::Label>();

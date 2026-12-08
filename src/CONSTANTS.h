@@ -120,7 +120,15 @@ const float MAX_TIMESTEP = 50.0;
 
 //TRAIL
 const double TRAILRAD = 1.2;
-const int TRAILLIFE = 10000;
+// Minimum on-screen trail dot radius in pixels (~4px diameter), scaled by
+// zoom in Trail::render so dots stay visible when zoomed out. The world-unit
+// radius is still never smaller than TRAILRAD (see Effect.h).
+const float TRAIL_MIN_SCREEN_RADIUS = 2.0f;
+// Trail age advances by 1 per frame in Space::drawEffects (the same `inc`
+// explosions/starshine use, 0 while paused), not by timestep. 1200 frames
+// is ~20s at 60fps, i.e. ~120 dots at TRAILFREQ=10 spawns. The old 10000
+// would have lasted ~167s with ~1000 live dots under this aging.
+const int TRAILLIFE = 1200;
 const int TRAILFREQ = 10;
 
 //ADV IN ORBIT ADDER

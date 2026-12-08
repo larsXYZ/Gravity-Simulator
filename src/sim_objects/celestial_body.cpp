@@ -653,6 +653,11 @@ void CelestialBody::drawLifeSurface(sf::RenderTarget& window) const
 		: (biomass > 0 ? 1.0 : 0.0);
 	if (density <= 0.0) return;
 
+	// Visual richness scales with absolute biomass (log), so a growing
+	// civilization keeps gaining lights/industry/stations indefinitely.
+	const double bioScale = std::log10(1.0 + biomass) / 4.5;
+	const double richScale = std::min(1.4, 0.3 + 0.9 * bioScale);
+
 	auto hash64 = [](uint64_t x) {
 		x += 0x9e3779b97f4a7c15ULL;
 		x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
@@ -662,9 +667,36 @@ void CelestialBody::drawLifeSurface(sf::RenderTarget& window) const
 	auto frac = [](uint64_t h) { return (h >> 11) * (1.0 / 9007199254740992.0); };
 	const uint64_t seedBase = static_cast<uint64_t>(id + 1000) * 0x100000001b3ULL;
 
+	// Grey industrial surface patches (global civ and beyond), under the lights.
+	if (lvl >= 5)
+	{
+		const int baseSpots = (lvl == 5) ? 16 : (lvl == 6) ? 30 : 22;
+		const int spotCount = std::max(1, static_cast<int>(baseSpots * richScale * (0.5 + 0.5 * density)));
+		sf::VertexArray spots(sf::Quads);
+		spots.resize(spotCount * 4);
+		const float spotHalf = static_cast<float>(std::max(radius * 0.055, 0.4));
+		for (int i = 0; i < spotCount; ++i) {
+			const uint64_t h1 = hash64(seedBase + 555000ULL + static_cast<uint64_t>(i) * 3);
+			const uint64_t h2 = hash64(seedBase + 555001ULL + static_cast<uint64_t>(i) * 3);
+			const uint64_t h3 = hash64(seedBase + 555002ULL + static_cast<uint64_t>(i) * 3);
+			const double rFrac = std::sqrt(frac(h1)) * 0.85;
+			const double ang = frac(h2) * 6.2831853;
+			const sf::Vector2f p(
+				position.x + static_cast<float>(std::cos(ang) * rFrac * radius),
+				position.y + static_cast<float>(std::sin(ang) * rFrac * radius * 0.92));
+			const auto alpha = static_cast<sf::Uint8>(95 + frac(h3) * 45);
+			const sf::Color c(138, 140, 146, alpha);
+			spots[i * 4 + 0] = sf::Vertex(sf::Vector2f(p.x - spotHalf, p.y - spotHalf), c);
+			spots[i * 4 + 1] = sf::Vertex(sf::Vector2f(p.x + spotHalf, p.y - spotHalf), c);
+			spots[i * 4 + 2] = sf::Vertex(sf::Vector2f(p.x + spotHalf, p.y + spotHalf), c);
+			spots[i * 4 + 3] = sf::Vertex(sf::Vector2f(p.x - spotHalf, p.y + spotHalf), c);
+		}
+		window.draw(spots);
+	}
+
 	// City lights (global civ and beyond) / settlement dots (tribal).
-	const int baseCount = (lvl == 4) ? 12 : (lvl == 5) ? 20 : (lvl == 6) ? 40 : 28;
-	const int count = std::max(1, static_cast<int>(baseCount * (0.35 + 0.65 * density)));
+	const int baseCount = (lvl == 4) ? 12 : (lvl == 5) ? 44 : (lvl == 6) ? 84 : 60;
+	const int count = std::max(1, static_cast<int>(baseCount * richScale * (lvl == 4 ? (0.35 + 0.65 * density) : (0.5 + 0.5 * density))));
 	sf::VertexArray quads(sf::Quads);
 	quads.resize(count * 4);
 	const float cityHalf = static_cast<float>(std::max(radius * 0.018, 0.12));
@@ -696,7 +728,10 @@ void CelestialBody::drawLifeSurface(sf::RenderTarget& window) const
 	if (lvl >= 6)
 	{
 		int stations = (lvl == 6) ? 1 : 2;
+		if (biomass > 3000) ++stations;
 		if (biomass > 30000) ++stations;
+		if (biomass > 300000) ++stations;
+		stations = std::min(stations, 5);
 		for (int s = 0; s < stations; ++s) {
 			const uint64_t h1 = hash64(seedBase + 7919ULL + static_cast<uint64_t>(s) * 3);
 			const uint64_t h2 = hash64(seedBase + 7920ULL + static_cast<uint64_t>(s) * 3);
@@ -707,11 +742,18 @@ void CelestialBody::drawLifeSurface(sf::RenderTarget& window) const
 			const sf::Vector2f sp(
 				position.x + static_cast<float>(std::cos(ang) * orbitR),
 				position.y + static_cast<float>(std::sin(ang) * orbitR * 0.82));
-			const float sz = std::max(static_cast<float>(radius * 0.07), 0.8f);
+			const float sz = std::max(static_cast<float>(radius * 0.07 * (0.8 + 0.3 * bioScale)), 0.8f);
+			// Solar panel truss (perpendicular to orbital motion), then grey hull.
+			sf::RectangleShape panel(sf::Vector2f(sz * 7.0f, sz * 1.3f));
+			panel.setOrigin(panel.getSize().x / 2.0f, panel.getSize().y / 2.0f);
+			panel.setPosition(sp);
+			panel.setRotation(static_cast<float>(ang * 57.29578) + (speed > 0 ? 90.0f : -90.0f));
+			panel.setFillColor(sf::Color(95, 115, 155, 220));
+			window.draw(panel);
 			sf::CircleShape station(sz);
 			station.setOrigin(sz, sz);
 			station.setPosition(sp);
-			station.setFillColor(sf::Color(230, 240, 255, 230));
+			station.setFillColor(sf::Color(178, 183, 192, 235));
 			window.draw(station);
 		}
 	}
