@@ -108,6 +108,12 @@ class Space
 	tgui::CheckBox::Ptr bloomCheckBox = tgui::CheckBox::create("Bloom");
 	tgui::Slider::Ptr fuelBurnSlider = tgui::Slider::create();
 	tgui::Label::Ptr fuelBurnLabel = tgui::Label::create();
+	tgui::Slider::Ptr predBodiesSlider = tgui::Slider::create();
+	tgui::Label::Ptr predBodiesLabel = tgui::Label::create();
+	tgui::Slider::Ptr predMassRatioSlider = tgui::Slider::create();
+	tgui::Label::Ptr predMassRatioLabel = tgui::Label::create();
+	tgui::Slider::Ptr predCorridorSlider = tgui::Slider::create();
+	tgui::Label::Ptr predCorridorLabel = tgui::Label::create();
 
 	BloomEffect bloom;
 

@@ -51,14 +51,11 @@ namespace PredictionConfig
 {
 	constexpr int PREDICTION_LENGTH = 200;
 	constexpr float PREDICTION_STEP_SIZE = 50.0f;
-	constexpr int MAX_SIMULATED_BODIES = 30;
-	constexpr double CORRIDOR_WIDTH_FACTOR = 3.0;
-	constexpr double MASS_RATIO_SKIP = 0.005;
 }
 
 using PhysicsBody = PhysicsUtils::PhysicsBody;
 
-PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, const Planet& subject, int steps)
+PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, const Planet& subject, int steps, int maxBodies, double massRatio, double corridorFactor)
 {
 	// Selection: simulate the most relevant bodies (cap 30) — top bodies by
 	// gravitational acceleration on the subject (mass+proximity), plus any
@@ -92,7 +89,7 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 			const double t = dx * dir.x + dy * dir.y;
 			if (t >= 0 && t <= pathLength) {
 				const double perp = std::abs(dx * (-dir.y) + dy * dir.x);
-				const double width = PredictionConfig::CORRIDOR_WIDTH_FACTOR * (p.getRadius() + subject.getRadius());
+				const double width = corridorFactor * (p.getRadius() + subject.getRadius());
 				corridor = perp < width;
 			}
 		}
@@ -103,7 +100,7 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 	std::vector<char> isSelected(planets_orig.size(), 0);
 	size_t selectedCount = 0;
 	for (const auto& c : candidates) {
-		if (selectedCount >= (size_t)PredictionConfig::MAX_SIMULATED_BODIES) break;
+		if (selectedCount >= (size_t)std::max(0, maxBodies)) break;
 		isSelected[c.index] = 1;
 		++selectedCount;
 	}
@@ -155,10 +152,10 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 		for (int j = 0; j < (int)bodies.size(); ++j) {
 			if (j == skipIndex || bodies[j].mass <= 0) continue;
 			// A much smaller body barely accelerates a much larger target.
-			if (bodies[j].mass < targetMass * PredictionConfig::MASS_RATIO_SKIP) continue;
+			if (bodies[j].mass < targetMass * massRatio) continue;
 			addPull((double)bodies[j].position.x - at.x, (double)bodies[j].position.y - at.y, bodies[j].mass);
 		}
-		if (extraMass > 0 && extraMass >= targetMass * PredictionConfig::MASS_RATIO_SKIP)
+		if (extraMass > 0 && extraMass >= targetMass * massRatio)
 			addPull((double)extraPos.x - at.x, (double)extraPos.y - at.y, extraMass);
 		return acc;
 	};
@@ -341,7 +338,8 @@ public:
 					static_cast<float>(-speed_multiplier * to_now.y)
 				});
 				
-				auto result = predict_trajectory(context.space.planets, R);
+				auto result = predict_trajectory(context.space.planets, R, PredictionConfig::PREDICTION_LENGTH,
+					context.space.config.predictor_max_bodies, context.space.config.predictor_mass_ratio, context.space.config.predictor_corridor_factor);
 				if (!result.path.empty())
 				{
 					context.window.draw(&result.path[0], result.path.size(), sf::PrimitiveType::LineStrip);

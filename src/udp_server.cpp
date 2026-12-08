@@ -364,6 +364,9 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "timestep") { float v; if (!(iss >> v)) return "ERR missing value"; c.timestep_slider_value = v; return "OK"; }
         if (key == "paused") { int v; if (!(iss >> v)) return "ERR missing value"; c.paused = (v != 0); return "OK"; }
         if (key == "seed") { unsigned long long s; if (!(iss >> s) || s > 0xFFFFFFFFull) return "ERR invalid value"; c.rng_seed = static_cast<uint32_t>(s); simrng::seed(static_cast<uint32_t>(s)); return "OK"; }
+        if (key == "pred_bodies") { int v; if (!(iss >> v) || v < 1 || v > 200) return "ERR range 1..200"; c.predictor_max_bodies = v; return "OK"; }
+        if (key == "pred_mass_ratio") { double v; if (!(iss >> v) || v < 0.0 || v > 0.5) return "ERR range 0..0.5"; c.predictor_mass_ratio = v; return "OK"; }
+        if (key == "pred_corridor") { double v; if (!(iss >> v) || v < 0.0 || v > 10.0) return "ERR range 0..10"; c.predictor_corridor_factor = v; return "OK"; }
 
         return "ERR unknown setting";
     }
@@ -384,6 +387,9 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "timestep") { std::ostringstream out; out << c.timestep_slider_value; return out.str(); }
         if (key == "paused") return std::to_string(c.paused ? 1 : 0);
         if (key == "seed") return std::to_string(c.rng_seed);
+        if (key == "pred_bodies") return std::to_string(c.predictor_max_bodies);
+        if (key == "pred_mass_ratio") { std::ostringstream out; out << c.predictor_mass_ratio; return out.str(); }
+        if (key == "pred_corridor") { std::ostringstream out; out << c.predictor_corridor_factor; return out.str(); }
 
         return "ERR unknown setting";
     }

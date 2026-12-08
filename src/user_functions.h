@@ -92,7 +92,7 @@ struct PredictionResult {
 	std::vector<CollisionMarker> simulatedMarkers;
 };
 
-PredictionResult predict_trajectory(const std::vector<class CelestialBody>& planets_orig, const class CelestialBody& subject, int steps = 200);
+PredictionResult predict_trajectory(const std::vector<class CelestialBody>& planets_orig, const class CelestialBody& subject, int steps = 200, int maxBodies = 30, double massRatio = 0.05, double corridorFactor = 3.0);
 
 void executeFunction(FunctionContext& context);
 void giveFunctionEvent(FunctionContext& context, sf::Event event);

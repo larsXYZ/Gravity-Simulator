@@ -174,6 +174,9 @@ std::string Space::dumpState(const sf::View* view) const
 	oss << ",\"timestep\":" << jsonNum(config.timestep_slider_value);
 	oss << ",\"fuel_burn_rate\":" << jsonNum(config.fuel_burn_rate);
 	oss << ",\"rng_seed\":" << config.rng_seed;
+	oss << ",\"predictor_max_bodies\":" << config.predictor_max_bodies;
+	oss << ",\"predictor_mass_ratio\":" << jsonNum(config.predictor_mass_ratio);
+	oss << ",\"predictor_corridor\":" << jsonNum(config.predictor_corridor_factor);
 	oss << "}";
 	if (view) {
 		const auto c = view->getCenter();
@@ -371,6 +374,9 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 		if (jsonNumberAt(json, "timestep", cfgPos, v) && std::isfinite(v)) config.timestep_slider_value = static_cast<float>(v);
 		if (jsonNumberAt(json, "fuel_burn_rate", cfgPos, v) && std::isfinite(v)) config.fuel_burn_rate = v;
 		if (jsonNumberAt(json, "rng_seed", cfgPos, v) && std::isfinite(v)) config.rng_seed = static_cast<uint32_t>(v);
+		if (jsonNumberAt(json, "predictor_max_bodies", cfgPos, v) && std::isfinite(v)) config.predictor_max_bodies = static_cast<int>(v);
+		if (jsonNumberAt(json, "predictor_mass_ratio", cfgPos, v) && std::isfinite(v)) config.predictor_mass_ratio = v;
+		if (jsonNumberAt(json, "predictor_corridor", cfgPos, v) && std::isfinite(v)) config.predictor_corridor_factor = v;
 		config.paused = wasPaused;
 		config.timestep_slider_value = wasTimestep;
 	}
@@ -422,6 +428,9 @@ void Space::syncConfigToWidgets()
 	if (!config.autobound) bound.setActiveState(false);
 	timeStepSlider->setValue(config.timestep_slider_value);
 	fuelBurnSlider->setValue(static_cast<float>(config.fuel_burn_rate * 10.0));
+	predBodiesSlider->setValue(static_cast<float>(config.predictor_max_bodies));
+	predMassRatioSlider->setValue(static_cast<float>(config.predictor_mass_ratio * 100.0));
+	predCorridorSlider->setValue(static_cast<float>(config.predictor_corridor_factor * 10.0));
 }
 
 sf::Vector2f Space::centerOfMassAll()
@@ -744,6 +753,22 @@ void Space::update()
 		std::stringstream ss;
 		ss << std::fixed << std::setprecision(1) << config.fuel_burn_rate;
 		fuelBurnLabel->setText("Fuel burn: " + ss.str() + "x");
+	}
+
+	// Predictor settings from sliders (percent / tenths scales)
+	config.predictor_max_bodies = static_cast<int>(predBodiesSlider->getValue());
+	config.predictor_mass_ratio = predMassRatioSlider->getValue() / 100.0;
+	config.predictor_corridor_factor = predCorridorSlider->getValue() / 10.0;
+	{
+		std::stringstream ss;
+		ss << "Predictor bodies: " << config.predictor_max_bodies;
+		predBodiesLabel->setText(ss.str());
+		std::stringstream ss2;
+		ss2 << "Predictor mass ratio: " << static_cast<int>(config.predictor_mass_ratio * 100.0) << "%";
+		predMassRatioLabel->setText(ss2.str());
+		std::stringstream ss3;
+		ss3 << std::fixed << std::setprecision(1) << "Predictor corridor: " << config.predictor_corridor_factor << "x";
+		predCorridorLabel->setText(ss3.str());
 	}
 
 	for (auto & planet : planets)
@@ -1835,7 +1860,47 @@ void Space::initSetup()
 	autoBound->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(autoBound);
 
-	optionsMenu->setSize(200, 240);
+	predBodiesLabel->setText("Predictor bodies: 30");
+	predBodiesLabel->setPosition(10, 205);
+	predBodiesLabel->setTextSize(12);
+	predBodiesLabel->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(predBodiesLabel);
+
+	predBodiesSlider->setPosition(10, 228);
+	predBodiesSlider->setSize(180, 18);
+	predBodiesSlider->setMinimum(1);
+	predBodiesSlider->setMaximum(100);
+	predBodiesSlider->setValue(30);
+	optionsMenu->add(predBodiesSlider);
+
+	predMassRatioLabel->setText("Predictor mass ratio: 5%");
+	predMassRatioLabel->setPosition(10, 252);
+	predMassRatioLabel->setTextSize(12);
+	predMassRatioLabel->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(predMassRatioLabel);
+
+	predMassRatioSlider->setPosition(10, 275);
+	predMassRatioSlider->setSize(180, 18);
+	predMassRatioSlider->setMinimum(0);
+	predMassRatioSlider->setMaximum(50);
+	predMassRatioSlider->setValue(5);
+	optionsMenu->add(predMassRatioSlider);
+
+	predCorridorLabel->setText("Predictor corridor: 3.0x");
+	predCorridorLabel->setPosition(10, 299);
+	predCorridorLabel->setTextSize(12);
+	predCorridorLabel->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(predCorridorLabel);
+
+	predCorridorSlider->setPosition(10, 322);
+	predCorridorSlider->setSize(180, 18);
+	predCorridorSlider->setMinimum(0);
+	predCorridorSlider->setMaximum(100);
+	predCorridorSlider->setValue(30);
+	optionsMenu->add(predCorridorSlider);
+
+	optionsMenu->setPosition("50% - 100", "50% - 180");
+	optionsMenu->setSize(200, 360);
 
 	// Quit confirmation dialog
 	quitDialog->setSize(200, 80);

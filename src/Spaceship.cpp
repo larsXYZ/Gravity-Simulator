@@ -861,7 +861,8 @@ void SpaceShip::updateTrajectory(Space& space)
     ship_proxy.setVelocity(speed);
 
     // Ship's trajectory length is half of the new object's (200 / 2 = 100)
-    last_prediction = predict_trajectory(space.planets, ship_proxy, 100);
+    last_prediction = predict_trajectory(space.planets, ship_proxy, 100,
+        space.config.predictor_max_bodies, space.config.predictor_mass_ratio, space.config.predictor_corridor_factor);
 
     // Make it blue
     for (auto& v : last_prediction.path)
