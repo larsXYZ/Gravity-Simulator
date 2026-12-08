@@ -1,7 +1,9 @@
 #include "udp_server.h"
 #include "space.h"
+#include "rng.h"
 #include <sstream>
 #include <iostream>
+#include <fstream>
 
 UdpCommandServer::UdpCommandServer(unsigned short port) : port(port) {}
 
@@ -260,6 +262,46 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         space.hotkeys(event, view, window);
         return "OK";
     }
+    else if (cmd == "STEP")
+    {
+        long long n;
+        if (!(iss >> n)) return "ERR invalid args";
+        if (n < 1 || n > 100000) return "ERR n out of range (1..100000)";
+        float dt = space.config.timestep_slider_value;
+        if (!(dt > 0.0f)) return "ERR timestep is 0; SET timestep first";
+        space.step(static_cast<int>(n), dt);
+        return "OK " + std::to_string(space.get_iteration());
+    }
+    else if (cmd == "SEED")
+    {
+        unsigned long long s;
+        if (!(iss >> s) || s > 0xFFFFFFFFull) return "ERR invalid seed";
+        space.config.rng_seed = static_cast<uint32_t>(s);
+        simrng::seed(static_cast<uint32_t>(s));
+        return "OK";
+    }
+    else if (cmd == "DUMP")
+    {
+        std::string path;
+        iss >> path;
+        std::string json = space.dumpState(&view);
+        if (path.empty()) return json;
+        std::ofstream out(path, std::ios::trunc);
+        if (!out) return "ERR cannot write " + path;
+        out << json;
+        return "OK " + path + " " + std::to_string(json.size()) + " " + std::to_string(space.getPlanets().size());
+    }
+    else if (cmd == "LOAD")
+    {
+        std::string path;
+        if (!(iss >> path)) return "ERR missing path";
+        std::ifstream in(path);
+        if (!in) return "ERR cannot read " + path;
+        std::string json((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        std::string err;
+        if (!space.loadState(json, &view, err)) return "ERR " + err;
+        return "OK " + std::to_string(space.getPlanets().size());
+    }
     else if (cmd == "GET_OBJECT")
     {
         int id;
@@ -319,6 +361,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "render_life") { int v; if (!(iss >> v)) return "ERR missing value"; c.render_life_always = (v != 0); return "OK"; }
         if (key == "timestep") { float v; if (!(iss >> v)) return "ERR missing value"; c.timestep_slider_value = v; return "OK"; }
         if (key == "paused") { int v; if (!(iss >> v)) return "ERR missing value"; c.paused = (v != 0); return "OK"; }
+        if (key == "seed") { unsigned long long s; if (!(iss >> s) || s > 0xFFFFFFFFull) return "ERR invalid value"; c.rng_seed = static_cast<uint32_t>(s); simrng::seed(static_cast<uint32_t>(s)); return "OK"; }
 
         return "ERR unknown setting";
     }
@@ -338,6 +381,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "render_life") return std::to_string(c.render_life_always ? 1 : 0);
         if (key == "timestep") { std::ostringstream out; out << c.timestep_slider_value; return out.str(); }
         if (key == "paused") return std::to_string(c.paused ? 1 : 0);
+        if (key == "seed") return std::to_string(c.rng_seed);
 
         return "ERR unknown setting";
     }

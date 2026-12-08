@@ -3,19 +3,20 @@
 #include <sstream>
 #include <iomanip>
 #include <random>
+#include <cmath>
 #include <unordered_map>
 #include "particles/particle_container.h"
 #include "user_functions.h"
 #include "physics_utils.h"
 #include "roche_limit.h"
 #include "StringConstants.h"
+#include "rng.h"
 
 namespace {
 StellarSubType rollNeutronStarSubType()
 {
-	static std::mt19937 rng(std::random_device{}());
 	std::uniform_real_distribution<double> dist(0.0, 1.0);
-	double roll = dist(rng);
+	double roll = dist(simrng::engine());
 	if (roll < 0.20) return MAGNETAR;     // 20%
 	if (roll < 0.55) return PULSAR;       // 35%
 	return SUBTYPE_NONE;                  // 45%
@@ -95,6 +96,261 @@ sf::Vector2f Space::centerOfMassVelocity(const std::vector<int> & object_ids)
 		}
 	}
 	return sf::Vector2f(xCont / tMass, yCont / tMass);
+}
+
+void Space::step(int n, float dt)
+{
+	const float saved = timestep;
+	timestep = dt;
+	for (int i = 0; i < n; ++i)
+		update();
+	timestep = saved;
+}
+
+static std::string saveTypeName(BodyType t)
+{
+	switch (t) {
+	case ROCKY: return "ROCKY"; case TERRESTRIAL: return "TERRESTRIAL";
+	case GASGIANT: return "GASGIANT"; case BROWNDWARF: return "BROWNDWARF";
+	case STAR: return "STAR"; case WHITEDWARF: return "WHITEDWARF";
+	case NEUTRONSTAR: return "NEUTRONSTAR"; case BLACKHOLE: return "BLACKHOLE";
+	default: return "ROCKY";
+	}
+}
+
+static std::string saveSubTypeName(StellarSubType t)
+{
+	switch (t) {
+	case PULSAR: return "PULSAR"; case MAGNETAR: return "MAGNETAR";
+	default: return "NONE";
+	}
+}
+
+static std::string jsonEscape(const std::string& s)
+{
+	std::string out;
+	for (char c : s) {
+		if (c == '"' || c == '\\') out += '\\';
+		out += c;
+	}
+	return out;
+}
+
+static std::string jsonNum(double v)
+{
+	if (!std::isfinite(v)) v = 0.0;
+	std::ostringstream oss;
+	oss << std::setprecision(17) << v;
+	return oss.str();
+}
+
+std::string Space::dumpState(const sf::View* view) const
+{
+	std::ostringstream oss;
+	oss << "{\"format\":\"gravity-simulator-save\",\"version\":1";
+	oss << ",\"curr_time\":" << jsonNum(curr_time);
+	oss << ",\"iteration\":" << iteration;
+	oss << ",\"config\":{";
+	oss << "\"paused\":" << (config.paused ? 1 : 0);
+	oss << ",\"gravity_enabled\":" << (config.gravity_enabled ? 1 : 0);
+	oss << ",\"heat_enabled\":" << (config.heat_enabled ? 1 : 0);
+	oss << ",\"show_gui\":" << (config.show_gui ? 1 : 0);
+	oss << ",\"bloom_enabled\":" << (config.bloom_enabled ? 1 : 0);
+	oss << ",\"autobound\":" << (config.autobound ? 1 : 0);
+	oss << ",\"render_life_always\":" << (config.render_life_always ? 1 : 0);
+	oss << ",\"timestep\":" << jsonNum(config.timestep_slider_value);
+	oss << ",\"fuel_burn_rate\":" << jsonNum(config.fuel_burn_rate);
+	oss << ",\"rng_seed\":" << config.rng_seed;
+	oss << "}";
+	if (view) {
+		const auto c = view->getCenter();
+		const auto s = view->getSize();
+		oss << ",\"camera\":{\"cx\":" << jsonNum(c.x) << ",\"cy\":" << jsonNum(c.y)
+			<< ",\"w\":" << jsonNum(s.x) << ",\"h\":" << jsonNum(s.y) << "}";
+	}
+	oss << ",\"bodies\":[";
+	bool first = true;
+	for (const auto& p : planets) {
+		if (!first) oss << ",";
+		first = false;
+		oss << "{\"id\":" << p.getId()
+			<< ",\"name\":\"" << jsonEscape(p.getName()) << "\""
+			<< ",\"x\":" << jsonNum(p.getPosition().x)
+			<< ",\"y\":" << jsonNum(p.getPosition().y)
+			<< ",\"xv\":" << jsonNum(p.getVelocity().x)
+			<< ",\"yv\":" << jsonNum(p.getVelocity().y)
+			<< ",\"mass\":" << jsonNum(p.getMass())
+			<< ",\"type\":\"" << saveTypeName(p.getType()) << "\""
+			<< ",\"subtype\":\"" << saveSubTypeName(p.getSubType()) << "\""
+			<< ",\"temp\":" << jsonNum(p.getTemp())
+			<< ",\"fuel\":" << jsonNum(p.getFuel())
+			<< ",\"age\":" << jsonNum(p.getAge())
+			<< "}";
+	}
+	oss << "]}";
+	return oss.str();
+}
+
+static bool jsonNumberAt(const std::string& s, const std::string& key, size_t start, double& out)
+{
+	const std::string pat = "\"" + key + "\"";
+	size_t pos = s.find(pat, start);
+	if (pos == std::string::npos) return false;
+	pos = s.find(':', pos + pat.size());
+	if (pos == std::string::npos) return false;
+	++pos;
+	while (pos < s.size() && (s[pos] == ' ' || s[pos] == '\t')) ++pos;
+	try {
+		size_t used = 0;
+		out = std::stod(s.substr(pos), &used);
+		return used > 0;
+	} catch (...) { return false; }
+}
+
+static bool jsonStringAt(const std::string& s, const std::string& key, size_t start, std::string& out)
+{
+	const std::string pat = "\"" + key + "\"";
+	size_t pos = s.find(pat, start);
+	if (pos == std::string::npos) return false;
+	pos = s.find(':', pos + pat.size());
+	if (pos == std::string::npos) return false;
+	pos = s.find('"', pos);
+	if (pos == std::string::npos) return false;
+	++pos;
+	out.clear();
+	while (pos < s.size()) {
+		char c = s[pos++];
+		if (c == '"') return true;
+		if (c == '\\' && pos < s.size()) {
+			char e = s[pos++];
+			if (e == 'n') out += '\n';
+			else if (e == 't') out += '\t';
+			else if (e == 'r') out += '\r';
+			else out += e;
+		} else out += c;
+	}
+	return false;
+}
+
+static bool parseSaveType(const std::string& name, BodyType& out)
+{
+	if (name == "ROCKY") { out = ROCKY; return true; }
+	if (name == "TERRESTRIAL") { out = TERRESTRIAL; return true; }
+	if (name == "GASGIANT") { out = GASGIANT; return true; }
+	if (name == "BROWNDWARF") { out = BROWNDWARF; return true; }
+	if (name == "STAR") { out = STAR; return true; }
+	if (name == "WHITEDWARF") { out = WHITEDWARF; return true; }
+	if (name == "NEUTRONSTAR") { out = NEUTRONSTAR; return true; }
+	if (name == "BLACKHOLE") { out = BLACKHOLE; return true; }
+	return false;
+}
+
+static bool parseSaveSubType(const std::string& name, StellarSubType& out)
+{
+	if (name == "PULSAR") { out = PULSAR; return true; }
+	if (name == "MAGNETAR") { out = MAGNETAR; return true; }
+	if (name == "NONE") { out = SUBTYPE_NONE; return true; }
+	return false;
+}
+
+bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
+{
+	const size_t bodiesPos = json.find("\"bodies\"");
+	if (bodiesPos == std::string::npos) { err = "no bodies array"; return false; }
+
+	std::vector<Planet> loaded;
+	int maxId = -1;
+	size_t pos = bodiesPos;
+	while (true) {
+		size_t objStart = json.find('{', pos);
+		if (objStart == std::string::npos) break;
+		size_t objEnd = json.find('}', objStart);
+		if (objEnd == std::string::npos) break;
+		const std::string obj = json.substr(objStart, objEnd - objStart + 1);
+		pos = objEnd + 1;
+
+		double x, y, xv, yv, mass;
+		std::string typeName;
+		if (!jsonNumberAt(obj, "x", 0, x) || !jsonNumberAt(obj, "y", 0, y) ||
+			!jsonNumberAt(obj, "xv", 0, xv) || !jsonNumberAt(obj, "yv", 0, yv) ||
+			!jsonNumberAt(obj, "mass", 0, mass) || !jsonStringAt(obj, "type", 0, typeName)) {
+			err = "body missing required field"; return false;
+		}
+		if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(xv) || !std::isfinite(yv) ||
+			!std::isfinite(mass) || mass <= 0.0 || mass > 1e12) {
+			err = "body has invalid numeric field"; return false;
+		}
+		BodyType type;
+		if (!parseSaveType(typeName, type)) { err = "unknown body type: " + typeName; return false; }
+
+		Planet p(mass, x, y, xv, yv);
+		p.setType(type);
+		std::string subName = "NONE";
+		StellarSubType sub = SUBTYPE_NONE;
+		if (jsonStringAt(obj, "subtype", 0, subName)) {
+			if (!parseSaveSubType(subName, sub)) { err = "unknown subtype: " + subName; return false; }
+		}
+		p.setSubType(sub);
+		p.updateRadius();
+		double v;
+		if (jsonNumberAt(obj, "temp", 0, v) && std::isfinite(v)) p.setTemp(v);
+		if (jsonNumberAt(obj, "fuel", 0, v) && std::isfinite(v)) p.setFuel(v);
+		if (jsonNumberAt(obj, "age", 0, v) && std::isfinite(v)) p.age = v;
+		std::string name;
+		if (jsonStringAt(obj, "name", 0, name) && !name.empty()) p.setName(name);
+		double idv;
+		if (jsonNumberAt(obj, "id", 0, idv) && std::isfinite(idv)) {
+			p.giveID(static_cast<int>(idv));
+			maxId = std::max(maxId, static_cast<int>(idv));
+		}
+		p.setColor();
+		loaded.push_back(std::move(p));
+	}
+
+	// Commit only after every body parsed and validated.
+	planets = std::move(loaded);
+	pending_planets.clear();
+	explosions.clear();
+	starshine_fades.clear();
+	trail.clear();
+	missiles.clear();
+	particles->clear();
+	bound.setActiveState(false);
+	if (maxId + 1 > next_id) next_id = maxId + 1;
+
+	double v;
+	if (jsonNumberAt(json, "curr_time", 0, v) && std::isfinite(v)) curr_time = v;
+	iteration = 0;
+	if (jsonNumberAt(json, "iteration", 0, v) && std::isfinite(v)) iteration = static_cast<int>(v);
+
+	const size_t cfgPos = json.find("\"config\"");
+	if (cfgPos != std::string::npos) {
+		if (jsonNumberAt(json, "paused", cfgPos, v)) config.paused = v != 0.0;
+		if (jsonNumberAt(json, "gravity_enabled", cfgPos, v)) config.gravity_enabled = v != 0.0;
+		if (jsonNumberAt(json, "heat_enabled", cfgPos, v)) config.heat_enabled = v != 0.0;
+		if (jsonNumberAt(json, "show_gui", cfgPos, v)) config.show_gui = v != 0.0;
+		if (jsonNumberAt(json, "bloom_enabled", cfgPos, v)) config.bloom_enabled = v != 0.0;
+		if (jsonNumberAt(json, "autobound", cfgPos, v)) config.autobound = v != 0.0;
+		if (jsonNumberAt(json, "render_life_always", cfgPos, v)) config.render_life_always = v != 0.0;
+		if (jsonNumberAt(json, "timestep", cfgPos, v) && std::isfinite(v)) config.timestep_slider_value = static_cast<float>(v);
+		if (jsonNumberAt(json, "fuel_burn_rate", cfgPos, v) && std::isfinite(v)) config.fuel_burn_rate = v;
+		if (jsonNumberAt(json, "rng_seed", cfgPos, v) && std::isfinite(v)) config.rng_seed = static_cast<uint32_t>(v);
+	}
+
+	if (view) {
+		const size_t camPos = json.find("\"camera\"");
+		if (camPos != std::string::npos) {
+			double cx, cy, w, h;
+			if (jsonNumberAt(json, "cx", camPos, cx) && jsonNumberAt(json, "cy", camPos, cy) &&
+				jsonNumberAt(json, "w", camPos, w) && jsonNumberAt(json, "h", camPos, h) &&
+				std::isfinite(cx) && std::isfinite(cy) && w > 0 && h > 0) {
+				view->setCenter(static_cast<float>(cx), static_cast<float>(cy));
+				view->setSize(static_cast<float>(w), static_cast<float>(h));
+			}
+		}
+	}
+	syncConfigToWidgets();
+	return true;
 }
 
 int Space::get_iteration() const
@@ -1520,16 +1776,13 @@ void Space::initSetup()
 
 template<typename T>
 T generate_uniform(T min, T max) {
-	thread_local static std::random_device seeder;
-	thread_local static std::default_random_engine generator(seeder());
-
 	if constexpr (std::is_integral_v<T>) {
 		std::uniform_int_distribution<T> uniform(min, max);
-		return uniform(generator);
+		return uniform(simrng::engine());
 	}
 	else if constexpr (std::is_floating_point_v<T>) {
 		std::uniform_real_distribution<T> uniform(min, max);
-		return uniform(generator);
+		return uniform(simrng::engine());
 	}
 }
 

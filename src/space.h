@@ -142,6 +142,9 @@ public:
 	
 	//SIMULATION FUNCTIONS
 	void update();
+	void step(int n, float dt);
+	std::string dumpState(const sf::View* view = nullptr) const;
+	bool loadState(const std::string& json, sf::View* view, std::string& err);
 	void runSim(sf::Vector2i window_size, bool fullscreen, int udp_port = 0);
 	void drawPlanets(sf::RenderTarget &window);
 	void drawBlackHoleDiscs(sf::RenderTarget &window);

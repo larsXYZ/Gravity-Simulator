@@ -1,4 +1,5 @@
 #include "Life.h"
+#include "rng.h"
 
 Life::Life() : 
     biomass(0),
@@ -258,8 +259,6 @@ const std::string& Life::getCivName() const {
 }
 
 int Life::modernRandomWithLimits(int min, int max) {
-    static std::random_device seeder;
-    static std::default_random_engine generator(seeder());
     std::uniform_int_distribution<int> uniform(min, max);
-    return uniform(generator);
+    return uniform(simrng::engine());
 } 

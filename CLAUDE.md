@@ -62,6 +62,10 @@ taskkill //F //IM Gravity-Simulator.exe
 | UNPAUSE | `UNPAUSE` | `OK` |
 | TOGGLE_PAUSE | `TOGGLE_PAUSE` | `OK paused` / `OK running` |
 | TIMESTEP | `TIMESTEP <value>` | `OK` |
+| STEP | `STEP <n>` | `OK <iteration>` — advances n updates synchronously (uses SET timestep; works while paused) |
+| SEED | `SEED <n>` / `SET seed <n>` | `OK` — reseeds all RNG streams (also `--seed N` CLI flag) |
+| DUMP | `DUMP [path]` | JSON state (inline, or writes savefile to path: `OK <path> <bytes> <count>`) |
+| LOAD | `LOAD <path>` | `OK <count>` / `ERR ...` — loads a DUMP savefile (validates bodies; particles/life-internal state not saved) |
 | RESET | `RESET` | `OK` |
 | KEY | `KEY <key_name>` | `OK` |
 | GET_OBJECT | `GET_OBJECT <id>` | `<id> <x> <y> <xv> <yv> <mass> <radius> <type>` |
@@ -79,7 +83,7 @@ Example: `ADD 0 0 0 0 100 WHITEDWARF`
 
 ### SET/GET keys
 
-`gravity`, `heat`, `bloom`, `gui`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`
+`gravity`, `heat`, `bloom`, `gui`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`
 
 Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 

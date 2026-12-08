@@ -13,4 +13,5 @@ struct SimConfig
     bool render_life_always{ false };
     float timestep_slider_value{ TIMESTEP_VALUE_START };
     double fuel_burn_rate{ 1.0 };
+    uint32_t rng_seed{ 0 };
 };
