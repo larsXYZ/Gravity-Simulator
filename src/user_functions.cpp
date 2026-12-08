@@ -57,10 +57,12 @@ using PhysicsBody = PhysicsUtils::PhysicsBody;
 
 PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, const Planet& subject, int steps, int maxBodies, double massRatio, double corridorFactor)
 {
-	// Selection: simulate the most relevant bodies (cap 30) — top bodies by
-	// gravitational acceleration on the subject (mass+proximity), plus any
-	// body lying in the subject's initial flight corridor. The rest exert
-	// no gravity. Selected bodies are fully integrated and marked.
+	// Selection: simulate the most relevant bodies (cap from settings).
+	// Relevance = strongest gravitational pull on the subject sampled along
+	// its straight-line forecast (catches distant giants that bend the whole
+	// flight and bodies that only become influential later), plus flight-
+	// corridor bodies, plus the scene's most massive body as an anchor.
+	// The rest exert no gravity. Selected bodies are fully integrated.
 	struct Candidate {
 		size_t index;
 		double accel;
@@ -82,8 +84,16 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 		if (p.getMass() <= 0) continue;
 		const double dx = static_cast<double>(p.getPosition().x) - subjPos0.x;
 		const double dy = static_cast<double>(p.getPosition().y) - subjPos0.y;
-		const double d2 = std::max(dx * dx + dy * dy, 0.01);
-		double accel = G * p.getMass() / d2;
+		// Strongest pull along the ballistic forecast (5 samples).
+		double accel = 0.0;
+		for (double frac : { 0.0, 0.25, 0.5, 0.75, 1.0 }) {
+			const double sx = subjPos0.x + subjVel0.x * (frac * pathLength / std::max(subjSpeed, 1e-9)) * (subjSpeed > 1e-6 ? 1.0 : 0.0);
+			const double sy = subjPos0.y + subjVel0.y * (frac * pathLength / std::max(subjSpeed, 1e-9)) * (subjSpeed > 1e-6 ? 1.0 : 0.0);
+			const double sdx = static_cast<double>(p.getPosition().x) - sx;
+			const double sdy = static_cast<double>(p.getPosition().y) - sy;
+			const double sd2 = std::max(sdx * sdx + sdy * sdy, 0.01);
+			accel = std::max(accel, G * p.getMass() / sd2);
+		}
 		bool corridor = false;
 		if (subjSpeed > 1e-6) {
 			const double t = dx * dir.x + dy * dir.y;
@@ -104,17 +114,30 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 		isSelected[c.index] = 1;
 		++selectedCount;
 	}
-	// Ensure corridor bodies are in, displacing the weakest non-corridor picks.
-	for (const auto& c : candidates) {
-		if (!c.inCorridor || isSelected[c.index]) continue;
+	// Ensure corridor bodies and the most massive body (anchor) are in,
+	// displacing the weakest non-corridor picks.
+	auto ensureIncluded = [&](size_t idx) {
+		if (isSelected[idx]) return;
 		for (auto it = candidates.rbegin(); it != candidates.rend(); ++it) {
 			if (isSelected[it->index] && !it->inCorridor) {
 				isSelected[it->index] = 0;
-				isSelected[c.index] = 1;
+				isSelected[idx] = 1;
 				break;
 			}
 		}
+	};
+	for (const auto& c : candidates) {
+		if (c.inCorridor) ensureIncluded(c.index);
 	}
+	size_t anchorIdx = planets_orig.size();
+	double anchorMass = 0.0;
+	for (size_t i = 0; i < planets_orig.size(); ++i) {
+		if (planets_orig[i].getMass() > anchorMass) {
+			anchorMass = planets_orig[i].getMass();
+			anchorIdx = i;
+		}
+	}
+	if (anchorIdx < planets_orig.size()) ensureIncluded(anchorIdx);
 
 	struct SimBody {
 		sf::Vector2f position;
