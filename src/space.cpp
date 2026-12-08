@@ -889,7 +889,7 @@ void Space::update()
 		{
 			double& nextLaunch = colony_launch_cooldown[planet.getId()];
 			if (curr_time >= nextLaunch)
-				nextLaunch = curr_time + (launchColonyShip(planet) ? 30000.0 : 5000.0);
+				nextLaunch = curr_time + (launchColonyShip(planet) ? 8000.0 : 2000.0);
 		}
 	}
 
@@ -1644,7 +1644,11 @@ void Space::addTrail(sf::Vector2f p, int l)
 
 bool Space::launchColonyShip(Planet& source)
 {
-	if (colony_ships.size() >= 8) return false;
+	// Cap only counts live ships; faded wrecks shouldn't block launches.
+	int aliveShips = 0;
+	for (const auto& s : colony_ships)
+		if (curr_time - s.launchedAt <= 20000.0) ++aliveShips;
+	if (aliveShips >= 8) return false;
 	const int idx = findBestPlanetByRef(source);
 	if (idx < 0) return false;
 
@@ -1728,7 +1732,10 @@ void Space::updateColonyShips()
 			if (dx * dx + dy * dy >= hitR * hitR) continue;
 			if (!departed && planet.getId() == ship.sourceId) continue;
 
-			const bool colonizable =
+			// After ~20000 time units (~30s at 1x) the ship is dead: it keeps
+			// flying but can only explode on impact, never colonize.
+			const bool alive = (curr_time - ship.launchedAt) <= 20000.0;
+			const bool colonizable = alive &&
 				(planet.getType() == ROCKY || planet.getType() == TERRESTRIAL) &&
 				static_cast<int>(planet.getLife().getTypeEnum()) < 4;
 			if (colonizable)
@@ -1750,7 +1757,7 @@ void Space::updateColonyShips()
 			break;
 		}
 
-		if (!done && curr_time - ship.launchedAt > 80000.0) done = true;
+		if (!done && curr_time - ship.launchedAt > 60000.0) done = true;
 		if (!done && bound.isActive() && bound.isOutside(ship.pos)) done = true;
 
 		if (done)
@@ -1770,7 +1777,7 @@ void Space::drawColonyShips(sf::RenderTarget& window)
 	const float zoom = click_and_drag_handler.get_zoom();
 	for (const auto& ship : colony_ships)
 	{
-		const float len = std::max(3.0f, 6.0f * zoom);
+		const float len = std::max(1.2f, 3.0f * zoom);
 		const float wid = len * 0.4f;
 		sf::ConvexShape hull(3);
 		hull.setPoint(0, sf::Vector2f(len, 0));
@@ -1778,7 +1785,13 @@ void Space::drawColonyShips(sf::RenderTarget& window)
 		hull.setPoint(2, sf::Vector2f(-len * 0.6f, wid));
 		hull.setPosition(ship.pos);
 		hull.setRotation((float)(std::atan2(ship.vel.y, ship.vel.x) * 57.29578));
-		hull.setFillColor(ship.color);
+		// Fade to black over the ship's 20000-unit lifespan once it expires.
+		const double fade = std::clamp((curr_time - ship.launchedAt) / 20000.0, 0.0, 1.0);
+		const sf::Color deadColor(15, 15, 18);
+		hull.setFillColor(sf::Color(
+			static_cast<sf::Uint8>(ship.color.r + (deadColor.r - ship.color.r) * fade),
+			static_cast<sf::Uint8>(ship.color.g + (deadColor.g - ship.color.g) * fade),
+			static_cast<sf::Uint8>(ship.color.b + (deadColor.b - ship.color.b) * fade)));
 		window.draw(hull);
 	}
 }
