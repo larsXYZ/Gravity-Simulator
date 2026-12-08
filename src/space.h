@@ -91,6 +91,7 @@ class Space
 	tgui::Tabs::Ptr temperatureUnitSelector = std::make_shared<tgui::Tabs>();
 	tgui::Label::Ptr timeStepLabel = std::make_shared<tgui::Label>();
 	tgui::Label::Ptr saveStateInfo = std::make_shared<tgui::Label>();
+	tgui::Label::Ptr pausedInfo = std::make_shared<tgui::Label>();
 	tgui::ComboBox::Ptr objectTypeSelector = std::make_shared<tgui::ComboBox>();
 	tgui::Slider::Ptr massSlider = std::make_shared<tgui::Slider>();
 	tgui::Slider::Ptr timeStepSlider = std::make_shared<tgui::Slider>();

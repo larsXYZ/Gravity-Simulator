@@ -353,6 +353,12 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 	iteration = 0;
 	if (jsonNumberAt(json, "iteration", 0, v) && std::isfinite(v)) iteration = static_cast<int>(v);
 
+	// Loading a savestate keeps the current transport settings:
+	// paused state and timestep are not overwritten by the file.
+	const bool wasPaused = config.paused;
+	float wasTimestep = timeStepSlider ? static_cast<float>(timeStepSlider->getValue()) : config.timestep_slider_value;
+	if (wasTimestep <= 0.0f) wasTimestep = config.timestep_slider_value;
+
 	const size_t cfgPos = json.find("\"config\"");
 	if (cfgPos != std::string::npos) {
 		if (jsonNumberAt(json, "paused", cfgPos, v)) config.paused = v != 0.0;
@@ -365,6 +371,8 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 		if (jsonNumberAt(json, "timestep", cfgPos, v) && std::isfinite(v)) config.timestep_slider_value = static_cast<float>(v);
 		if (jsonNumberAt(json, "fuel_burn_rate", cfgPos, v) && std::isfinite(v)) config.fuel_burn_rate = v;
 		if (jsonNumberAt(json, "rng_seed", cfgPos, v) && std::isfinite(v)) config.rng_seed = static_cast<uint32_t>(v);
+		config.paused = wasPaused;
+		config.timestep_slider_value = wasTimestep;
 	}
 
 	if (view) {
@@ -1581,6 +1589,8 @@ void Space::updateInfoBox()
 		"\nParticles: " + std::to_string(particles->size()) +
 		"\nZoom: " + zoomStr.str());
 
+	pausedInfo->setVisible(config.paused);
+
 	if (ship.isExist())
 	{
 		toolInfo->setVisible(true);
@@ -1609,6 +1619,13 @@ void Space::initSetup()
 	saveStateInfo->setTextSize(12);
 	saveStateInfo->getRenderer()->setTextColor(sf::Color::Red);
 	saveStateInfo->setText("");
+
+	pausedInfo->setPosition("100% - 220", "100% - 22");
+	pausedInfo->setSize(70, 18);
+	pausedInfo->setTextSize(12);
+	pausedInfo->getRenderer()->setTextColor(sf::Color::Red);
+	pausedInfo->setText("PAUSED");
+	pausedInfo->setVisible(false);
 
 	functions->setItemHeight(14);
 	functions->getScrollbar()->setPolicy(tgui::Scrollbar::Policy::Never);
