@@ -67,8 +67,8 @@ struct FunctionContext
 	SpaceShip & spaceship;
 	sf::View & view;
 	sf::RenderWindow & window;
-	const sf::Vector2i & mouse_pos_window;
-	const sf::Vector2f & mouse_pos_world;
+	sf::Vector2i mouse_pos_window;
+	sf::Vector2f mouse_pos_world;
 	const bool is_mouse_on_widgets;
 	tgui::Slider::Ptr mass_slider;
 	tgui::ComboBox::Ptr object_type_selector;
