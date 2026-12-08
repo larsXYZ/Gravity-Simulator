@@ -378,6 +378,11 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 	missiles.clear();
 	if (newParticles) particles = std::move(newParticles);
 	else particles->clear();
+	life_events.clear();
+	life_snapshots.clear();
+	life_event_cooldown.clear();
+	colony_ships.clear();
+	colony_launch_cooldown.clear();
 	bound.setActiveState(false);
 	if (maxId + 1 > next_id) next_id = maxId + 1;
 
@@ -1341,6 +1346,11 @@ void Space::full_reset(sf::View& view, const sf::RenderWindow& window)
 	starshine_fades.clear();
 	particles->clear();
 	trail.clear();
+	life_events.clear();
+	life_snapshots.clear();
+	life_event_cooldown.clear();
+	colony_ships.clear();
+	colony_launch_cooldown.clear();
 	bound = Bound();
 
 	view.setCenter(0, 0);
@@ -1645,7 +1655,7 @@ bool Space::launchColonyShip(Planet& source)
 	const sf::Vector2f tgtVel = target.getVelocity();
 
 	const double dist0 = std::hypot(tgtPos.x - srcPos.x, tgtPos.y - srcPos.y);
-	double speed = std::clamp(dist0 / 4000.0, 0.15, 2.0);
+	double speed = std::clamp(dist0 / 3000.0, 0.15, 8.0);
 
 	// Launch from altitude at above escape velocity, or the ship just
 	// falls back onto its homeworld.
