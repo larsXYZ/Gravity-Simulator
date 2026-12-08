@@ -51,15 +51,16 @@ namespace PredictionConfig
 {
 	constexpr int PREDICTION_LENGTH = 200;
 	constexpr float PREDICTION_STEP_SIZE = 50.0f;
-	constexpr int MAX_SIMULATED_BODIES = 50;
+	constexpr int MAX_SIMULATED_BODIES = 30;
 	constexpr double CORRIDOR_WIDTH_FACTOR = 3.0;
+	constexpr double MASS_RATIO_SKIP = 0.005;
 }
 
 using PhysicsBody = PhysicsUtils::PhysicsBody;
 
 PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, const Planet& subject, int steps)
 {
-	// Selection: simulate the most relevant bodies (cap 50) — top bodies by
+	// Selection: simulate the most relevant bodies (cap 30) — top bodies by
 	// gravitational acceleration on the subject (mass+proximity), plus any
 	// body lying in the subject's initial flight corridor. The rest exert
 	// no gravity. Selected bodies are fully integrated and marked.
@@ -142,7 +143,7 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 	for (const auto& b : bodies)
 		result.simulatedMarkers.push_back({ b.position, (float)b.radius });
 
-	auto accelFromBodies = [&](const sf::Vector2f& at, int skipIndex, double extraMass, const sf::Vector2f& extraPos) {
+	auto accelFromBodies = [&](const sf::Vector2f& at, int skipIndex, double extraMass, const sf::Vector2f& extraPos, double targetMass) {
 		Acceleration2D acc{ 0, 0 };
 		auto addPull = [&](double dx, double dy, double m) {
 			const double dist2 = std::max(dx * dx + dy * dy, 0.01);
@@ -153,9 +154,11 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 		};
 		for (int j = 0; j < (int)bodies.size(); ++j) {
 			if (j == skipIndex || bodies[j].mass <= 0) continue;
+			// A much smaller body barely accelerates a much larger target.
+			if (bodies[j].mass < targetMass * PredictionConfig::MASS_RATIO_SKIP) continue;
 			addPull((double)bodies[j].position.x - at.x, (double)bodies[j].position.y - at.y, bodies[j].mass);
 		}
-		if (extraMass > 0)
+		if (extraMass > 0 && extraMass >= targetMass * PredictionConfig::MASS_RATIO_SKIP)
 			addPull((double)extraPos.x - at.x, (double)extraPos.y - at.y, extraMass);
 		return acc;
 	};
@@ -165,9 +168,9 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 
 	for (int i = 0; i < steps; i++)
 	{
-		const Acceleration2D acc1 = accelFromBodies(pos, -1, 0.0, pos);
+		const Acceleration2D acc1 = accelFromBodies(pos, -1, 0.0, pos, subj_mass);
 		for (int j = 0; j < nb; ++j)
-			accB1[j] = accelFromBodies(bodies[j].position, j, subj_mass, pos);
+			accB1[j] = accelFromBodies(bodies[j].position, j, subj_mass, pos, bodies[j].mass);
 
 		pos.x += vel.x * dt + 0.5f * acc1.x * dt * dt;
 		pos.y += vel.y * dt + 0.5f * acc1.y * dt * dt;
@@ -233,9 +236,9 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 			break;
 		}
 
-		const Acceleration2D acc2 = accelFromBodies(pos, -1, 0.0, pos);
+		const Acceleration2D acc2 = accelFromBodies(pos, -1, 0.0, pos, subj_mass);
 		for (int j = 0; j < nb; ++j)
-			accB2[j] = accelFromBodies(bodies[j].position, j, subj_mass, pos);
+			accB2[j] = accelFromBodies(bodies[j].position, j, subj_mass, pos, bodies[j].mass);
 
 		vel.x += 0.5f * (acc1.x + acc2.x) * dt;
 		vel.y += 0.5f * (acc1.y + acc2.y) * dt;
