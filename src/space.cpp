@@ -1701,6 +1701,42 @@ void Space::updateColonyShips()
 	for (size_t i = 0; i < colony_ships.size(); )
 	{
 		ColonyShip& ship = colony_ships[i];
+		// Guidance: steer toward the predicted intercept point with limited
+		// acceleration (speed magnitude preserved). Ballistic-only shots
+		// miss orbiting targets by hundreds of units at range.
+		if (ship.targetId >= 0)
+		{
+			if (Planet* tgt = findPlanetPtr(ship.targetId))
+			{
+				const double speedMag = std::hypot(ship.vel.x, ship.vel.y);
+				if (speedMag > 1e-6)
+				{
+					sf::Vector2f aim = tgt->getPosition();
+					for (int it = 0; it < 2; ++it) {
+						const double t = std::hypot(aim.x - ship.pos.x, aim.y - ship.pos.y) / speedMag;
+						aim = sf::Vector2f(
+							tgt->getPosition().x + tgt->getVelocity().x * (float)t,
+							tgt->getPosition().y + tgt->getVelocity().y * (float)t);
+					}
+					sf::Vector2f desired = aim - ship.pos;
+					const double dLen = std::hypot(desired.x, desired.y);
+					if (dLen > 1e-6) {
+						desired = sf::Vector2f(desired.x / (float)dLen * (float)speedMag,
+							desired.y / (float)dLen * (float)speedMag);
+						sf::Vector2f dv = desired - ship.vel;
+						const double dvMag = std::hypot(dv.x, dv.y);
+						const double maxDv = 0.0008 * dt;
+						if (dvMag > maxDv && dvMag > 0) {
+							const float scale = (float)(maxDv / dvMag);
+							dv.x *= scale;
+							dv.y *= scale;
+						}
+						ship.vel.x += dv.x;
+						ship.vel.y += dv.y;
+					}
+				}
+			}
+		}
 		// Gravity from all planets (algebraic form, same as main loop).
 		for (const auto& planet : planets)
 		{
