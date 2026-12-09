@@ -1610,8 +1610,9 @@ Planet* Space::findPlanetPtr(int id)
 
 int Space::findBestPlanetByRef(const Planet& query_planet)
 {
-	// Colony target: the CLOSEST colonizable world (rocky/terrestrial with
-	// life below civilization level) that no ship is already heading to.
+	// Colony target: the CLOSEST life-supporting colonizable world
+	// (rocky/terrestrial, life below civilization level, supported biomass
+	// above zero) that no ship is already heading to.
 	int ind = -1;
 	double nearest = std::numeric_limits<double>::max();
 
@@ -1621,6 +1622,7 @@ int Space::findBestPlanetByRef(const Planet& query_planet)
 		{
 			const int nr = planets[i].getLife().getTypeEnum();
 			if (nr >= 4) continue;
+			if (planets[i].getSupportedBiomass() <= 0) continue;
 			if (&planets[i] == &query_planet) continue;
 			bool alreadyTargeted = false;
 			for (const auto& ship : colony_ships)
@@ -1769,7 +1771,8 @@ void Space::updateColonyShips()
 
 			const bool colonizable =
 				(planet.getType() == ROCKY || planet.getType() == TERRESTRIAL) &&
-				static_cast<int>(planet.getLife().getTypeEnum()) < 4;
+				static_cast<int>(planet.getLife().getTypeEnum()) < 4 &&
+				planet.getSupportedBiomass() > 0;
 			if (colonizable)
 			{
 				planet.colonize(ship.civId, ship.color, ship.civDesc, ship.civName);
