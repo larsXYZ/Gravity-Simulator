@@ -32,7 +32,7 @@ bool ObjectInfo::is_active() const
 void ObjectInfo::deactivate()
 {
 	target_id = -1;
-	// Trails persist until they expire in Space::drawEffects; do not clear on selection change.
+	if (m_space) m_space->trail.clear();
 	if (panel)
 		panel->setVisible(false);
 	if (m_infoWindow)
@@ -42,7 +42,8 @@ void ObjectInfo::deactivate()
 void ObjectInfo::activate(int new_target_id)
 {
 	target_id = new_target_id;
-	// Trails persist until they expire in Space::drawEffects; do not clear on selection change.
+	// Switching focus starts a fresh trail for the new object.
+	if (m_space) m_space->trail.clear();
 }
 
 void ObjectInfo::set_visible(bool visible)
