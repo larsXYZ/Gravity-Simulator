@@ -909,9 +909,9 @@ void Space::update()
 			const std::string civ = planet.getLife().getCivName();
 			if (cur != prev)
 			{
-				auto emit = [&](const std::string& text, sf::Color col) {
+				auto emit = [&](const std::string& text, sf::Color col, bool force = false) {
 					auto cd = life_event_cooldown.find(pid);
-					if (cd != life_event_cooldown.end() && curr_time - cd->second < 1000.0) return;
+					if (!force && cd != life_event_cooldown.end() && curr_time - cd->second < 1000.0) return;
 					life_event_cooldown[pid] = curr_time;
 					life_events.insert(life_events.begin(), LifeEvent{ text, col, 0 });
 					if (life_events.size() > 12) life_events.pop_back();
@@ -925,7 +925,7 @@ void Space::update()
 					case 4: emit("The " + civ + " emerge on " + pname, cCiv); break;
 					case 5: emit(civ + " unifies " + pname, cCiv); break;
 					case 6: emit(civ + " reaches the stars from " + pname, cCiv); break;
-					case 7: emit("Colony of " + civ + " founded on " + pname, cCiv); break;
+					case 7: emit("Colony of " + civ + " founded on " + pname, cCiv, true); break;
 					default: break;
 					}
 				}
@@ -933,7 +933,7 @@ void Space::update()
 				{
 					if (cur == 0)
 						emit(prev >= 4 ? "Extinction — " + civ + " falls silent on " + pname : "Life dies out on " + pname,
-							prev >= 4 ? cRed : cAmber);
+							prev >= 4 ? cRed : cAmber, prev >= 4);
 					else if (prev >= 4 && cur < 4)
 						emit(civ + " collapses on " + pname, cRed);
 				}
