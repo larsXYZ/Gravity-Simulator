@@ -49,7 +49,7 @@ class Space
 	int fps{ 0 };
 
 	struct LifeEvent { std::string text; sf::Color color; int frames{0}; };
-	struct LifeSnapshot { int level{0}; std::string planetName; std::string civName; };
+	struct LifeSnapshot { int level{0}; int maxLevel{0}; std::string planetName; std::string civName; };
 	struct ColonyShip {
 		sf::Vector2f pos;
 		sf::Vector2f vel;

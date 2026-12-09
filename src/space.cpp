@@ -910,6 +910,7 @@ void Space::update()
 			const int prev = snapIt == life_snapshots.end() ? 0 : snapIt->second.level;
 			const std::string pname = planet.getName();
 			const std::string civ = planet.getLife().getCivName();
+			const int maxEver = snapIt == life_snapshots.end() ? 0 : snapIt->second.maxLevel;
 			if (cur != prev)
 			{
 				auto emit = [&](const std::string& text, sf::Color col, bool force = false) {
@@ -921,7 +922,9 @@ void Space::update()
 				};
 				if (cur > prev)
 				{
-					switch (cur) {
+					// Only announce new all-time records: a planet recovering
+					// after dying out shouldn't repeat "First life" etc.
+					if (cur > maxEver) switch (cur) {
 					case 1: emit("First life on " + pname, cGreen); break;
 					case 2: emit("Multicellular life on " + pname, cGreen); break;
 					case 3: emit("Complex ecosystems on " + pname, cGreen); break;
@@ -941,7 +944,7 @@ void Space::update()
 						emit(civ + " collapses on " + pname, cRed);
 				}
 			}
-			life_snapshots[pid] = LifeSnapshot{ cur, pname, civ };
+			life_snapshots[pid] = LifeSnapshot{ cur, std::max(maxEver, cur), pname, civ };
 		}
 		std::vector<int> vanished;
 		for (const auto& kv : life_snapshots)
