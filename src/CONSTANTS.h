@@ -139,8 +139,8 @@ const double ADV_ORBIT_ADDER_CENTER_MARKER_RAD = 3;
 //LIFE
 const double colony_growth_rate = 0.00001;
 const double interstellar_growth_rate = 0.0003;
-const int colony_expand_rate = 15000;
-const int interstellar_expand_rate = 6000;
+const int colony_expand_rate = 6000;
+const int interstellar_expand_rate = 2500;
 const int interstellar_min_size = 1000;
 const double civilization_compact_constant = 500;
 const int LIFE_PREFERRED_TEMP = 298;                  //KELVIN

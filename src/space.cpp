@@ -892,7 +892,7 @@ void Space::update()
 		{
 			double& nextLaunch = colony_launch_cooldown[planet.getId()];
 			if (curr_time >= nextLaunch)
-				nextLaunch = curr_time + (launchColonyShip(planet) ? 8000.0 : 2000.0);
+				nextLaunch = curr_time + (launchColonyShip(planet) ? 3000.0 : 1000.0);
 		}
 	}
 
@@ -1649,7 +1649,7 @@ void Space::addTrail(sf::Vector2f p, int l)
 
 bool Space::launchColonyShip(Planet& source)
 {
-	if (colony_ships.size() >= 8) return false;
+	if (colony_ships.size() >= 16) return false;
 	const int idx = findBestPlanetByRef(source);
 	if (idx < 0) return false;
 
