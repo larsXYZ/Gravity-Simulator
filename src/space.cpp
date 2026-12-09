@@ -1773,7 +1773,6 @@ void Space::updateColonyShips()
 			if (colonizable)
 			{
 				planet.colonize(ship.civId, ship.color, ship.civDesc, ship.civName);
-				addExplosion(ship.pos, 6, ship.vel, 10);
 				// A global civ that reaches another world becomes interplanetary.
 				if (Planet* src = findPlanetPtr(ship.sourceId))
 				{
