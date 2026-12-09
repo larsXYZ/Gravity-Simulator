@@ -408,7 +408,10 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 		if (jsonNumberAt(json, "render_life_always", cfgPos, v)) config.render_life_always = v != 0.0;
 		if (jsonNumberAt(json, "timestep", cfgPos, v) && std::isfinite(v)) config.timestep_slider_value = static_cast<float>(v);
 		if (jsonNumberAt(json, "fuel_burn_rate", cfgPos, v) && std::isfinite(v)) config.fuel_burn_rate = v;
-		if (jsonNumberAt(json, "rng_seed", cfgPos, v) && std::isfinite(v)) config.rng_seed = static_cast<uint32_t>(v);
+		if (jsonNumberAt(json, "rng_seed", cfgPos, v) && std::isfinite(v)) {
+			config.rng_seed = static_cast<uint32_t>(v);
+			simrng::seed(static_cast<uint32_t>(v));
+		}
 		if (jsonNumberAt(json, "predictor_max_bodies", cfgPos, v) && std::isfinite(v)) config.predictor_max_bodies = static_cast<int>(v);
 		if (jsonNumberAt(json, "predictor_mass_ratio", cfgPos, v) && std::isfinite(v)) config.predictor_mass_ratio = v;
 		if (jsonNumberAt(json, "predictor_corridor", cfgPos, v) && std::isfinite(v)) config.predictor_corridor_factor = v;
