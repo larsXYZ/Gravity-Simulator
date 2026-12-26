@@ -158,6 +158,7 @@ static sf::Keyboard::Key parseKeyName(const std::string& name)
     if (name == "F3") return sf::Keyboard::F3;
     if (name == "F4") return sf::Keyboard::F4;
     if (name == "F5") return sf::Keyboard::F5;
+    if (name == "F6") return sf::Keyboard::F6;
     if (name == "F7") return sf::Keyboard::F7;
     if (name == "F8") return sf::Keyboard::F8;
     return sf::Keyboard::Unknown;
