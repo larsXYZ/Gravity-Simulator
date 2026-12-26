@@ -284,11 +284,12 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 
 void updateGuiSize(tgui::TextArea::Ptr textbox, int = 0)
 {
-    auto text = textbox->getText().toStdString();
-    int lines = 1;
-    for (char c : text) if (c == '\n') lines++;
-    float lineHeight = textbox->getTextSize() * 1.4f;
-    textbox->setSize(textbox->getSize().x, std::max(32.0f, lines * lineHeight + 12.0f));
+    // Use TGUI's wrapped line count so long single-line hints don't get clipped.
+    const float lineHeight = textbox->getTextSize() * 1.4f;
+    const float lines = static_cast<float>(std::max<std::size_t>(1, textbox->getLinesCount()));
+    const float newHeight = std::max(32.0f, lines * lineHeight + 12.0f);
+    if (textbox->getSize().y != newHeight)
+        textbox->setSize(textbox->getSize().x, newHeight);
 }
 
 class IUserFunction
