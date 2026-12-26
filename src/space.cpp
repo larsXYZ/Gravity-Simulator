@@ -2248,7 +2248,6 @@ void Space::initSetup()
 	saveStateInfo->getRenderer()->setTextColor(sf::Color::Red);
 	saveStateInfo->setText("");
 
-	pausedInfo->setPosition("100% - 220", "100% - 22");
 	pausedInfo->setSize(70, 18);
 	pausedInfo->setTextSize(12);
 	pausedInfo->getRenderer()->setTextColor(sf::Color::Red);
@@ -2373,6 +2372,9 @@ void Space::initSetup()
 	timeStepSlider->setValue(TIMESTEP_VALUE_START);
 	timeStepSlider->setMinimum(0);
 	timeStepSlider->setMaximum(MAX_TIMESTEP);
+
+	// Keep the PAUSED indicator beside the timestep controls (left of the "Timestep" label).
+	pausedInfo->setPosition(tgui::bindLeft(timeStepLabel) - 80, 5);
 
 	temperatureUnitSelector->add("K");
 	temperatureUnitSelector->add("°C");
