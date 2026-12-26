@@ -69,7 +69,9 @@ public:
 	virtual bool isEnabled(const SimConfig& config) const = 0;
 	virtual void setEnabled(SimConfig& config, bool enabled) const = 0;
 
-	// Called once per frame while enabled, before any drawing. Recompute caches here.
+	// Called once per frame, before any drawing (also while disabled, so layers
+	// can release cached state; check isEnabled before sampling). Recompute
+	// caches here.
 	virtual void update(const LayerContext& ctx) = 0;
 	// World-space underlay drawn into the pre-bloom scene target before the planets.
 	virtual void drawScene(const LayerContext& ctx) {}
@@ -96,7 +98,8 @@ public:
 	void addLayer(std::unique_ptr<IVisualizationLayer> layer);
 	const std::vector<std::unique_ptr<IVisualizationLayer>>& layers() const { return layers_; }
 
-	// Frame pipeline hooks (all are no-ops for disabled layers).
+	// Frame pipeline hooks (draw hooks are no-ops for disabled layers; update is
+	// always dispatched so layers can clear state when toggled off).
 	void update(const LayerContext& ctx);
 	void drawScene(const LayerContext& ctx);    // scene target, world view, before planets
 	void drawOverlay(const LayerContext& ctx);  // window, world view, after bloom/discs

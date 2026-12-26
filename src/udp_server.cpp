@@ -154,8 +154,12 @@ static sf::Keyboard::Key parseKeyName(const std::string& name)
     if (name == "COMMA") return sf::Keyboard::Comma;
     if (name == "PERIOD") return sf::Keyboard::Period;
     if (name == "F1") return sf::Keyboard::F1;
+    if (name == "F2") return sf::Keyboard::F2;
+    if (name == "F3") return sf::Keyboard::F3;
+    if (name == "F4") return sf::Keyboard::F4;
     if (name == "F5") return sf::Keyboard::F5;
     if (name == "F7") return sf::Keyboard::F7;
+    if (name == "F8") return sf::Keyboard::F8;
     return sf::Keyboard::Unknown;
 }
 
@@ -370,6 +374,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         // "layer_life" is canonical; "render_life" is the legacy alias for the same toggle.
         if (key == "layer_life" || key == "render_life") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_life = (v != 0); return "OK"; }
         if (key == "viz_density") { int v; if (!(iss >> v) || v < VIZ_DENSITY_MIN || v > VIZ_DENSITY_MAX) return "ERR range 0..100"; c.viz_density = v; return "OK"; }
+        if (key == "layer_trails") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_trails = (v != 0); return "OK"; }
         if (key == "timestep") { float v; if (!(iss >> v)) return "ERR missing value"; c.timestep_slider_value = v; return "OK"; }
         if (key == "paused") { int v; if (!(iss >> v)) return "ERR missing value"; c.paused = (v != 0); return "OK"; }
         if (key == "seed") { unsigned long long s; if (!(iss >> s) || s > 0xFFFFFFFFull) return "ERR invalid value"; c.rng_seed = static_cast<uint32_t>(s); simrng::seed(static_cast<uint32_t>(s)); return "OK"; }
@@ -397,6 +402,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "layer_gravity_vectors" || key == "layer_grav_vectors") return std::to_string(c.layer_gravity_vectors ? 1 : 0);
         if (key == "layer_life" || key == "render_life") return std::to_string(c.layer_life ? 1 : 0);
         if (key == "viz_density") return std::to_string(c.viz_density);
+        if (key == "layer_trails") return std::to_string(c.layer_trails ? 1 : 0);
         if (key == "timestep") { std::ostringstream out; out << c.timestep_slider_value; return out.str(); }
         if (key == "paused") return std::to_string(c.paused ? 1 : 0);
         if (key == "seed") return std::to_string(c.rng_seed);
