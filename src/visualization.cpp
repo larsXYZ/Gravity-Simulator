@@ -5,8 +5,6 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
-#include <iomanip>
-#include <sstream>
 #include <unordered_set>
 
 namespace
@@ -69,35 +67,22 @@ namespace
 		window.draw(t);
 	}
 
-	void drawGradientBar(sf::RenderTarget& target, float x, float y, float w, float h,
-		const std::vector<ColorStop>& stops)
+	// Plain white intensity bar: dim on the left, bright on the right.
+	void drawLegendBar(sf::RenderTarget& target, float x, float y, float w, float h)
 	{
-		constexpr int kSlices = 64;
-		sf::VertexArray quads(sf::PrimitiveType::Quads, kSlices * 4);
-		for (int i = 0; i < kSlices; ++i)
-		{
-			const float t0 = static_cast<float>(i) / kSlices;
-			const float t1 = static_cast<float>(i + 1) / kSlices;
-			const sf::Color c0 = sampleGradient(stops, t0);
-			const sf::Color c1 = sampleGradient(stops, t1);
-			const float x0 = x + t0 * w;
-			const float x1 = x + t1 * w;
-			sf::Vertex* q = &quads[i * 4];
-			q[0] = sf::Vertex({ x0, y }, c0);
-			q[1] = sf::Vertex({ x1, y }, c1);
-			q[2] = sf::Vertex({ x1, y + h }, c1);
-			q[3] = sf::Vertex({ x0, y + h }, c0);
-		}
-		target.draw(quads);
+		constexpr sf::Uint8 kLowAlpha = 60;
+		const sf::Color c0(255, 255, 255, kLowAlpha);
+		const sf::Color c1(255, 255, 255, 255);
+		sf::VertexArray quad(sf::PrimitiveType::Quads, 4);
+		quad[0] = sf::Vertex({ x, y }, c0);
+		quad[1] = sf::Vertex({ x + w, y }, c1);
+		quad[2] = sf::Vertex({ x + w, y + h }, c1);
+		quad[3] = sf::Vertex({ x, y + h }, c0);
+		target.draw(quad);
 	}
 
-	std::string formatScientific(double v)
-	{
-		if (!(v > 0.0) || !std::isfinite(v)) return "-";
-		std::ostringstream oss;
-		oss << std::scientific << std::setprecision(1) << v;
-		return oss.str();
-	}
+	const sf::Color kLegendTitleColor(255, 255, 255, 255);
+	const sf::Color kLegendBodyColor(255, 255, 255, 190);
 
 	inline void hashMix(std::size_t& h, std::uint64_t v)
 	{
@@ -179,30 +164,27 @@ namespace
 		bool isEnabled(const SimConfig& c) const override { return c.layer_gravity; }
 		void setEnabled(SimConfig& c, bool e) const override { c.layer_gravity = e; }
 
-		float legendHeight() const override { return 60.0f; }
+		float legendHeight() const override { return 52.0f; }
 
 		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
 			const sf::Vector2f& topLeft, float width) const override
 		{
-			drawText(window, font, "Gravity Potential (log |phi|)", 12, sf::Color(235, 240, 250),
-				topLeft.x + 10.0f, topLeft.y + 7.0f);
+			drawText(window, font, "Gravity Potential", 12, kLegendTitleColor,
+				topLeft.x + 10.0f, topLeft.y + 6.0f);
 			const float barX = topLeft.x + 10.0f;
-			const float barY = topLeft.y + 25.0f;
+			const float barY = topLeft.y + 26.0f;
 			const float barW = width - 20.0f;
-			drawGradientBar(window, barX, barY, barW, 11.0f, gravityStops());
+			drawLegendBar(window, barX, barY, barW, 5.0f);
 			if (hasData_)
 			{
-				const double lo = std::pow(10.0, static_cast<double>(rangeLo_));
-				const double hi = std::pow(10.0, static_cast<double>(rangeHi_));
-				drawText(window, font, formatScientific(lo), 10, sf::Color(200, 210, 225),
-					barX, barY + 15.0f);
-				drawText(window, font, formatScientific(hi), 10, sf::Color(200, 210, 225),
-					barX + barW, barY + 15.0f, true);
+				drawText(window, font, "Weak", 10, kLegendBodyColor, barX, barY + 9.0f);
+				drawText(window, font, "Strong", 10, kLegendBodyColor,
+					barX + barW, barY + 9.0f, true);
 			}
 			else
 			{
-				drawText(window, font, "No bodies in scene", 10, sf::Color(170, 180, 195),
-					barX, barY + 15.0f);
+				drawText(window, font, "No bodies in scene", 10, kLegendBodyColor,
+					barX, barY + 9.0f);
 			}
 		}
 
@@ -293,40 +275,36 @@ namespace
 		bool isEnabled(const SimConfig& c) const override { return c.layer_temperature; }
 		void setEnabled(SimConfig& c, bool e) const override { c.layer_temperature = e; }
 
-		float legendHeight() const override { return 86.0f; }
+		float legendHeight() const override { return 84.0f; }
 
 		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
 			const sf::Vector2f& topLeft, float width) const override
 		{
-			drawText(window, font, "Steady-State Temperature", 12, sf::Color(235, 240, 250),
+			drawText(window, font, "Steady-State Temperature", 12, kLegendTitleColor,
 				topLeft.x + 10.0f, topLeft.y + 6.0f);
-			drawText(window, font, "ambient equilibrium (model)", 10, sf::Color(170, 180, 195),
+			drawText(window, font, "ambient equilibrium (model)", 10, kLegendBodyColor,
 				topLeft.x + 10.0f, topLeft.y + 21.0f);
 
 			const float barX = topLeft.x + 10.0f;
-			const float barY = topLeft.y + 38.0f;
+			const float barY = topLeft.y + 40.0f;
 			const float barW = width - 20.0f;
-			drawGradientBar(window, barX, barY, barW, 11.0f, temperatureStops());
+			drawLegendBar(window, barX, barY, barW, 5.0f);
 
-			// Highlight the habitable band (273-323 K) on the bar and label it.
+			// Outline the habitable band on the bar (no numeric scale).
 			const float tCold = temperatureToNormalized(kHabitableColdK);
 			const float tWarm = temperatureToNormalized(kHabitableWarmK);
-			sf::RectangleShape habBand({ std::max(2.0f, (tWarm - tCold) * barW), 15.0f });
-			habBand.setPosition(std::round(barX + tCold * barW), barY - 2.0f);
+			sf::RectangleShape habBand({ std::max(2.0f, (tWarm - tCold) * barW), 11.0f });
+			habBand.setPosition(std::round(barX + tCold * barW), barY - 3.0f);
 			habBand.setFillColor(sf::Color::Transparent);
-			habBand.setOutlineColor(sf::Color(120, 255, 140, 230));
+			habBand.setOutlineColor(sf::Color::White);
 			habBand.setOutlineThickness(1.0f);
 			window.draw(habBand);
 
-			drawText(window, font, "20 K", 10, sf::Color(200, 210, 225), barX, barY + 15.0f);
-			drawText(window, font, "1,000 K", 10, sf::Color(200, 210, 225),
-				barX + temperatureToNormalized(1000.0) * barW, barY + 15.0f);
-			drawText(window, font, "50,000 K", 10, sf::Color(200, 210, 225),
-				barX + barW, barY + 15.0f, true);
-
+			drawText(window, font, "Cold", 10, kLegendBodyColor, barX, barY + 11.0f);
+			drawText(window, font, "Hot", 10, kLegendBodyColor, barX + barW, barY + 11.0f, true);
 			const float habCenterT = temperatureToNormalized(298.0);
-			drawText(window, font, "Habitable 273-323 K", 10, sf::Color(130, 255, 150),
-				barX + habCenterT * barW - 6.0f, barY + 30.0f);
+			drawText(window, font, "Habitable", 10, kLegendTitleColor,
+				std::round(barX + habCenterT * barW) - 6.0f, barY + 27.0f);
 		}
 
 	protected:
@@ -434,9 +412,9 @@ namespace
 			const sf::Vector2f& topLeft, float width) const override
 		{
 			(void)width;
-			drawText(window, font, "Life Drawing", 12, sf::Color(235, 240, 250),
+			drawText(window, font, "Life Drawing", 12, kLegendTitleColor,
 				topLeft.x + 10.0f, topLeft.y + 6.0f);
-			drawText(window, font, "Rings: life, lines: civilizations", 10, sf::Color(170, 180, 195),
+			drawText(window, font, "Rings: life, lines: civilizations", 10, kLegendBodyColor,
 				topLeft.x + 10.0f, topLeft.y + 20.0f);
 		}
 	};
@@ -630,8 +608,8 @@ void VisualizationManager::drawLegends(const LayerContext& ctx)
 
 		sf::RectangleShape panel({ width, height });
 		panel.setPosition(topLeft);
-		panel.setFillColor(sf::Color(10, 12, 18, 190));
-		panel.setOutlineColor(sf::Color(150, 160, 180, 150));
+		panel.setFillColor(sf::Color(0, 0, 0, 215));
+		panel.setOutlineColor(sf::Color(255, 255, 255, 190));
 		panel.setOutlineThickness(1.0f);
 		ctx.window.draw(panel);
 
