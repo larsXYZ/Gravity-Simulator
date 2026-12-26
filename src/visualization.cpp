@@ -16,6 +16,20 @@ namespace
 	constexpr float kLegendSpacing = 6.0f;
 	constexpr int kRefreshStrideFrames = 3; // Rebuild field meshes at most every 3 frames while running.
 
+	// --- gravity vector field tuning ----------------------------------------
+	// Density hook: target screen-space spacing (pixels) between arrow origins.
+	// Smaller values = more arrows. A future density slider should replace this
+	// constant in GravityVectorsLayer::update() and include the chosen spacing in
+	// the layer's cache key so changing it forces a rebuild.
+	constexpr float kGravityVectorSpacingPx = 24.0f; // ~33x25 arrows at 800x600
+	// Arrow geometry in screen pixels (constant on-screen size regardless of zoom).
+	// Total arrow length is varied slightly by log10(|g|) between min and max.
+	constexpr float kGravityVectorMinLengthPx = 5.0f;
+	constexpr float kGravityVectorMaxLengthPx = 10.0f;
+	constexpr float kGravityVectorHeadLengthPx = 3.0f;
+	constexpr float kGravityVectorHeadHalfWidthPx = 1.8f;
+	const sf::Color kGravityVectorColor(235, 240, 250, 200);
+
 	// --- small drawing / formatting helpers ---------------------------------
 
 	struct ColorStop
@@ -398,6 +412,234 @@ namespace
 		sf::Uint8 fieldAlpha() const override { return 135; }
 	};
 
+	// --- layer: gravity acceleration vector arrows --------------------------
+
+	// Draws a dense field of small arrows showing the direction a test body
+	// would accelerate ("fall") at each point of the visible view:
+	//   g(x) = sum_j G * m_j * (p_j - x) / max(|p_j - x|, softening_j)^3
+	// Sampling is cached in world space and only rebuilt when the view changes
+	// (immediately, even while paused) or when body motion/structure changes
+	// (throttled to every kRefreshStrideFrames frames while running).
+	class GravityVectorsLayer final : public IVisualizationLayer
+	{
+	public:
+		const char* id() const override { return "layer_gravity_vectors"; }
+		const char* displayName() const override { return "Gravity Vectors"; }
+		bool isEnabled(const SimConfig& c) const override { return c.layer_gravity_vectors; }
+		void setEnabled(SimConfig& c, bool e) const override { c.layer_gravity_vectors = e; }
+
+		void update(const LayerContext& ctx) override
+		{
+			if (!isEnabled(ctx.space.config))
+			{
+				cacheValid_ = false;
+				framesSinceRebuild_ = 0;
+				return;
+			}
+
+			++framesSinceRebuild_;
+
+			const auto& planets = ctx.space.getPlanets();
+			const sf::Vector2f center = ctx.worldView.getCenter();
+			const sf::Vector2f size = ctx.worldView.getSize();
+
+			// Grid size from screen-space spacing (also catches window resizes and
+			// any future density change; see kGravityVectorSpacingPx).
+			const unsigned int sw = std::max(ctx.screenWidth, 1u);
+			const unsigned int sh = std::max(ctx.screenHeight, 1u);
+			const int cols = std::clamp(static_cast<int>(std::lround(sw / kGravityVectorSpacingPx)), 4, 160);
+			const int rows = std::clamp(static_cast<int>(std::lround(sh / kGravityVectorSpacingPx)), 4, 120);
+
+			// Structure key: body set / ids / masses / radii.
+			std::size_t structHash = 1469598103934665603ull;
+			// Dynamics key: positions.
+			std::size_t dynamicsHash = 1469598103934665603ull;
+			hashMix(structHash, planets.size());
+			hashMix(dynamicsHash, planets.size());
+			for (const auto& p : planets)
+			{
+				hashMix(structHash, static_cast<std::uint64_t>(p.getId()));
+				hashMix(structHash, doubleBits(p.getMass()));
+				hashMix(structHash, doubleBits(p.getRadius()));
+
+				const sf::Vector2f pos = p.getPosition();
+				hashMix(dynamicsHash, doubleBits(pos.x));
+				hashMix(dynamicsHash, doubleBits(pos.y));
+			}
+
+			const bool firstOrWasInvalid = !cacheValid_;
+			const bool viewChanged = center != cachedCenter_ || size != cachedSize_;
+			const bool gridChanged = cols != cachedCols_ || rows != cachedRows_;
+			const bool structureChanged = structHash != cachedStructHash_;
+			const bool dynamicsChanged = dynamicsHash != cachedDynamicsHash_;
+
+			if (!firstOrWasInvalid && !viewChanged && !gridChanged && !structureChanged)
+			{
+				if (!dynamicsChanged) return; // Nothing moved: keep cached mesh (works while paused).
+				if (framesSinceRebuild_ < kRefreshStrideFrames) return; // Throttle rebuilds while running.
+			}
+
+			rebuild(ctx, center, size, cols, rows, structHash, dynamicsHash);
+		}
+
+		// Drawn on the window after bloom/discs so arrows stay crisp and visible
+		// over planet sprites (window is in world view here).
+		void drawOverlay(const LayerContext& ctx) override
+		{
+			if (!isEnabled(ctx.space.config) || !cacheValid_ || mesh_.getVertexCount() == 0)
+				return;
+			ctx.window.draw(mesh_);
+		}
+
+	private:
+		struct MassSource { double x, y, gMass, radius, softening; };
+		struct ArrowSample { float x, y, ux, uy, logMag; };
+
+		void rebuild(const LayerContext& ctx, const sf::Vector2f& center, const sf::Vector2f& size,
+			int cols, int rows, std::size_t structHash, std::size_t dynamicsHash)
+		{
+			cacheValid_ = true;
+			framesSinceRebuild_ = 0;
+			cachedCenter_ = center;
+			cachedSize_ = size;
+			cachedCols_ = cols;
+			cachedRows_ = rows;
+			cachedStructHash_ = structHash;
+			cachedDynamicsHash_ = dynamicsHash;
+
+			mesh_.clear();
+			if (!(size.x > 0.0f) || !(size.y > 0.0f)) return;
+
+			std::vector<MassSource> sources;
+			const auto& planets = ctx.space.getPlanets();
+			sources.reserve(planets.size());
+			for (const auto& p : planets)
+			{
+				const double mass = p.getMass();
+				if (!(mass > 0.0)) continue;
+				const sf::Vector2f pos = p.getPosition();
+				const double radius = p.getRadius();
+				sources.push_back({
+					pos.x, pos.y,
+					G * mass,
+					radius,
+					std::max(radius, 1.0)
+				});
+			}
+			if (sources.empty()) return; // No bodies: nothing to draw.
+
+			const float worldLeft = center.x - size.x * 0.5f;
+			const float worldTop = center.y - size.y * 0.5f;
+			const float dx = size.x / static_cast<float>(cols);
+			const float dy = size.y / static_cast<float>(rows);
+
+			std::vector<ArrowSample> arrows;
+			arrows.reserve(static_cast<size_t>(cols) * static_cast<size_t>(rows));
+
+			for (int gy = 0; gy < rows; ++gy)
+			{
+				const double wy = static_cast<double>(worldTop) + (gy + 0.5) * static_cast<double>(dy);
+				for (int gx = 0; gx < cols; ++gx)
+				{
+					const double wx = static_cast<double>(worldLeft) + (gx + 0.5) * static_cast<double>(dx);
+
+					bool insideBody = false;
+					for (const auto& s : sources)
+					{
+						const double sx = wx - s.x;
+						const double sy = wy - s.y;
+						if (sx * sx + sy * sy < s.radius * s.radius)
+						{
+							insideBody = true;
+							break;
+						}
+					}
+					if (insideBody) continue; // Skip points inside bodies so sprites stay readable.
+
+					double ax = 0.0, ay = 0.0;
+					for (const auto& s : sources)
+					{
+						const double rx = s.x - wx; // Acceleration points toward the mass.
+						const double ry = s.y - wy;
+						const double dist = std::sqrt(rx * rx + ry * ry);
+						const double d = std::max(dist, s.softening);
+						const double invD3 = s.gMass / (d * d * d);
+						ax += rx * invD3;
+						ay += ry * invD3;
+					}
+					const double mag = std::sqrt(ax * ax + ay * ay);
+					if (!(mag > 0.0) || !std::isfinite(mag)) continue;
+
+					arrows.push_back({
+						static_cast<float>(wx),
+						static_cast<float>(wy),
+						static_cast<float>(ax / mag),
+						static_cast<float>(ay / mag),
+						static_cast<float>(std::log10(mag))
+					});
+				}
+			}
+			if (arrows.empty()) return;
+
+			// Log-magnitude range used to modulate arrow length slightly.
+			float lo = arrows.front().logMag;
+			float hi = arrows.front().logMag;
+			for (const auto& a : arrows)
+			{
+				lo = std::min(lo, a.logMag);
+				hi = std::max(hi, a.logMag);
+			}
+			constexpr float kMinLogSpan = 1.0f; // Keep uniform fields from amplifying noise.
+			if (hi - lo < kMinLogSpan)
+			{
+				const float mid = 0.5f * (lo + hi);
+				lo = mid - 0.5f * kMinLogSpan;
+				hi = mid + 0.5f * kMinLogSpan;
+			}
+
+			// World units per screen pixel so arrows keep a constant small size.
+			const float worldPerPixel = size.x / static_cast<float>(std::max(ctx.screenWidth, 1u));
+
+			mesh_ = sf::VertexArray(sf::PrimitiveType::Lines, arrows.size() * 6);
+			size_t vi = 0;
+			for (const auto& a : arrows)
+			{
+				const float t = std::clamp((a.logMag - lo) / (hi - lo), 0.0f, 1.0f);
+				const float lenPx = kGravityVectorMinLengthPx
+					+ (kGravityVectorMaxLengthPx - kGravityVectorMinLengthPx) * t;
+				const float halfLen = 0.5f * lenPx * worldPerPixel;
+				const float headLen = kGravityVectorHeadLengthPx * worldPerPixel;
+				const float headHalfW = kGravityVectorHeadHalfWidthPx * worldPerPixel;
+
+				const sf::Vector2f dir(a.ux, a.uy);
+				const sf::Vector2f origin(a.x, a.y);
+				const sf::Vector2f tip = origin + dir * halfLen;
+				const sf::Vector2f tail = origin - dir * halfLen;
+				const sf::Vector2f back = tip - dir * headLen;
+				const sf::Vector2f perp(-dir.y, dir.x);
+				const sf::Vector2f wing1 = back + perp * headHalfW;
+				const sf::Vector2f wing2 = back - perp * headHalfW;
+
+				mesh_[vi++] = sf::Vertex(tail, kGravityVectorColor);
+				mesh_[vi++] = sf::Vertex(tip, kGravityVectorColor);
+				mesh_[vi++] = sf::Vertex(tip, kGravityVectorColor);
+				mesh_[vi++] = sf::Vertex(wing1, kGravityVectorColor);
+				mesh_[vi++] = sf::Vertex(tip, kGravityVectorColor);
+				mesh_[vi++] = sf::Vertex(wing2, kGravityVectorColor);
+			}
+		}
+
+		sf::VertexArray mesh_{ sf::PrimitiveType::Lines };
+		bool cacheValid_{ false };
+		sf::Vector2f cachedCenter_{};
+		sf::Vector2f cachedSize_{};
+		int cachedCols_{ 0 };
+		int cachedRows_{ 0 };
+		std::size_t cachedStructHash_{ 0 };
+		std::size_t cachedDynamicsHash_{ 0 };
+		int framesSinceRebuild_{ 0 };
+	};
+
 	// --- layer: life drawing (rings, civ connections) -----------------------
 
 	class LifeDrawingLayer final : public IVisualizationLayer
@@ -573,6 +815,7 @@ VisualizationManager::VisualizationManager()
 
 	addLayer(std::make_unique<GravityPotentialLayer>());
 	addLayer(std::make_unique<TemperatureLayer>());
+	addLayer(std::make_unique<GravityVectorsLayer>());
 	addLayer(std::make_unique<LifeDrawingLayer>());
 }
 

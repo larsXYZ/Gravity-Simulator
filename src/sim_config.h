@@ -14,6 +14,7 @@ struct SimConfig
     // previous startup look: life rings on, field overlays off.
     bool layer_gravity{ false };
     bool layer_temperature{ false };
+    bool layer_gravity_vectors{ false };
     bool layer_life{ true };
     float timestep_slider_value{ TIMESTEP_VALUE_START };
     double fuel_burn_rate{ 1.0 };

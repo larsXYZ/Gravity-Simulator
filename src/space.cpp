@@ -206,6 +206,7 @@ std::string Space::dumpState(const sf::View* view) const
 	oss << ",\"autobound\":" << (config.autobound ? 1 : 0);
 	oss << ",\"layer_gravity\":" << (config.layer_gravity ? 1 : 0);
 	oss << ",\"layer_temperature\":" << (config.layer_temperature ? 1 : 0);
+	oss << ",\"layer_gravity_vectors\":" << (config.layer_gravity_vectors ? 1 : 0);
 	oss << ",\"layer_life\":" << (config.layer_life ? 1 : 0);
 	// Legacy mirror of layer_life so older builds still load life visuals correctly.
 	oss << ",\"render_life_always\":" << (config.layer_life ? 1 : 0);
@@ -447,6 +448,9 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 		if (jsonNumberAt(json, "autobound", cfgPos, v)) config.autobound = v != 0.0;
 		if (jsonNumberAt(json, "layer_gravity", cfgPos, v)) config.layer_gravity = v != 0.0;
 		if (jsonNumberAt(json, "layer_temperature", cfgPos, v)) config.layer_temperature = v != 0.0;
+		// Legacy saves predate the vector layer: default it off when absent.
+		if (jsonNumberAt(json, "layer_gravity_vectors", cfgPos, v)) config.layer_gravity_vectors = v != 0.0;
+		else config.layer_gravity_vectors = false;
 		// "layer_life" is preferred; fall back to the legacy "render_life_always" field.
 		if (jsonNumberAt(json, "layer_life", cfgPos, v)) config.layer_life = v != 0.0;
 		else if (jsonNumberAt(json, "render_life_always", cfgPos, v)) config.layer_life = v != 0.0;
@@ -517,6 +521,7 @@ void Space::syncConfigToWidgets()
 	bloomCheckBox->setChecked(config.bloom_enabled);
 	gravityLayerCheckBox->setChecked(config.layer_gravity);
 	temperatureLayerCheckBox->setChecked(config.layer_temperature);
+	gravityVectorsLayerCheckBox->setChecked(config.layer_gravity_vectors);
 	lifeLayerCheckBox->setChecked(config.layer_life);
 	autoBound->setChecked(config.autobound);
 	if (!config.autobound) bound.setActiveState(false);
@@ -1208,6 +1213,10 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 			break;
 		case sf::Keyboard::F4:
 			config.layer_life = !config.layer_life;
+			syncConfigToWidgets();
+			break;
+		case sf::Keyboard::F6:
+			config.layer_gravity_vectors = !config.layer_gravity_vectors;
 			syncConfigToWidgets();
 			break;
 		case sf::Keyboard::F5:
@@ -2426,13 +2435,13 @@ void Space::initSetup()
 	// Two-column options menu: simulation settings on the left, overlay layers
 	// and predictor tuning on the right.
 	constexpr float kMenuW = 380.0f;
-	constexpr float kMenuH = 262.0f;
+	constexpr float kMenuH = 288.0f;
 	constexpr float kLeftX = 12.0f;
 	constexpr float kRightX = 196.0f;
 	constexpr float kControlW = 160.0f;
 
 	optionsMenu->setSize(kMenuW, kMenuH);
-	optionsMenu->setPosition("50% - 190", "50% - 131");
+	optionsMenu->setPosition("50% - 190", "50% - 144");
 	optionsMenu->setVisible(false);
 	optionsMenu->setCloseBehavior(tgui::ChildWindow::CloseBehavior::Hide);
 
@@ -2484,7 +2493,7 @@ void Space::initSetup()
 	temperatureUnitSelector->setPosition(kLeftX, 176);
 	optionsMenu->add(temperatureUnitSelector);
 
-	// Visualization layers (see visualization.h). F2/F3/F4 toggle them too.
+	// Visualization layers (see visualization.h). F2/F3/F4/F6 toggle them too.
 	gravityLayerCheckBox->setPosition(kRightX, 8);
 	gravityLayerCheckBox->setChecked(config.layer_gravity);
 	gravityLayerCheckBox->onChange([this](bool checked) { config.layer_gravity = checked; });
@@ -2497,19 +2506,25 @@ void Space::initSetup()
 	temperatureLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(temperatureLayerCheckBox);
 
-	lifeLayerCheckBox->setPosition(kRightX, 60);
+	gravityVectorsLayerCheckBox->setPosition(kRightX, 60);
+	gravityVectorsLayerCheckBox->setChecked(config.layer_gravity_vectors);
+	gravityVectorsLayerCheckBox->onChange([this](bool checked) { config.layer_gravity_vectors = checked; });
+	gravityVectorsLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(gravityVectorsLayerCheckBox);
+
+	lifeLayerCheckBox->setPosition(kRightX, 86);
 	lifeLayerCheckBox->setChecked(config.layer_life);
 	lifeLayerCheckBox->onChange([this](bool checked) { config.layer_life = checked; });
 	lifeLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(lifeLayerCheckBox);
 
 	predBodiesLabel->setText("Predictor bodies: 30");
-	predBodiesLabel->setPosition(kRightX, 94);
+	predBodiesLabel->setPosition(kRightX, 120);
 	predBodiesLabel->setTextSize(12);
 	predBodiesLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(predBodiesLabel);
 
-	predBodiesSlider->setPosition(kRightX, 112);
+	predBodiesSlider->setPosition(kRightX, 138);
 	predBodiesSlider->setSize(kControlW, 16);
 	predBodiesSlider->setMinimum(1);
 	predBodiesSlider->setMaximum(100);
@@ -2517,12 +2532,12 @@ void Space::initSetup()
 	optionsMenu->add(predBodiesSlider);
 
 	predMassRatioLabel->setText("Predictor mass ratio: 5%");
-	predMassRatioLabel->setPosition(kRightX, 136);
+	predMassRatioLabel->setPosition(kRightX, 162);
 	predMassRatioLabel->setTextSize(12);
 	predMassRatioLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(predMassRatioLabel);
 
-	predMassRatioSlider->setPosition(kRightX, 154);
+	predMassRatioSlider->setPosition(kRightX, 180);
 	predMassRatioSlider->setSize(kControlW, 16);
 	predMassRatioSlider->setMinimum(0);
 	predMassRatioSlider->setMaximum(50);
@@ -2530,19 +2545,19 @@ void Space::initSetup()
 	optionsMenu->add(predMassRatioSlider);
 
 	predCorridorLabel->setText("Predictor corridor: 3.0x");
-	predCorridorLabel->setPosition(kRightX, 178);
+	predCorridorLabel->setPosition(kRightX, 204);
 	predCorridorLabel->setTextSize(12);
 	predCorridorLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(predCorridorLabel);
 
-	predCorridorSlider->setPosition(kRightX, 196);
+	predCorridorSlider->setPosition(kRightX, 222);
 	predCorridorSlider->setSize(kControlW, 16);
 	predCorridorSlider->setMinimum(0);
 	predCorridorSlider->setMaximum(100);
 	predCorridorSlider->setValue(30);
 	optionsMenu->add(predCorridorSlider);
 
-	optionsMenu->setPosition("50% - 190", "50% - 131");
+	optionsMenu->setPosition("50% - 190", "50% - 144");
 	optionsMenu->setSize(kMenuW, kMenuH);
 
 	// Quit confirmation dialog
