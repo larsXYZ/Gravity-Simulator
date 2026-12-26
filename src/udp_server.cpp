@@ -366,6 +366,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "fuel_burn") { double v; if (!(iss >> v)) return "ERR missing value"; c.fuel_burn_rate = v; return "OK"; }
         if (key == "layer_gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity = (v != 0); return "OK"; }
         if (key == "layer_temp" || key == "layer_temperature") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_temperature = (v != 0); return "OK"; }
+        if (key == "layer_gravity_vectors" || key == "layer_grav_vectors") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity_vectors = (v != 0); return "OK"; }
         // "layer_life" is canonical; "render_life" is the legacy alias for the same toggle.
         if (key == "layer_life" || key == "render_life") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_life = (v != 0); return "OK"; }
         if (key == "viz_density") { int v; if (!(iss >> v) || v < VIZ_DENSITY_MIN || v > VIZ_DENSITY_MAX) return "ERR range 0..100"; c.viz_density = v; return "OK"; }
@@ -393,6 +394,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "fuel_burn") { std::ostringstream out; out << c.fuel_burn_rate; return out.str(); }
         if (key == "layer_gravity") return std::to_string(c.layer_gravity ? 1 : 0);
         if (key == "layer_temp" || key == "layer_temperature") return std::to_string(c.layer_temperature ? 1 : 0);
+        if (key == "layer_gravity_vectors" || key == "layer_grav_vectors") return std::to_string(c.layer_gravity_vectors ? 1 : 0);
         if (key == "layer_life" || key == "render_life") return std::to_string(c.layer_life ? 1 : 0);
         if (key == "viz_density") return std::to_string(c.viz_density);
         if (key == "timestep") { std::ostringstream out; out << c.timestep_slider_value; return out.str(); }

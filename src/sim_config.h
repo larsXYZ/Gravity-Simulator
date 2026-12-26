@@ -21,6 +21,7 @@ struct SimConfig
     // previous startup look: life rings on, field overlays off.
     bool layer_gravity{ false };
     bool layer_temperature{ false };
+    bool layer_gravity_vectors{ false };
     bool layer_life{ true };
     // Shared sampling fineness for spatial visualization layers (see
     // vizGridSize() in visualization.h). 0 = coarse, 100 = finest.
