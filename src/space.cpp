@@ -1827,19 +1827,20 @@ Planet* Space::findPlanetPtr(int id)
 
 int Space::findBestPlanetByRef(const Planet& query_planet)
 {
-	// Colony target: the CLOSEST life-supporting colonizable world
-	// (terrestrial, life below civilization level, supported biomass
-	// above zero) that no ship is already heading to.
+	// Colony target: the CLOSEST colonizable world (rocky or terrestrial,
+	// life below civilization level) that no ship is already heading to.
+	// Technological colonies can settle any solid world, even ones that
+	// cannot naturally support life.
 	int ind = -1;
 	double nearest = std::numeric_limits<double>::max();
 
 	for (size_t i = 0; i < planets.size(); i++)
 	{
-		if (planets[i].getType() == TERRESTRIAL)
+		const BodyType type = planets[i].getType();
+		if (type == ROCKY || type == TERRESTRIAL)
 		{
 			const int nr = planets[i].getLife().getTypeEnum();
 			if (nr >= 4) continue;
-			if (planets[i].getSupportedBiomass() <= 0) continue;
 			if (&planets[i] == &query_planet) continue;
 			bool alreadyTargeted = false;
 			for (const auto& ship : colony_ships)
@@ -1986,10 +1987,10 @@ void Space::updateColonyShips()
 			if (dx * dx + dy * dy >= hitR * hitR) continue;
 			if (!departed && planet.getId() == ship.sourceId) continue;
 
+			const BodyType planetType = planet.getType();
 			const bool colonizable =
-				planet.getType() == TERRESTRIAL &&
-				static_cast<int>(planet.getLife().getTypeEnum()) < 4 &&
-				planet.getSupportedBiomass() > 0;
+				(planetType == ROCKY || planetType == TERRESTRIAL) &&
+				static_cast<int>(planet.getLife().getTypeEnum()) < 4;
 			if (colonizable)
 			{
 				planet.colonize(ship.civId, ship.color, ship.civDesc, ship.civName);

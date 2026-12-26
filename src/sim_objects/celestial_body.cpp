@@ -925,6 +925,7 @@ void CelestialBody::updateAtmosphere(int t) noexcept
 
 void CelestialBody::updateLife(int t)
 {
+	const int level = static_cast<int>(life.getTypeEnum());
 	if (planetType == TERRESTRIAL)
 	{
 		supportedBiomass = 100000 / (1 + (LIFE_PREFERRED_TEMP_MULTIPLIER *
@@ -932,7 +933,18 @@ void CelestialBody::updateLife(int t)
 				(atmoCur - LIFE_PREFERRED_ATMO), 2))) - 5000;
 		if (supportedBiomass < 0) supportedBiomass = 0;
 
-		life.update(supportedBiomass, t, radius);
+		// Technological civilizations and their colonies can sustain themselves
+		// even on worlds that cannot naturally support life.
+		const double lifeSupport =
+			(level >= INTELLIGENT_INTERPLANETARY && supportedBiomass < TECH_COLONY_SUPPORT_FLOOR)
+				? TECH_COLONY_SUPPORT_FLOOR : supportedBiomass;
+		life.update(lifeSupport, t, radius);
+	}
+	else if (planetType == ROCKY && level >= INTELLIGENT_INTERPLANETARY)
+	{
+		// Natural life cannot arise on rocky worlds, but tech colonies can persist there.
+		supportedBiomass = 0;
+		life.update(TECH_COLONY_SUPPORT_FLOOR, t, radius);
 	}
 	else
 	{
