@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <iomanip>
 #include <sstream>
 #include <unordered_set>
@@ -440,6 +441,232 @@ namespace
 				topLeft.x + 10.0f, topLeft.y + 20.0f);
 		}
 	};
+
+	// --- layer: all-body trails ---------------------------------------------
+	//
+	// Keeps a separate per-body world-space polyline for every body currently
+	// in the scene (the selected-object dotted trail in Space::trail is left
+	// untouched). One point is appended per simulation iteration while the sim
+	// advances; nothing is appended while paused. Histories are seeded from the
+	// body's current position, pruned when ids disappear, and discarded when
+	// Space::getSimEpoch() changes (reset/load).
+	class TrailsLayer final : public IVisualizationLayer
+	{
+	public:
+		const char* id() const override { return "layer_trails"; }
+		const char* displayName() const override { return "Trails"; }
+		bool isEnabled(const SimConfig& c) const override { return c.layer_trails; }
+		void setEnabled(SimConfig& c, bool e) const override { c.layer_trails = e; }
+
+		void update(const LayerContext& ctx) override
+		{
+			if (!isEnabled(ctx.space.config))
+			{
+				clearAll();
+				lastIteration_ = -1;
+				epoch_ = ctx.space.getSimEpoch();
+				return;
+			}
+
+			const int epoch = ctx.space.getSimEpoch();
+			if (epoch != epoch_)
+			{
+				clearAll();
+				epoch_ = epoch;
+				lastIteration_ = -1;
+			}
+			// Iteration counter went backwards without an epoch bump: restart.
+			if (lastIteration_ >= 0 && ctx.iteration < lastIteration_)
+			{
+				clearAll();
+				lastIteration_ = -1;
+			}
+
+			const auto& planets = ctx.space.getPlanets();
+			// Drop histories for bodies that were destroyed/merged/removed.
+			if (!trails_.empty())
+			{
+				std::unordered_set<int> alive;
+				alive.reserve(planets.size() * 2 + 1);
+				for (const auto& p : planets) alive.insert(p.getId());
+				for (auto it = trails_.begin(); it != trails_.end(); )
+				{
+					if (!alive.count(it->first))
+					{
+						it = trails_.erase(it);
+						dirty_ = true;
+					}
+					else ++it;
+				}
+			}
+
+			// Seed bodies seen for the first time with one point (no line yet).
+			for (const auto& p : planets)
+			{
+				auto it = trails_.find(p.getId());
+				if (it == trails_.end())
+				{
+					BodyTrail t;
+					t.color = trailColorForBody(p);
+					t.points.push_back(p.getPosition());
+					t.lastPoint = p.getPosition();
+					trails_.emplace(p.getId(), std::move(t));
+					dirty_ = true;
+				}
+				else if (it->second.points.empty())
+				{
+					it->second.points.push_back(p.getPosition());
+					it->second.lastPoint = p.getPosition();
+					it->second.color = trailColorForBody(p);
+					dirty_ = true;
+				}
+			}
+
+			if (lastIteration_ < 0)
+			{
+				lastIteration_ = ctx.iteration;
+				return;
+			}
+			if (ctx.iteration == lastIteration_)
+				return; // Paused or no simulation advance this frame.
+
+			// Adaptive point cap keeps total vertex work bounded for crowded scenes.
+			const int bodyCount = std::max(static_cast<int>(planets.size()), 1);
+			const size_t maxPoints = static_cast<size_t>(
+				std::clamp(kTrailPointBudget / bodyCount,
+					static_cast<int>(kTrailMinPoints), static_cast<int>(kTrailMaxPoints)));
+
+			for (const auto& p : planets)
+			{
+				auto it = trails_.find(p.getId());
+				if (it == trails_.end()) continue;
+				BodyTrail& t = it->second;
+				const sf::Vector2f pos = p.getPosition();
+				const float dx = pos.x - t.lastPoint.x;
+				const float dy = pos.y - t.lastPoint.y;
+				// Skip duplicate/jitter points when the body is stationary.
+				if (dx * dx + dy * dy > kTrailMinStep * kTrailMinStep)
+				{
+					t.points.push_back(pos);
+					t.lastPoint = pos;
+					while (t.points.size() > maxPoints) t.points.pop_front();
+					t.color = trailColorForBody(p); // stars change color as they cool
+					dirty_ = true;
+				}
+			}
+			lastIteration_ = ctx.iteration;
+		}
+
+		void drawOverlay(const LayerContext& ctx) override
+		{
+			if (!isEnabled(ctx.space.config)) return;
+			if (dirty_) rebuildSegments();
+			if (segments_.getVertexCount() == 0) return;
+			ctx.window.draw(segments_);
+		}
+
+		float legendHeight() const override { return 36.0f; }
+
+		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
+			const sf::Vector2f& topLeft, float width) const override
+		{
+			(void)width;
+			drawText(window, font, "Trails", 12, sf::Color::White,
+				topLeft.x + 10.0f, topLeft.y + 6.0f);
+			drawText(window, font, "All bodies", 10, sf::Color(210, 210, 210),
+				topLeft.x + 10.0f, topLeft.y + 20.0f);
+		}
+
+	private:
+		struct BodyTrail
+		{
+			std::deque<sf::Vector2f> points;
+			sf::Vector2f lastPoint{};
+			sf::Color color{ 220, 220, 225 };
+		};
+
+		static constexpr int kTrailPointBudget = 12000; // total points across all bodies
+		static constexpr size_t kTrailMinPoints = 64;
+		static constexpr size_t kTrailMaxPoints = 400;
+		static constexpr float kTrailMinStep = 0.01f;
+
+		static sf::Color trailColorForBody(const Planet& p)
+		{
+			sf::Color c;
+			switch (p.getType())
+			{
+			case STAR: c = p.getStarCol(); break;
+			case WHITEDWARF: c = sf::Color(215, 225, 255); break;
+			case NEUTRONSTAR: c = sf::Color(170, 205, 255); break;
+			case BLACKHOLE: c = sf::Color(175, 175, 195); break;
+			case BROWNDWARF: c = sf::Color(215, 135, 95); break;
+			case GASGIANT: c = sf::Color(225, 200, 150); break;
+			case TERRESTRIAL: c = sf::Color(130, 185, 235); break;
+			case ROCKY:
+			default: c = sf::Color(195, 185, 175); break;
+			}
+			// Soften toward neutral gray-white so trails stay subtle.
+			auto soften = [](sf::Uint8 v, int neutral)
+			{
+				return static_cast<sf::Uint8>((static_cast<int>(v) + 3 * neutral) / 4);
+			};
+			return sf::Color(soften(c.r, 235), soften(c.g, 240), soften(c.b, 250));
+		}
+
+		void clearAll()
+		{
+			if (!trails_.empty() || segments_.getVertexCount() != 0)
+			{
+				trails_.clear();
+				segments_.clear();
+				dirty_ = false;
+			}
+		}
+
+		void rebuildSegments()
+		{
+			std::size_t segmentCount = 0;
+			for (const auto& entry : trails_)
+			{
+				const auto& pts = entry.second.points;
+				if (pts.size() >= 2) segmentCount += pts.size() - 1;
+			}
+			if (segmentCount == 0)
+			{
+				segments_.clear();
+				dirty_ = false;
+				return;
+			}
+			segments_.resize(segmentCount * 2);
+			std::size_t vi = 0;
+			for (const auto& entry : trails_)
+			{
+				const BodyTrail& t = entry.second;
+				const size_t n = t.points.size();
+				if (n < 2) continue;
+				const float denom = static_cast<float>(n - 1);
+				auto alphaAt = [denom](size_t i)
+				{
+					const float f = static_cast<float>(i) / denom;
+					return static_cast<sf::Uint8>(std::lround(200.0f * std::pow(f, 1.5f)));
+				};
+				for (size_t i = 0; i + 1 < n; ++i)
+				{
+					sf::Color c0 = t.color; c0.a = alphaAt(i);
+					sf::Color c1 = t.color; c1.a = alphaAt(i + 1);
+					segments_[vi++] = sf::Vertex(t.points[i], c0);
+					segments_[vi++] = sf::Vertex(t.points[i + 1], c1);
+				}
+			}
+			dirty_ = false;
+		}
+
+		std::unordered_map<int, BodyTrail> trails_;
+		sf::VertexArray segments_{ sf::PrimitiveType::Lines };
+		int lastIteration_{ -1 };
+		int epoch_{ -1 };
+		bool dirty_{ false };
+	};
 }
 
 // --- HeatmapFieldLayer ------------------------------------------------------
@@ -574,6 +801,7 @@ VisualizationManager::VisualizationManager()
 	addLayer(std::make_unique<GravityPotentialLayer>());
 	addLayer(std::make_unique<TemperatureLayer>());
 	addLayer(std::make_unique<LifeDrawingLayer>());
+	addLayer(std::make_unique<TrailsLayer>());
 }
 
 void VisualizationManager::addLayer(std::unique_ptr<IVisualizationLayer> layer)
@@ -583,11 +811,10 @@ void VisualizationManager::addLayer(std::unique_ptr<IVisualizationLayer> layer)
 
 void VisualizationManager::update(const LayerContext& ctx)
 {
+	// Always dispatch update: layers check isEnabled() themselves so a layer
+	// that was toggled off can release its cached state (e.g. trails).
 	for (auto& layer : layers_)
-	{
-		if (layer->isEnabled(ctx.space.config))
-			layer->update(ctx);
-	}
+		layer->update(ctx);
 }
 
 void VisualizationManager::drawScene(const LayerContext& ctx)

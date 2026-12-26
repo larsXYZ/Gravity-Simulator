@@ -15,6 +15,7 @@ struct SimConfig
     bool layer_gravity{ false };
     bool layer_temperature{ false };
     bool layer_life{ true };
+    bool layer_trails{ false };
     float timestep_slider_value{ TIMESTEP_VALUE_START };
     double fuel_burn_rate{ 1.0 };
     uint32_t rng_seed{ 0 };

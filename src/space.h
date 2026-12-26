@@ -47,6 +47,9 @@ class Space
 	double curr_time{ 0.0 };
 	int iteration{0};
 	int fps{ 0 };
+	// Incremented whenever the whole simulation state is replaced (reset/load)
+	// so visualization layers can discard stale per-body history.
+	int sim_epoch{0};
 
 	struct LifeEvent { std::string text; sf::Color color; int frames{0}; int target_id{-1}; };
 	struct LifeSnapshot { int level{0}; int maxLevel{0}; std::string planetName; std::string civName; };
@@ -131,6 +134,7 @@ class Space
 	tgui::CheckBox::Ptr gravityLayerCheckBox = tgui::CheckBox::create("Gravity Potential");
 	tgui::CheckBox::Ptr temperatureLayerCheckBox = tgui::CheckBox::create("Steady-State Temp");
 	tgui::CheckBox::Ptr lifeLayerCheckBox = tgui::CheckBox::create("Life Drawing");
+	tgui::CheckBox::Ptr trailsLayerCheckBox = tgui::CheckBox::create("Trails");
 	tgui::CheckBox::Ptr bloomCheckBox = tgui::CheckBox::create("Bloom");
 	tgui::Slider::Ptr fuelBurnSlider = tgui::Slider::create();
 	tgui::Label::Ptr fuelBurnLabel = tgui::Label::create();
@@ -219,6 +223,7 @@ public:
 	sf::Vector2f centerOfMassVelocity(const std::vector<int> & object_ids);
 	sf::Vector2f centerOfMassAll();
 	int get_iteration() const;
+	int getSimEpoch() const { return sim_epoch; }
 	bool auto_bound_active() const;
 	const std::vector<Planet>& getPlanets() const { return planets; }
 	void syncConfigToWidgets();

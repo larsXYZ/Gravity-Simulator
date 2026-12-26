@@ -207,6 +207,7 @@ std::string Space::dumpState(const sf::View* view) const
 	oss << ",\"layer_gravity\":" << (config.layer_gravity ? 1 : 0);
 	oss << ",\"layer_temperature\":" << (config.layer_temperature ? 1 : 0);
 	oss << ",\"layer_life\":" << (config.layer_life ? 1 : 0);
+	oss << ",\"layer_trails\":" << (config.layer_trails ? 1 : 0);
 	// Legacy mirror of layer_life so older builds still load life visuals correctly.
 	oss << ",\"render_life_always\":" << (config.layer_life ? 1 : 0);
 	oss << ",\"timestep\":" << jsonNum(config.timestep_slider_value);
@@ -424,6 +425,7 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 	colony_ships.clear();
 	colony_launch_cooldown.clear();
 	bound.setActiveState(false);
+	++sim_epoch;
 	if (maxId + 1 > next_id) next_id = maxId + 1;
 
 	double v;
@@ -450,6 +452,9 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 		// "layer_life" is preferred; fall back to the legacy "render_life_always" field.
 		if (jsonNumberAt(json, "layer_life", cfgPos, v)) config.layer_life = v != 0.0;
 		else if (jsonNumberAt(json, "render_life_always", cfgPos, v)) config.layer_life = v != 0.0;
+		// Trails default off in legacy saves that predate the layer.
+		config.layer_trails = false;
+		if (jsonNumberAt(json, "layer_trails", cfgPos, v)) config.layer_trails = v != 0.0;
 		if (jsonNumberAt(json, "timestep", cfgPos, v) && std::isfinite(v)) config.timestep_slider_value = static_cast<float>(v);
 		if (jsonNumberAt(json, "fuel_burn_rate", cfgPos, v) && std::isfinite(v)) config.fuel_burn_rate = v;
 		if (jsonNumberAt(json, "rng_seed", cfgPos, v) && std::isfinite(v)) {
@@ -518,6 +523,7 @@ void Space::syncConfigToWidgets()
 	gravityLayerCheckBox->setChecked(config.layer_gravity);
 	temperatureLayerCheckBox->setChecked(config.layer_temperature);
 	lifeLayerCheckBox->setChecked(config.layer_life);
+	trailsLayerCheckBox->setChecked(config.layer_trails);
 	autoBound->setChecked(config.autobound);
 	if (!config.autobound) bound.setActiveState(false);
 	timeStepSlider->setValue(config.timestep_slider_value);
@@ -1210,6 +1216,10 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 			config.layer_life = !config.layer_life;
 			syncConfigToWidgets();
 			break;
+		case sf::Keyboard::F8:
+			config.layer_trails = !config.layer_trails;
+			syncConfigToWidgets();
+			break;
 		case sf::Keyboard::F5:
 		{
 			const bool ok = saveStateToFile(saveStatePath().string(), &view);
@@ -1578,6 +1588,7 @@ void Space::full_reset(sf::View& view, const sf::RenderWindow& window)
 	ship.destroy();
 	iteration = 0;
 	curr_time = 0.0;
+	++sim_epoch;
 	click_and_drag_handler.reset();
 }
 
@@ -2426,13 +2437,13 @@ void Space::initSetup()
 	// Two-column options menu: simulation settings on the left, overlay layers
 	// and predictor tuning on the right.
 	constexpr float kMenuW = 380.0f;
-	constexpr float kMenuH = 262.0f;
+	constexpr float kMenuH = 288.0f;
 	constexpr float kLeftX = 12.0f;
 	constexpr float kRightX = 196.0f;
 	constexpr float kControlW = 160.0f;
 
 	optionsMenu->setSize(kMenuW, kMenuH);
-	optionsMenu->setPosition("50% - 190", "50% - 131");
+	optionsMenu->setPosition("50% - 190", "50% - 144");
 	optionsMenu->setVisible(false);
 	optionsMenu->setCloseBehavior(tgui::ChildWindow::CloseBehavior::Hide);
 
@@ -2503,13 +2514,19 @@ void Space::initSetup()
 	lifeLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(lifeLayerCheckBox);
 
+	trailsLayerCheckBox->setPosition(kRightX, 86);
+	trailsLayerCheckBox->setChecked(config.layer_trails);
+	trailsLayerCheckBox->onChange([this](bool checked) { config.layer_trails = checked; });
+	trailsLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(trailsLayerCheckBox);
+
 	predBodiesLabel->setText("Predictor bodies: 30");
-	predBodiesLabel->setPosition(kRightX, 94);
+	predBodiesLabel->setPosition(kRightX, 120);
 	predBodiesLabel->setTextSize(12);
 	predBodiesLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(predBodiesLabel);
 
-	predBodiesSlider->setPosition(kRightX, 112);
+	predBodiesSlider->setPosition(kRightX, 138);
 	predBodiesSlider->setSize(kControlW, 16);
 	predBodiesSlider->setMinimum(1);
 	predBodiesSlider->setMaximum(100);
@@ -2517,12 +2534,12 @@ void Space::initSetup()
 	optionsMenu->add(predBodiesSlider);
 
 	predMassRatioLabel->setText("Predictor mass ratio: 5%");
-	predMassRatioLabel->setPosition(kRightX, 136);
+	predMassRatioLabel->setPosition(kRightX, 162);
 	predMassRatioLabel->setTextSize(12);
 	predMassRatioLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(predMassRatioLabel);
 
-	predMassRatioSlider->setPosition(kRightX, 154);
+	predMassRatioSlider->setPosition(kRightX, 180);
 	predMassRatioSlider->setSize(kControlW, 16);
 	predMassRatioSlider->setMinimum(0);
 	predMassRatioSlider->setMaximum(50);
@@ -2530,19 +2547,19 @@ void Space::initSetup()
 	optionsMenu->add(predMassRatioSlider);
 
 	predCorridorLabel->setText("Predictor corridor: 3.0x");
-	predCorridorLabel->setPosition(kRightX, 178);
+	predCorridorLabel->setPosition(kRightX, 204);
 	predCorridorLabel->setTextSize(12);
 	predCorridorLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(predCorridorLabel);
 
-	predCorridorSlider->setPosition(kRightX, 196);
+	predCorridorSlider->setPosition(kRightX, 222);
 	predCorridorSlider->setSize(kControlW, 16);
 	predCorridorSlider->setMinimum(0);
 	predCorridorSlider->setMaximum(100);
 	predCorridorSlider->setValue(30);
 	optionsMenu->add(predCorridorSlider);
 
-	optionsMenu->setPosition("50% - 190", "50% - 131");
+	optionsMenu->setPosition("50% - 190", "50% - 144");
 	optionsMenu->setSize(kMenuW, kMenuH);
 
 	// Quit confirmation dialog

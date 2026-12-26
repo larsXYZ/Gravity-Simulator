@@ -74,8 +74,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	gui.add(timeStepSlider);
 
 	gui.add(optionsMenu);
-	// Same centered placement as Space::initSetup() (menu is 380x262).
-	optionsMenu->setPosition("50% - 190", "50% - 131");
+	// Same centered placement as Space::initSetup() (menu is 380x288).
+	optionsMenu->setPosition("50% - 190", "50% - 144");
 	gui.add(optionsButton);
 	gui.add(quitDialog);
 
@@ -83,7 +83,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	// Initialize bloom effect
 	bloom.init(window_size.x, window_size.y);
 
-	// Visualization layers (gravity potential, steady-state temperature, life drawing)
+	// Visualization layers (gravity potential, steady-state temperature, life drawing, trails)
 	VisualizationManager visualizations;
 
 	// UDP command server
