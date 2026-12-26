@@ -233,13 +233,9 @@ void evaluateCustomResolutionInputsVisibility(tgui::ListBox::Ptr resSetup,
 	tgui::EditBox::Ptr customResX,
 	tgui::EditBox::Ptr customResY)
 {
-	customResX->setVisible(true);
-	customResY->setVisible(true);
-	if (resSetup->getSelectedItem() != StringConstants::RES_CUSTOM)
-	{
-		customResX->setVisible(false);
-		customResY->setVisible(false);
-	}
+	const bool isCustom = resSetup->getSelectedItem() == StringConstants::RES_CUSTOM;
+	customResX->setVisible(isCustom);
+	customResY->setVisible(isCustom);
 }
 
 void evaluateStartButtonVisibility(tgui::ListBox::Ptr resSetup,
@@ -247,9 +243,10 @@ void evaluateStartButtonVisibility(tgui::ListBox::Ptr resSetup,
 	tgui::EditBox::Ptr customResY,
 	tgui::Button::Ptr startButton)
 {
-	startButton->setVisible(true);
-	if (resSetup->getSelectedItem() == "" || (resSetup->getSelectedItem() == StringConstants::RES_CUSTOM && (customResX->getText() == "" || customResY->getText() == "")))
-		startButton->setVisible(false);
+	const bool canStart = resSetup->getSelectedItem() != "" &&
+		!(resSetup->getSelectedItem() == StringConstants::RES_CUSTOM &&
+			(customResX->getText() == "" || customResY->getText() == ""));
+	startButton->setVisible(canStart);
 }
 
 
@@ -275,7 +272,6 @@ void runLauncher()
 	{
 		while (settingScreen.pollEvent(event))
 		{
-			settingScreen.clear(LauncherConfig::BackgroundColor);
 			settingGUI.handleEvent(event);
 
 			if (event.type == sf::Event::Closed || sf::Keyboard::isKeyPressed(sf::Keyboard::Escape))
@@ -288,6 +284,7 @@ void runLauncher()
 		evaluateCustomResolutionInputsVisibility(resSetup, customResX, customResY);
 		evaluateStartButtonVisibility(resSetup, customResX, customResY, startButton);
 
+		settingScreen.clear(LauncherConfig::BackgroundColor);
 		settingScreen.draw(title);
 		settingScreen.draw(version);
 		settingGUI.draw();
