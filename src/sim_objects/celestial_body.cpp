@@ -925,7 +925,7 @@ void CelestialBody::updateAtmosphere(int t) noexcept
 
 void CelestialBody::updateLife(int t)
 {
-	if (planetType == ROCKY || planetType == TERRESTRIAL)
+	if (planetType == TERRESTRIAL)
 	{
 		supportedBiomass = 100000 / (1 + (LIFE_PREFERRED_TEMP_MULTIPLIER *
 			pow((getTemp() - LIFE_PREFERRED_TEMP), 2) + LIFE_PREFERRED_ATMO_MULTIPLIER * pow(
@@ -936,6 +936,7 @@ void CelestialBody::updateLife(int t)
 	}
 	else
 	{
+		supportedBiomass = 0;
 		life.kill();
 	}
 }

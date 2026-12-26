@@ -2,6 +2,7 @@
 
 #include "user_functions.h"
 #include "udp_server.h"
+#include "visualization.h"
 #include <memory>
 
 bool is_mouse_on_widgets(const sf::RenderWindow & window, const tgui::Gui & gui)
@@ -73,15 +74,17 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	gui.add(timeStepSlider);
 
 	gui.add(optionsMenu);
-	optionsMenu->setPosition(
-		static_cast<float>((static_cast<int>(window.getSize().x) - 200) / 2),
-		static_cast<float>((static_cast<int>(window.getSize().y) - 425) / 2));
+	// Same centered placement as Space::initSetup() (menu is 380x262).
+	optionsMenu->setPosition("50% - 190", "50% - 131");
 	gui.add(optionsButton);
 	gui.add(quitDialog);
 
 
 	// Initialize bloom effect
 	bloom.init(window_size.x, window_size.y);
+
+	// Visualization layers (gravity potential, steady-state temperature, life drawing)
+	VisualizationManager visualizations;
 
 	// UDP command server
 	std::unique_ptr<UdpCommandServer> udpServer;
@@ -93,6 +96,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	}
 
 	sf::Event event;
+	bool ticker_click_consumed = false;
 	while (window.isOpen())
 	{
 		timestep = config.paused ? 0.0 : timeStepSlider->getValue();
@@ -104,6 +108,38 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			&& mousePos.y < static_cast<int>(window.getSize().y);
 
         is_mouse_on_gui = !mouse_in_window || is_mouse_on_widgets(window, gui);
+
+		// Event ticker hover: rows whose target planet still exists are interactive.
+		int newHovered = -1;
+		if (config.show_gui && mouse_in_window)
+		{
+			const sf::Vector2f m(static_cast<float>(mousePos.x), static_cast<float>(mousePos.y));
+			for (int i = 0; i < 3 && static_cast<size_t>(i) < life_events.size(); ++i)
+			{
+				const auto& ev = life_events[i];
+				if (ev.target_id < 0 || !findPlanetPtr(ev.target_id))
+					continue;
+				const auto& lbl = eventLabels[i];
+				if (!lbl->isVisible())
+					continue;
+				const sf::Vector2f pos = lbl->getAbsolutePosition();
+				const sf::Vector2f size = lbl->getSize();
+				if (m.x >= pos.x && m.x <= pos.x + size.x && m.y >= pos.y && m.y <= pos.y + size.y)
+				{
+					newHovered = i;
+					break;
+				}
+			}
+		}
+		if (newHovered != hovered_event)
+		{
+			hovered_event = newHovered;
+			for (int i = 0; i < 3; ++i)
+				eventLabels[i]->getRenderer()->setBackgroundColor(
+					i == hovered_event ? sf::Color(80, 80, 80, 180) : sf::Color(0, 0, 0, 110));
+		}
+		if (hovered_event >= 0)
+			is_mouse_on_gui = true;
 
 		FunctionContext context
 		{
@@ -126,6 +162,27 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		{
 			if (event.type == sf::Event::Closed)
 				window.close();
+
+			// Clicking a hovered event ticker row opens the info panel for its planet.
+			// Consume the press and matching release so the active tool doesn't also react.
+			if (event.type == sf::Event::MouseButtonPressed && event.mouseButton.button == sf::Mouse::Left
+				&& !ticker_click_consumed && hovered_event >= 0
+				&& static_cast<size_t>(hovered_event) < life_events.size())
+			{
+				const int target = life_events[hovered_event].target_id;
+				if (target >= 0 && findPlanetPtr(target))
+				{
+					object_info.activate(target);
+					ticker_click_consumed = true;
+					continue;
+				}
+			}
+			if (event.type == sf::Event::MouseButtonReleased && event.mouseButton.button == sf::Mouse::Left
+				&& ticker_click_consumed)
+			{
+				ticker_click_consumed = false;
+				continue;
+			}
 
 			if (event.type == sf::Event::Resized)
 				bloom.resize(event.size.width, event.size.height);
@@ -160,8 +217,23 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			static_cast<sf::RenderTarget&>(bloom.getSceneTarget()) :
 			static_cast<sf::RenderTarget&>(window);
 
+		LayerContext layerCtx{
+			*this,
+			target,
+			window,
+			mainView,
+			click_and_drag_handler.get_zoom(),
+			iteration,
+			window.getSize().x,
+			window.getSize().y
+		};
+		visualizations.update(layerCtx);
+
 		target.clear(sf::Color::Black);
 		target.setView(mainView);
+
+		// Layer underlays (field heatmaps) go behind the planets in the scene target.
+		visualizations.drawScene(layerCtx);
 
 		drawPlanets(target);
 		ship.draw(target);
@@ -183,11 +255,20 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		window.setView(mainView);
 		drawBlackHoleDiscs(window);
 
+		// Layer overlays (life rings / civ connections) go on the window, crisp and unbloomed.
+		visualizations.drawOverlay(layerCtx);
+
 		// Draw overlays directly to window (not bloomed)
 		executeFunction(context);
 
 		if (object_info.is_active())
 			object_info.render(*this, window);
+
+		if (config.show_gui)
+			drawEventLink(window, mainView);
+
+		if (config.show_gui)
+			visualizations.drawLegends(layerCtx);
 
 		if (config.show_gui)
 			gui.draw();

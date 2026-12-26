@@ -10,7 +10,11 @@ struct SimConfig
     bool show_gui{ true };
     bool bloom_enabled{ false };
     bool autobound{ false };
-    bool render_life_always{ false };
+    // Visualization layer toggles (see visualization.h). Defaults preserve the
+    // previous startup look: life rings on, field overlays off.
+    bool layer_gravity{ false };
+    bool layer_temperature{ false };
+    bool layer_life{ true };
     float timestep_slider_value{ TIMESTEP_VALUE_START };
     double fuel_burn_rate{ 1.0 };
     uint32_t rng_seed{ 0 };

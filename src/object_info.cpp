@@ -400,7 +400,9 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 	if (space.get_iteration() % TRAILFREQ == 0)
 		space.addTrail(pos, TRAILLIFE);
 
-	if (!space.config.render_life_always)
+	// When the Life Drawing layer is active it already draws all life visuals;
+	// otherwise show them for the selected body only.
+	if (!space.config.layer_life)
 	{
 		space.drawLifeVisuals(window, *target);
 		space.drawCivConnections(window, *target, true);

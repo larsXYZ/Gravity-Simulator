@@ -874,7 +874,7 @@ public:
 	void on_selection(FunctionContext& context) override
 	{
 		IUserFunction::on_selection(context);
-		context.new_object_info->setText("Click and drag to generate a stable star system.");
+		context.new_object_info->setText("Click and drag to generate a stable star system with a habitable world, moons and an asteroid belt.");
 		updateGuiSize(context.new_object_info, 1);
 	}
 
@@ -895,9 +895,10 @@ public:
 			const auto rad = std::hypot(context.mouse_pos_world.x - location.x,
 				context.mouse_pos_world.y - location.y);
 
-			// Star mass hint (generateStableSystem will fit it to the goldilocks zone)
-			const double starMass = std::clamp(MASS_MULTIPLIER * std::cbrt(rad), GASGIANTLIMIT, STARLIMIT * 0.9);
-			const int numPlanets = std::clamp(static_cast<int>(std::log2(std::max(rad, 1.0f)) * 0.4), 1, 6);
+			// Preview matches exactly what generateStableSystem will build.
+			const double starMassHint = std::clamp(MASS_MULTIPLIER * std::cbrt(rad), GASGIANTLIMIT, STARLIMIT * 0.9);
+			const int requestedPlanets = std::clamp(static_cast<int>(std::log2(std::max(rad, 1.0f)) * 0.4), 1, 6);
+			const auto plan = Space::planStableSystem(starMassHint, requestedPlanets, rad);
 
 			sf::CircleShape indicator(rad);
 			indicator.setPosition(location);
@@ -922,8 +923,9 @@ public:
 			context.window.setView(context.window.getDefaultView());
 
 			sf::Text t;
-			t.setString("Star mass: " + std::to_string(static_cast<int>(starMass))
-				+ "\nPlanets: " + std::to_string(numPlanets)
+			t.setString("Star mass: " + std::to_string(static_cast<int>(plan.starMass))
+				+ "\nPlanets: " + std::to_string(plan.planetCount)
+				+ "\nHabitable world, moons, asteroids"
 				+ "\nRadius: " + std::to_string(static_cast<int>(rad)));
 			t.setPosition(static_cast<float>(screenPos.x + 10), static_cast<float>(screenPos.y));
 			t.setFillColor(sf::Color(100, 200, 255));
@@ -935,7 +937,7 @@ public:
 
 			if (!sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
-				context.space.generateStableSystem(starMass, numPlanets, rad, location);
+				context.space.generateStableSystem(starMassHint, requestedPlanets, rad, location);
 				reset();
 			}
 			break;

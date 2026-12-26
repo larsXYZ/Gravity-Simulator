@@ -364,7 +364,10 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "gui") { int v; if (!(iss >> v)) return "ERR missing value"; c.show_gui = (v != 0); return "OK"; }
         if (key == "autobound") { int v; if (!(iss >> v)) return "ERR missing value"; c.autobound = (v != 0); return "OK"; }
         if (key == "fuel_burn") { double v; if (!(iss >> v)) return "ERR missing value"; c.fuel_burn_rate = v; return "OK"; }
-        if (key == "render_life") { int v; if (!(iss >> v)) return "ERR missing value"; c.render_life_always = (v != 0); return "OK"; }
+        if (key == "layer_gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity = (v != 0); return "OK"; }
+        if (key == "layer_temp" || key == "layer_temperature") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_temperature = (v != 0); return "OK"; }
+        // "layer_life" is canonical; "render_life" is the legacy alias for the same toggle.
+        if (key == "layer_life" || key == "render_life") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_life = (v != 0); return "OK"; }
         if (key == "timestep") { float v; if (!(iss >> v)) return "ERR missing value"; c.timestep_slider_value = v; return "OK"; }
         if (key == "paused") { int v; if (!(iss >> v)) return "ERR missing value"; c.paused = (v != 0); return "OK"; }
         if (key == "seed") { unsigned long long s; if (!(iss >> s) || s > 0xFFFFFFFFull) return "ERR invalid value"; c.rng_seed = static_cast<uint32_t>(s); simrng::seed(static_cast<uint32_t>(s)); return "OK"; }
@@ -387,7 +390,9 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "gui") return std::to_string(c.show_gui ? 1 : 0);
         if (key == "autobound") return std::to_string(c.autobound ? 1 : 0);
         if (key == "fuel_burn") { std::ostringstream out; out << c.fuel_burn_rate; return out.str(); }
-        if (key == "render_life") return std::to_string(c.render_life_always ? 1 : 0);
+        if (key == "layer_gravity") return std::to_string(c.layer_gravity ? 1 : 0);
+        if (key == "layer_temp" || key == "layer_temperature") return std::to_string(c.layer_temperature ? 1 : 0);
+        if (key == "layer_life" || key == "render_life") return std::to_string(c.layer_life ? 1 : 0);
         if (key == "timestep") { std::ostringstream out; out << c.timestep_slider_value; return out.str(); }
         if (key == "paused") return std::to_string(c.paused ? 1 : 0);
         if (key == "seed") return std::to_string(c.rng_seed);

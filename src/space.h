@@ -48,7 +48,7 @@ class Space
 	int iteration{0};
 	int fps{ 0 };
 
-	struct LifeEvent { std::string text; sf::Color color; int frames{0}; };
+	struct LifeEvent { std::string text; sf::Color color; int frames{0}; int target_id{-1}; };
 	struct LifeSnapshot { int level{0}; int maxLevel{0}; std::string planetName; std::string civName; };
 	struct ColonyShip {
 		sf::Vector2f pos;
@@ -67,6 +67,7 @@ class Space
 	std::unordered_map<int, LifeSnapshot> life_snapshots;
 	std::unordered_map<int, double> life_event_cooldown;
 	std::string event_shown[3];
+	int hovered_event{ -1 };
     bool is_mouse_on_gui{ false };
 	
 	SpaceShip ship;
@@ -127,7 +128,9 @@ class Space
 	sf::Texture optionsButtonTexture;
 	tgui::CheckBox::Ptr gravityCheckBox = tgui::CheckBox::create("Gravity Enabled");
 	tgui::CheckBox::Ptr heatCheckBox = tgui::CheckBox::create("Heat Enabled");
-	tgui::CheckBox::Ptr renderLifeAlwaysCheckBox = tgui::CheckBox::create("Always Render Life");
+	tgui::CheckBox::Ptr gravityLayerCheckBox = tgui::CheckBox::create("Gravity Potential");
+	tgui::CheckBox::Ptr temperatureLayerCheckBox = tgui::CheckBox::create("Steady-State Temp");
+	tgui::CheckBox::Ptr lifeLayerCheckBox = tgui::CheckBox::create("Life Drawing");
 	tgui::CheckBox::Ptr bloomCheckBox = tgui::CheckBox::create("Bloom");
 	tgui::Slider::Ptr fuelBurnSlider = tgui::Slider::create();
 	tgui::Label::Ptr fuelBurnLabel = tgui::Label::create();
@@ -163,7 +166,22 @@ public:
 	std::vector<int> explodePlanet(Planet planet, CelestialBody* remnant = nullptr);	/* No reference due to addition of new planets possibly invalidating references */
 	void checkChandrasekharLimit();
 
+	struct StableSystemPlan
+	{
+		double starMass{ 0.0 };
+		double starRadius{ 0.0 };
+		double habitableOrbit{ 0.0 };
+		double habitableMassMax{ 0.0 };
+		double otherMassMax{ 0.0 };
+		double thermalCoeff{ 0.0 };
+		std::vector<double> orbits;
+		int planetCount{ 0 };
+		bool hasMoon{ false };
+		bool hasAsteroidBelt{ false };
+	};
+
 	void randomPlanets(int totmass, int antall, double radius, sf::Vector2f pos);
+	static StableSystemPlan planStableSystem(double starMassHint, int requestedPlanets, double systemRadius);
 	void generateStableSystem(double starMass, int numPlanets, double systemRadius, sf::Vector2f pos);
 	void addExplosion(sf::Vector2f p, double s, sf::Vector2f v, int l);
 	void addStarshineFade(sf::Vector2f p, sf::Vector2f v, sf::Color col, double lr_lum, double sr_lum, int l);
@@ -172,6 +190,7 @@ public:
 	bool launchColonyShip(Planet& source);
 	void updateColonyShips();
 	void drawColonyShips(sf::RenderTarget& window);
+	void drawEventLink(sf::RenderWindow& window, const sf::View& worldView);
 	void giveRings(const Planet & planet, int inner, int outer);
 	
 	//SIMULATION FUNCTIONS
