@@ -4,9 +4,24 @@
 #include <string>
 #include <vector>
 #include <SFML/Graphics.hpp>
+#include "sim_config.h"
 
 class Space;
-struct SimConfig;
+
+// Screen-space sampling grid used by spatial visualization layers.
+struct VizGridSize
+{
+	int cols{ 0 };
+	int rows{ 0 };
+};
+
+// Cell size in pixels for a visualization density value (clamped to
+// VIZ_DENSITY_MIN..MAX). 50 -> ~24 px, 25 -> ~48 px, 75 -> ~12 px, 100 -> ~6 px.
+float vizCellSizePx(int density);
+
+// Convert (screen size, viz density) into a clamped grid of cells covering the
+// screen. Shared by HeatmapFieldLayer and any future grid-sampling layers.
+VizGridSize vizGridSize(unsigned int screenWidth, unsigned int screenHeight, int density);
 
 // Per-frame data handed to every visualization layer.
 // The scene target already has the world view (mainView) set by Space::runSim.
@@ -20,6 +35,13 @@ struct LayerContext
 	int iteration{ 0 };
 	unsigned int screenWidth{ 0 };
 	unsigned int screenHeight{ 0 };
+	int vizDensity{ VIZ_DENSITY_DEFAULT };
+
+	// Convenience grid dimensions for layers that sample a screen-space grid.
+	VizGridSize gridSize() const
+	{
+		return vizGridSize(screenWidth, screenHeight, vizDensity);
+	}
 };
 
 // A visualization layer is an independently toggleable overlay driven by a
@@ -32,6 +54,9 @@ struct LayerContext
 //   3. Register it in VisualizationManager::VisualizationManager().
 //   4. Wire the flag to UDP SET/GET in udp_server.cpp, to dumpState/loadState
 //      in space.cpp, and to a checkbox in Space::initSetup()/syncConfigToWidgets().
+// Spatial sampling fineness is shared via SimConfig::viz_density and exposed
+// to layers as LayerContext::vizDensity / LayerContext::gridSize() (see
+// vizGridSize()); include it in cache keys when the grid changes.
 class IVisualizationLayer
 {
 public:
@@ -116,6 +141,7 @@ private:
 		std::size_t structHash, std::size_t dynamicsHash);
 
 	bool cacheValid_{ false };
+	int cachedDensity_{ -1 };
 	sf::Vector2f cachedCenter_{};
 	sf::Vector2f cachedSize_{};
 	std::size_t cachedStructHash_{ 0 };

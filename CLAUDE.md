@@ -84,9 +84,11 @@ Example: `ADD 0 0 0 0 100 WHITEDWARF`
 
 ### SET/GET keys
 
-`gravity`, `heat`, `bloom`, `gui`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_life` (legacy alias `render_life`)
+`gravity`, `heat`, `bloom`, `gui`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_life` (legacy alias `render_life`), `viz_density`
 
 Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
+
+`viz_density` is an integer 0..100 controlling the sampling fineness of spatial visualization layers (gravity potential / steady-state temperature heatmaps, and future grid layers). Default `50` (24 px sampling cells); `25` = 48 px, `75` = 12 px, `100` = 6 px (grid clamped to 200x150). Example: `SET viz_density 100`
 
 ### KEY names
 

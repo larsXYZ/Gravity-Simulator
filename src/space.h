@@ -132,6 +132,8 @@ class Space
 	tgui::CheckBox::Ptr temperatureLayerCheckBox = tgui::CheckBox::create("Steady-State Temp");
 	tgui::CheckBox::Ptr lifeLayerCheckBox = tgui::CheckBox::create("Life Drawing");
 	tgui::CheckBox::Ptr bloomCheckBox = tgui::CheckBox::create("Bloom");
+	tgui::Slider::Ptr vizDensitySlider = tgui::Slider::create();
+	tgui::Label::Ptr vizDensityLabel = tgui::Label::create();
 	tgui::Slider::Ptr fuelBurnSlider = tgui::Slider::create();
 	tgui::Label::Ptr fuelBurnLabel = tgui::Label::create();
 	tgui::Slider::Ptr predBodiesSlider = tgui::Slider::create();
