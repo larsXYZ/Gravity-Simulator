@@ -420,6 +420,28 @@ namespace
 	};
 }
 
+// --- visualization grid sizing ----------------------------------------------
+
+float vizCellSizePx(int density)
+{
+	const int d = std::clamp(density, VIZ_DENSITY_MIN, VIZ_DENSITY_MAX);
+	// Default (50) -> 24 px cells; 25 units coarser doubles the cell size,
+	// 25 units denser halves it. Covers 96 px (0) down to 6 px (100).
+	const float t = static_cast<float>(d - VIZ_DENSITY_DEFAULT) / 25.0f;
+	return 24.0f * std::pow(2.0f, -t);
+}
+
+VizGridSize vizGridSize(unsigned int screenWidth, unsigned int screenHeight, int density)
+{
+	const unsigned int sw = std::max(screenWidth, 1u);
+	const unsigned int sh = std::max(screenHeight, 1u);
+	const float cell = vizCellSizePx(density);
+	VizGridSize grid;
+	grid.cols = std::clamp(static_cast<int>(std::lround(sw / cell)), 6, 200);
+	grid.rows = std::clamp(static_cast<int>(std::lround(sh / cell)), 5, 150);
+	return grid;
+}
+
 // --- HeatmapFieldLayer ------------------------------------------------------
 
 void HeatmapFieldLayer::update(const LayerContext& ctx)
@@ -443,8 +465,14 @@ void HeatmapFieldLayer::update(const LayerContext& ctx)
 	const sf::Vector2f center = ctx.worldView.getCenter();
 	const sf::Vector2f size = ctx.worldView.getSize();
 
-	// Structure key: planet set / ids / masses / radii / types.
+	// Structure key: planet set / ids / masses / radii / types, plus sampling
+	// grid inputs (density + screen size) so moving the density slider forces
+	// an immediate resample/redraw even while paused.
+	const int density = std::clamp(ctx.vizDensity, VIZ_DENSITY_MIN, VIZ_DENSITY_MAX);
 	std::size_t structHash = 1469598103934665603ull;
+	hashMix(structHash, static_cast<std::uint64_t>(density));
+	hashMix(structHash, static_cast<std::uint64_t>(ctx.screenWidth));
+	hashMix(structHash, static_cast<std::uint64_t>(ctx.screenHeight));
 	// Dynamics key: positions plus emitted thermal power (temperature changes
 	// the heat field even for a body that is not moving).
 	std::size_t dynamicsHash = 1469598103934665603ull;
@@ -467,9 +495,10 @@ void HeatmapFieldLayer::update(const LayerContext& ctx)
 	const bool firstOrWasInvalid = !cacheValid_;
 	const bool viewChanged = center != cachedCenter_ || size != cachedSize_;
 	const bool structureChanged = structHash != cachedStructHash_;
+	const bool densityChanged = density != cachedDensity_;
 	const bool dynamicsChanged = dynamicsHash != cachedDynamicsHash_;
 
-	if (!firstOrWasInvalid && !viewChanged && !structureChanged)
+	if (!firstOrWasInvalid && !viewChanged && !structureChanged && !densityChanged)
 	{
 		if (!dynamicsChanged) return; // Nothing moved: keep the cached mesh (works while paused).
 		if (framesSinceRebuild_ < kRefreshStrideFrames) return; // Throttle rebuilds while running.
@@ -487,12 +516,13 @@ void HeatmapFieldLayer::rebuild(const LayerContext& ctx, const sf::Vector2f& cen
 	cachedSize_ = size;
 	cachedStructHash_ = structHash;
 	cachedDynamicsHash_ = dynamicsHash;
+	cachedDensity_ = std::clamp(ctx.vizDensity, VIZ_DENSITY_MIN, VIZ_DENSITY_MAX);
 
-	const unsigned int sw = std::max(ctx.screenWidth, 1u);
-	const unsigned int sh = std::max(ctx.screenHeight, 1u);
-	// ~24 px cells, capped for large/high-DPI windows.
-	gridCols_ = std::clamp(static_cast<int>(std::lround(sw / 24.0)), 12, 72);
-	gridRows_ = std::clamp(static_cast<int>(std::lround(sh / 24.0)), 10, 44);
+	// Sampling grid derived from the shared viz density (default ~24 px cells),
+	// clamped so extreme slider/high-DPI combinations stay bounded.
+	const VizGridSize grid = vizGridSize(ctx.screenWidth, ctx.screenHeight, ctx.vizDensity);
+	gridCols_ = grid.cols;
+	gridRows_ = grid.rows;
 
 	const sf::FloatRect worldBounds(
 		center.x - size.x * 0.5f,

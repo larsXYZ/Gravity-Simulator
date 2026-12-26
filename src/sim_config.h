@@ -2,6 +2,13 @@
 
 #include "CONSTANTS.h"
 
+// Visualization density / sampling fineness (slider 0..100).
+// 50 reproduces the original ~24 px sampling grid; every 25 slider units
+// halves (denser) or doubles (coarser) the grid cell size.
+constexpr int VIZ_DENSITY_MIN = 0;
+constexpr int VIZ_DENSITY_MAX = 100;
+constexpr int VIZ_DENSITY_DEFAULT = 50;
+
 struct SimConfig
 {
     bool paused{ false };
@@ -15,6 +22,9 @@ struct SimConfig
     bool layer_gravity{ false };
     bool layer_temperature{ false };
     bool layer_life{ true };
+    // Shared sampling fineness for spatial visualization layers (see
+    // vizGridSize() in visualization.h). 0 = coarse, 100 = finest.
+    int viz_density{ VIZ_DENSITY_DEFAULT };
     float timestep_slider_value{ TIMESTEP_VALUE_START };
     double fuel_burn_rate{ 1.0 };
     uint32_t rng_seed{ 0 };

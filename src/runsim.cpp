@@ -74,8 +74,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	gui.add(timeStepSlider);
 
 	gui.add(optionsMenu);
-	// Same centered placement as Space::initSetup() (menu is 380x262).
-	optionsMenu->setPosition("50% - 190", "50% - 131");
+	// Same centered placement as Space::initSetup() (menu is 380x300).
+	optionsMenu->setPosition("50% - 190", "50% - 150");
 	gui.add(optionsButton);
 	gui.add(quitDialog);
 
@@ -225,7 +225,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			click_and_drag_handler.get_zoom(),
 			iteration,
 			window.getSize().x,
-			window.getSize().y
+			window.getSize().y,
+			config.viz_density
 		};
 		visualizations.update(layerCtx);
 
