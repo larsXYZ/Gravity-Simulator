@@ -133,6 +133,12 @@ Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()
 - Controls: one compact row containing the search box (name / civilization name, case-insensitive), Type dropdown, Life dropdown (Any / Lifeless / Living / Civilization), and the right-aligned `Showing N / total` count beside the Life dropdown; clickable column headers sort/toggle ascending/descending (`^`/`v` indicator; default Mass descending); double-click a row to pan the camera to the body and open Object Info (there are no Focus/Info buttons).
 - Selecting a row draws a thin faint cyan connector line from the panel's nearest corner to the selected body (no square or other world marker); double-clicking a row jumps the camera to the body (into the largest unobstructed area if the panel covers screen centre) and opens the Object Info panel. Selection is preserved across sorts/filters/reloads and cleared when the body is removed. The table takes a periodic snapshot (~0.5 Hz) and patches only changed cells in small per-frame batches; it also refreshes immediately on sort/filter/structure changes and while paused.
 
+### v1.4 simulation notes
+
+- **Colony ships**: use a Lambert orbital-transfer planner around the common central body (star, shared parent for moons, etc.) with a small N-body target predictor and receding-horizon guidance; timeout 80,000 time units; cadence/16-ship cap/retargeting/particle trail preserved.
+- **Player ship landing**: `SpaceShip` lands on `ROCKY`/`TERRESTRIAL` worlds below `TERRESTRIALLIMIT` when relative speed <= `maxCollisionSpeed` (0.5); it snaps to the surface and rides the planet, locks controls for ~60 frames, and `Up` takes off along the outward normal. Fast impacts/non-landable bodies keep the existing shield/explosion behavior.
+- **Remnant cooling**: `WHITEDWARF`/`NEUTRONSTAR` radiative cooling is divided by `REMNANT_COOLING_SLOWDOWN` (400; ~18-22 h time constant at 1x, no floor). Habitable distance is shown by the **Habitability** / **Temperature** layers — do NOT render goldilocks/HZ rings in Object Info or tool previews.
+
 ## Tips
 
 - Always `RESET` before spawning test objects to start clean

@@ -22,7 +22,11 @@ Status last updated: **2026-12-27** (branch `feature/v1.4`)
 
 ## Recent commits on `feature/v1.4` (as of 2026-12-27)
 
-- `8fd5a9d` Slow remnant cooling and show habitable-zone rings for white dwarfs/neutron stars
+- `f5648ce` Colony ships: Lambert orbital-transfer planner and receding-horizon guidance
+- `39bd6cd` Backlog/trailer: document habitability layer instead of goldilocks rings
+- `2e7ef01` Remove goldilocks ring rendering; habitability is shown by the Habitability layer
+- `01e3a08` Update workboard/backlog for committed remnant cooling + habitable zones
+- `8fd5a9d` Slow remnant cooling for white dwarfs/neutron stars (ring part reverted by `2e7ef01`)
 - `1d5c37c` Update trailer plan and release checklist for ship landing, remnant HZ, single-row Insight, tool boxes
 - `9e8ed28` Fit bottom-left tool info boxes tightly to their wrapped text
 - `0963852` Restore player ship landing on slow contact; keep shield dynamic for fast impacts
@@ -36,8 +40,7 @@ Status last updated: **2026-12-27** (branch `feature/v1.4`)
 
 ## Active/uncommitted work right now
 
-- `src/space.cpp` / `src/space.h`: colony-ship Lambert transfer planner + launch/update guidance rewrite (subagent, uncommitted)
-- If a new agent starts: be aware of concurrent edits to these files; do not revert unrelated work.
+- None — all v1.4 polish fixes are committed on `feature/v1.4`; next is trailer capture/plan.
 
 ## Conventions for future subagent briefs
 

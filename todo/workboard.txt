@@ -5,7 +5,7 @@ Each line links to a detailed PBI file in this folder.
 Order: current v1.4 polish -> trailer -> split space.cpp -> backlog.
 
 === CURRENT / ACTIVE ============================================================
-[IN_PROGRESS] v1.4-rel    1.4 release checklist (includes active polish fixes: colony-ship trajectory/energy) -> release-1.4.md
+[IN_PROGRESS] v1.4-rel    1.4 release checklist (v1.4 polish fixes all committed; remaining: trailer, PR/installers/notes) -> release-1.4.md
 
 === NEXT ========================================================================
 [READY_NEXT]  trailer-v14 Release trailer v1.4 (capture prep next; open questions inside) -> trailer-plan.md

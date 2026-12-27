@@ -21,9 +21,9 @@ Future unused choices: green, orange, white, blue, pink, etc.
 
 ## Remaining release tasks
 
-- [ ] Finish current v1.4 polish fixes and commit one per fix:
-  - [ ] Colony-ship trajectory/energy fix
-  - [x] Slow remnant cooling + habitability distance (white dwarfs / neutron stars / pulsars) (`8fd5a9d`; habitable distance shown via Habitability layer, no goldilocks rings)
+- [x] Finish current v1.4 polish fixes and commit one per fix:
+  - [x] Colony-ship trajectory/energy fix (`f5648ce`)
+  - [x] Slow remnant cooling + habitability distance (white dwarfs / neutron stars / pulsars) (`8fd5a9d`; habitable distance shown via Habitability layer, no goldilocks rings; ring rendering removed in `2e7ef01`)
   - [x] Player ship landing on slow contact + shield dynamic on fast contact (`0963852`)
   - [x] System Insight single-row controls, Focus/Info removed, count top-right (`4536327`)
   - [x] Tool-info box heights fit text (`9e8ed28`)
