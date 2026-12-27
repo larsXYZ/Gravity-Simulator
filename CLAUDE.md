@@ -120,7 +120,7 @@ The Options menu also has a `Max particles` slider (left column, under Temperatu
 - Gravity Vectors (`layer_gravity_vectors`, F6): acceleration-direction arrow field.
 - Life Drawing (`layer_life`, F4): life rings and civilization connection lines.
 - Trails (`layer_trails`, F8): long orbital trails for all bodies.
-- Habitability (`layer_habitability`, F10): spatial habitability heatmap for a hypothetical TERRESTRIAL planet with optimal 300 kPa atmosphere (ambient equilibrium temperature from heat-emitting bodies, ignoring greenhouse warming, mapped through the supported-biomass formula; red/orange = uninhabitable, yellow/green = highly habitable).
+- Habitability (`layer_habitability`, F10): spatial habitability heatmap for a hypothetical TERRESTRIAL planet showing the union/max envelope across all attainable atmospheres A in [0, maxAtmo] (0..600 kPa). Ambient equilibrium temperature T_eq from heat-emitting bodies is heated with the game's greenhouse formula T_body(A) = T_eq * (1 + greenHouseEffectMult*A); the supported-biomass formula (with both temperature and atmosphere comfort terms) is maximized analytically over A at each point (denominator is a convex quadratic in A, best A clamped to [0, maxAtmo], O(1) per sample) and log-compressed for visibility; red/orange = uninhabitable, yellow fringe, green = strongly habitable.
 
 ### KEY names
 

@@ -389,13 +389,25 @@ namespace
 
 	// --- layer: habitability heatmap ----------------------------------------
 	//
-	// Spatial field showing how habitable each point of the simulation area
-	// would be for a hypothetical TERRESTRIAL planet with optimal atmosphere
-	// (LIFE_PREFERRED_ATMO = 300 kPa), ignoring the greenhouse effect:
-	//   T_body(x) = T_eq(x) = ambient equilibrium temperature (same model as TemperatureLayer)
-	//   supportedBiomass = 100000 / (1 + LIFE_PREFERRED_TEMP_MULTIPLIER*(T_body-298)^2
-	//                                   + LIFE_PREFERRED_ATMO_MULTIPLIER*(atmo-300)^2) - 5000
-	// clamped >= 0 and normalized by 95000 -> 0..1.
+	// Spatial field showing the UNION of possible habitability at each point of
+	// the simulation area for a hypothetical TERRESTRIAL planet over every
+	// attainable atmosphere A in [0, maxAtmo] (0..600 kPa):
+	//   T_eq(x) = ambient equilibrium temperature (same model as TemperatureLayer)
+	//   T_body(x, A) = T_eq(x) * (1 + greenHouseEffectMult * A)  (game's greenhouse model)
+	//   supportedBiomass(A) = 100000 / (1 + LIFE_PREFERRED_TEMP_MULTIPLIER*(T_body-298)^2
+	//                                       + LIFE_PREFERRED_ATMO_MULTIPLIER*(A-300)^2) - 5000
+	// A region counts as habitable if ANY atmosphere would support life there, so
+	// at each point we take max_{A in [0, maxAtmo]} supportedBiomass(A) (clamped >= 0,
+	// normalized by 95000). The denominator is a convex quadratic in A, so the
+	// maximizing atmosphere is found analytically and clamped to the valid range:
+	//   a = T_eq * greenHouseEffectMult, b = T_eq - 298
+	//   A* = clamp((M_atmo*300 - M_temp*a*b) / (M_temp*a^2 + M_atmo), 0, maxAtmo)
+	// This is O(1) per sample after the flux sum and exact (no atmosphere sampling loop).
+	// The resulting normalized biomass is strongly peaked near T_eq ~ 240 K (where
+	// greenhouse warming with A = 300 reaches 298 K) with a long, low-biomass
+	// fringe; normalize() applies a log compression so that whole possible region
+	// is visible (dark red = no atmosphere supports life, orange/yellow = fringe,
+	// green = strongly habitable).
 
 	const std::vector<ColorStop>& habitabilityStops()
 	{
@@ -436,8 +448,10 @@ namespace
 			const double fluxToTemp = tempConstTwo / SBconst;
 			const double preferredTemp = static_cast<double>(LIFE_PREFERRED_TEMP);
 			const double preferredAtmo = static_cast<double>(LIFE_PREFERRED_ATMO);
-			const double atmoTerm = LIFE_PREFERRED_ATMO_MULTIPLIER *
-				(preferredAtmo - preferredAtmo) * (preferredAtmo - preferredAtmo);
+			const double maxAtmoD = static_cast<double>(maxAtmo);
+			const double tempMult = LIFE_PREFERRED_TEMP_MULTIPLIER;
+			const double atmoMult = LIFE_PREFERRED_ATMO_MULTIPLIER;
+			const double greenhouse = greenHouseEffectMult;
 			constexpr double kMaxSupportedBiomass = 100000.0;
 			constexpr double kBiomassFloor = 5000.0;
 			constexpr double kBiomassNorm = kMaxSupportedBiomass - kBiomassFloor; // 95000
@@ -458,15 +472,34 @@ namespace
 						flux += s.energy / d;
 					}
 					const double tEq = fluxToTemp * flux;
-					const double tBody = tEq; // no greenhouse warming
 					double normalized = 0.0;
-					if (std::isfinite(tBody) && tBody >= 0.0)
+					// Any T_eq beyond ~1e5 K is hopelessly uninhabitable; cap to keep
+					// the analytic quadratic well-conditioned (and avoid overflow).
+					if (std::isfinite(tEq) && tEq >= 0.0 && tEq <= 1.0e5)
 					{
+						// Minimize the biomass denominator over atmosphere A in [0, maxAtmo]:
+						//   a = T_eq * greenhouse, b = T_eq - preferredTemp
+						//   d/dA [tempMult*(b + a*A)^2 + atmoMult*(A - preferredAtmo)^2] = 0
+						//   => A* = (atmoMult*preferredAtmo - tempMult*a*b)
+						//           / (tempMult*a^2 + atmoMult)
+						const double a = tEq * greenhouse;
+						const double b = tEq - preferredTemp;
+						const double denomA = tempMult * a * a + atmoMult;
+						double bestAtmo = denomA > 0.0
+							? (atmoMult * preferredAtmo - tempMult * a * b) / denomA
+							: preferredAtmo;
+						bestAtmo = std::clamp(bestAtmo, 0.0, maxAtmoD);
+						const double tBody = tEq * (1.0 + greenhouse * bestAtmo);
 						const double dt = tBody - preferredTemp;
-						double biomass = kMaxSupportedBiomass /
-							(1.0 + LIFE_PREFERRED_TEMP_MULTIPLIER * dt * dt + atmoTerm) - kBiomassFloor;
-						if (biomass < 0.0 || !std::isfinite(biomass)) biomass = 0.0;
-						normalized = std::clamp(biomass / kBiomassNorm, 0.0, 1.0);
+						const double da = bestAtmo - preferredAtmo;
+						const double denominator =
+							1.0 + tempMult * dt * dt + atmoMult * da * da;
+						if (std::isfinite(denominator) && denominator > 0.0)
+						{
+							double biomass = kMaxSupportedBiomass / denominator - kBiomassFloor;
+							if (biomass < 0.0 || !std::isfinite(biomass)) biomass = 0.0;
+							normalized = std::clamp(biomass / kBiomassNorm, 0.0, 1.0);
+						}
 					}
 					outRaw[static_cast<size_t>(gy) * stride + gx] = static_cast<float>(normalized);
 				}
@@ -483,7 +516,14 @@ namespace
 
 		float normalize(float rawValue) const override
 		{
-			return std::clamp(rawValue, 0.0f, 1.0f);
+			// Log-compress normalized biomass: the atmosphere-union envelope has a
+			// sharp peak at the ideal T_eq and a wide low-biomass fringe, and a
+			// linear mapping would hide that fringe as flat dark red. log10(1 + 999n)/3
+			// maps 0 -> 0 (uninhabitable), small positive -> visible orange/yellow,
+			// 1 -> 1, preserving the red/orange/yellow/green gradient's meaning.
+			const float n = std::clamp(rawValue, 0.0f, 1.0f);
+			if (n <= 0.0f) return 0.0f;
+			return std::clamp(std::log10(1.0f + 999.0f * n) / 3.0f, 0.0f, 1.0f);
 		}
 
 		sf::Color colorForNormalized(float t) const override
