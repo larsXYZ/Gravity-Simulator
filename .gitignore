@@ -21,3 +21,7 @@
 *.app
 
 build*
+# Trailer capture output (raw takes/stills/backups stay untracked; scaffolding is tracked)
+trailer/captures/
+trailer/.backup/
+trailer/__pycache__/
