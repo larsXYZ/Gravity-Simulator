@@ -9,21 +9,24 @@ bool BloomEffect::init(unsigned int w, unsigned int h)
 		return false;
 	}
 
-	if (!brightExtract.loadFromFile("resources/shaders/bright_extract.frag", sf::Shader::Fragment))
+	if (!brightExtract.loadFromFile(diag::resolveResourcePath("resources/shaders/bright_extract.frag"), sf::Shader::Fragment))
 	{
-		diag::warn("Bloom", "Bloom disabled: failed to load bright_extract.frag");
+		diag::warn("Bloom", "Bloom disabled: failed to load bright_extract.frag",
+			diag::resolveResourcePath("resources/shaders/bright_extract.frag"));
 		return false;
 	}
 
-	if (!blur.loadFromFile("resources/shaders/blur.frag", sf::Shader::Fragment))
+	if (!blur.loadFromFile(diag::resolveResourcePath("resources/shaders/blur.frag"), sf::Shader::Fragment))
 	{
-		diag::warn("Bloom", "Bloom disabled: failed to load blur.frag");
+		diag::warn("Bloom", "Bloom disabled: failed to load blur.frag",
+			diag::resolveResourcePath("resources/shaders/blur.frag"));
 		return false;
 	}
 
-	if (!combine.loadFromFile("resources/shaders/bloom_combine.frag", sf::Shader::Fragment))
+	if (!combine.loadFromFile(diag::resolveResourcePath("resources/shaders/bloom_combine.frag"), sf::Shader::Fragment))
 	{
-		diag::warn("Bloom", "Bloom disabled: failed to load bloom_combine.frag");
+		diag::warn("Bloom", "Bloom disabled: failed to load bloom_combine.frag",
+			diag::resolveResourcePath("resources/shaders/bloom_combine.frag"));
 		return false;
 	}
 

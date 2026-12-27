@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cstdio>
 #include <deque>
+#include <filesystem>
 #include <mutex>
 #include <sstream>
 #include <streambuf>
@@ -452,9 +453,55 @@ namespace diag
 #endif
 	}
 
+	std::string resolveResourcePath(const std::string& relativePath)
+	{
+		std::error_code ec;
+		const std::filesystem::path rel(relativePath);
+		if (rel.is_absolute() && std::filesystem::exists(rel, ec))
+			return rel.string();
+
+		std::vector<std::filesystem::path> bases;
+#ifdef _WIN32
+		wchar_t buf[32768];
+		const DWORD n = GetModuleFileNameW(nullptr, buf, static_cast<DWORD>(std::size(buf)));
+		if (n > 0 && n < std::size(buf))
+		{
+			const std::filesystem::path exeDir = std::filesystem::path(buf).parent_path();
+			bases.push_back(exeDir);
+			if (exeDir.has_parent_path())
+				bases.push_back(exeDir.parent_path());
+		}
+#endif
+		const std::filesystem::path cwd = std::filesystem::current_path(ec);
+		if (!ec)
+			bases.push_back(cwd);
+
+		for (const auto& base : bases)
+		{
+			const std::filesystem::path direct = base / rel;
+			if (std::filesystem::exists(direct, ec))
+				return direct.string();
+
+			// Legacy/flat layouts also place resources next to the executable
+			// without the leading "resources/" directory (e.g. exe/shaders/*.frag).
+			if (!rel.empty() && *rel.begin() == "resources")
+			{
+				const std::filesystem::path stripped = base / rel.lexically_relative("resources");
+				if (std::filesystem::exists(stripped, ec))
+					return stripped.string();
+			}
+			// Exe next to a resources folder (installer layouts: bin/exe + bin/resources).
+			const std::filesystem::path inResources = base / "resources" / rel;
+			if (std::filesystem::exists(inResources, ec))
+				return inResources.string();
+		}
+		return relativePath;
+	}
+
 	bool loadAppFont(sf::Font& font, const std::string& path)
 	{
-		if (font.loadFromFile(path))
+		const std::string resolved = resolveResourcePath(path);
+		if (font.loadFromFile(resolved))
 			return true;
 		warn("Font", "Could not load " + path, "Text may be missing or unreadable");
 		return false;

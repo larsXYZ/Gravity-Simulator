@@ -92,6 +92,11 @@ namespace diag
 	// render window exists yet). Non-Windows: writes to stderr.
 	void fatalMessageBox(const std::string& title, const std::string& text);
 
-	// Loads a font file, logging a deduplicated warning on failure.
+	// Resolves a runtime resource path against the executable directory (and
+	// standard install/build layouts), falling back to the path as given.
+	std::string resolveResourcePath(const std::string& relativePath);
+
+	// Loads a font file (resolved via resolveResourcePath), logging a
+	// deduplicated warning on failure.
 	bool loadAppFont(sf::Font& font, const std::string& path = "sansation.ttf");
 }

@@ -73,7 +73,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 	//LOADING GUI
 	tgui::Gui gui{ window };
-	gui.setFont("sansation.ttf");
+	gui.setFont(tgui::Font(diag::resolveResourcePath("sansation.ttf")));
 	initSetup();
 	object_info.setup(*this, gui);
 	system_insight.setup(*this, gui);
