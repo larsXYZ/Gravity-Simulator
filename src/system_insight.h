@@ -13,9 +13,8 @@ class Space;
 class CelestialBody;
 
 // "System Insight" panel: a live, sortable, filterable table of every body in
-// the simulation. Selecting a row highlights the body in the world (with an
-// off-screen edge pointer when it leaves the view); double-click or Focus pans
-// the view to it, and Info opens the existing Object Info panel.
+// the simulation. Double-clicking a row pans the view to that body and opens
+// the existing Object Info panel; Focus pans the view and Info opens the panel.
 class SystemInsight
 {
 public:
@@ -54,10 +53,6 @@ public:
 	// config.system_insight and refreshes the table on a throttled cadence.
 	void update(Space& space, sf::View& view, const sf::RenderWindow& window);
 
-	// Per-frame hook: draws the world-space highlight and the screen-space
-	// name label / off-screen pointer for the selected body.
-	void render(Space& space, sf::RenderWindow& window, const sf::View& worldView);
-
 private:
 	enum class LifeFilter
 	{
@@ -95,8 +90,6 @@ private:
 	};
 
 	Space* m_space{ nullptr };
-	bool m_fontLoaded{ false };
-	sf::Font m_font;
 
 	tgui::ChildWindow::Ptr panel;
 	tgui::EditBox::Ptr searchBox;
@@ -128,7 +121,6 @@ private:
 	std::vector<int> visibleIds;
 	std::vector<std::vector<tgui::String>> displayedCells;
 
-	sf::Clock pulseClock;
 	sf::Clock refreshClock;
 
 	void refresh(Space& space);

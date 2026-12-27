@@ -85,63 +85,10 @@ namespace
 		return a < b ? -1 : (a > b ? 1 : 0);
 	}
 
-	// --- world-space / screen-space marker drawing helpers -------------------
-
-	void addThickSegment(sf::VertexArray& quads, sf::Vector2f a, sf::Vector2f b, float thickness, sf::Color color)
-	{
-		const sf::Vector2f d = b - a;
-		const float len = std::hypot(d.x, d.y);
-		if (len <= 1e-6f)
-			return;
-		const sf::Vector2f n(-d.y / len * thickness * 0.5f, d.x / len * thickness * 0.5f);
-		quads.append(sf::Vertex(a + n, color));
-		quads.append(sf::Vertex(b + n, color));
-		quads.append(sf::Vertex(b - n, color));
-		quads.append(sf::Vertex(a - n, color));
-	}
-
-	struct TextBox
-	{
-		sf::Text text;
-		sf::Vector2f size;
-	};
-
-	TextBox makeTextBox(const sf::Font& font, const std::string& str, unsigned int charSize)
-	{
-		TextBox tb;
-		tb.text.setFont(font);
-		tb.text.setString(str);
-		tb.text.setCharacterSize(charSize);
-		tb.text.setFillColor(sf::Color(255, 255, 255, 245));
-		const sf::FloatRect b = tb.text.getLocalBounds();
-		tb.size = { b.left + b.width + 12.0f, std::max(b.top + b.height, static_cast<float>(charSize)) + 7.0f };
-		return tb;
-	}
-
-	void drawTextBox(sf::RenderWindow& window, TextBox& tb, sf::Vector2f topLeft, sf::Uint8 accentAlpha)
-	{
-		topLeft.x = std::round(topLeft.x);
-		topLeft.y = std::round(topLeft.y);
-		const sf::FloatRect b = tb.text.getLocalBounds();
-
-		sf::RectangleShape back(tb.size);
-		back.setPosition(topLeft);
-		back.setFillColor(sf::Color(0, 0, 0, 165));
-		window.draw(back);
-
-		sf::RectangleShape accent({ 2.0f, tb.size.y });
-		accent.setPosition(topLeft);
-		accent.setFillColor(sf::Color(90, 235, 255, accentAlpha));
-		window.draw(accent);
-
-		tb.text.setPosition(std::round(topLeft.x + 7.0f - b.left), std::round(topLeft.y + 3.0f - b.top));
-		window.draw(tb.text);
-	}
 }
 
 SystemInsight::SystemInsight()
 {
-	m_fontLoaded = m_font.loadFromFile("sansation.ttf");
 }
 
 bool SystemInsight::is_open() const
@@ -342,6 +289,7 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 		{
 			selected_id = visibleIds[static_cast<size_t>(index)];
 			pendingFocusId = selected_id;
+			pendingInfoId = selected_id;
 		}
 	});
 	listView->onHeaderClick([this](int column) { onHeaderClicked(column); });
@@ -789,138 +737,4 @@ void SystemInsight::update(Space& space, sf::View& view, const sf::RenderWindow&
 	const bool structureChanged = space.getPlanets().size() != lastPlanetCount || space.getSimEpoch() != lastEpoch;
 	if (dirty || structureChanged || refreshClock.getElapsedTime().asSeconds() >= kRefreshIntervalSeconds)
 		refresh(space);
-}
-
-void SystemInsight::render(Space& space, sf::RenderWindow& window, const sf::View& worldView)
-{
-	if (!panel || !panel->isVisible() || selected_id < 0)
-		return;
-
-	const CelestialBody* target = space.findPlanetPtr(selected_id);
-	if (!target)
-		return;
-
-	const sf::Vector2f screenSize(static_cast<float>(window.getSize().x), static_cast<float>(window.getSize().y));
-	if (screenSize.x <= 0.0f || screenSize.y <= 0.0f)
-		return;
-
-	const sf::Vector2f worldPos(target->getx(), target->gety());
-	const sf::Vector2i pxI = window.mapCoordsToPixel(worldPos, worldView);
-	const sf::Vector2f px(static_cast<float>(pxI.x), static_cast<float>(pxI.y));
-
-	const float upp = worldView.getSize().x / screenSize.x; // world units per screen pixel
-	const float pulse = 0.5f + 0.5f * std::sin(pulseClock.getElapsedTime().asSeconds() * 4.5f);
-
-	const bool onScreen = px.x >= 0.0f && px.x <= screenSize.x && px.y >= 0.0f && px.y <= screenSize.y;
-
-	const sf::View previousView = window.getView();
-
-	if (onScreen)
-	{
-		// --- world-space marker around the body ---
-		const float bodyRadius = std::max(static_cast<float>(target->getRadius()), 0.5f);
-		const float halfWorld = std::max(bodyRadius * 1.45f + 5.0f * upp, 12.0f * upp);
-		const float thickness = 2.0f * upp;
-
-		window.setView(worldView);
-
-		const float ringRadius = halfWorld * (1.0f + 0.05f * (pulse * 2.0f - 1.0f));
-		sf::CircleShape ring(ringRadius, 48);
-		ring.setOrigin(ringRadius, ringRadius);
-		ring.setPosition(worldPos);
-		ring.setFillColor(sf::Color::Transparent);
-		ring.setOutlineColor(sf::Color(90, 235, 255, static_cast<sf::Uint8>(110 + 90 * pulse)));
-		ring.setOutlineThickness(1.4f * upp);
-		window.draw(ring);
-
-		sf::VertexArray brackets(sf::PrimitiveType::Quads);
-		const float bracketLen = halfWorld * 0.42f;
-		const sf::Color bracketColor(240, 250, 255, 235);
-		auto addCorner = [&](float sx, float sy) {
-			const sf::Vector2f c(worldPos.x + sx * halfWorld, worldPos.y + sy * halfWorld);
-			addThickSegment(brackets, c, { c.x - sx * bracketLen, c.y }, thickness, bracketColor);
-			addThickSegment(brackets, c, { c.x, c.y - sy * bracketLen }, thickness, bracketColor);
-		};
-		addCorner(1.0f, 1.0f);
-		addCorner(1.0f, -1.0f);
-		addCorner(-1.0f, 1.0f);
-		addCorner(-1.0f, -1.0f);
-		window.draw(brackets);
-
-		// --- screen-space name pill next to the marker ---
-		window.setView(window.getDefaultView());
-		if (m_fontLoaded)
-		{
-			TextBox tb = makeTextBox(m_font, target->getName(), 12);
-			const float halfPx = halfWorld / upp;
-			sf::Vector2f topLeft(px.x + halfPx + 8.0f, px.y - halfPx - tb.size.y - 2.0f);
-			topLeft.x = std::clamp(topLeft.x, 4.0f, std::max(4.0f, screenSize.x - tb.size.x - 4.0f));
-			topLeft.y = std::clamp(topLeft.y, 4.0f, std::max(4.0f, screenSize.y - tb.size.y - 4.0f));
-			drawTextBox(window, tb, topLeft, 235);
-		}
-	}
-	else
-	{
-		// --- off-screen pointer clamped to the nearest screen edge ---
-		const sf::Vector2f center = worldView.getCenter();
-		sf::Vector2f dir = px - screenSize * 0.5f;
-		float len = std::hypot(dir.x, dir.y);
-		if (len < 1e-4f)
-		{
-			dir = { 1.0f, 0.0f };
-			len = 1.0f;
-		}
-		dir /= len;
-
-		const float margin = 36.0f;
-		const sf::Vector2f c = screenSize * 0.5f;
-		float tx = std::numeric_limits<float>::max();
-		float ty = std::numeric_limits<float>::max();
-		if (dir.x > 1e-6f) tx = (screenSize.x - margin - c.x) / dir.x;
-		else if (dir.x < -1e-6f) tx = (margin - c.x) / dir.x;
-		if (dir.y > 1e-6f) ty = (screenSize.y - margin - c.y) / dir.y;
-		else if (dir.y < -1e-6f) ty = (margin - c.y) / dir.y;
-		const float tEdge = std::max(0.0f, std::min(tx, ty));
-		const sf::Vector2f edge = c + dir * tEdge;
-		const sf::Vector2f perp(-dir.y, dir.x);
-
-		const double distFromView = std::hypot(static_cast<double>(target->getx()) - center.x,
-			static_cast<double>(target->gety()) - center.y);
-		std::string label = target->getName() + "  -  " +
-			std::to_string(static_cast<long long>(std::llround(distFromView))) + " u";
-
-		window.setView(window.getDefaultView());
-
-		// Pulse dot / ring at the edge anchor.
-		const float dotRadius = 3.5f + 0.8f * pulse;
-		sf::CircleShape dot(dotRadius, 20);
-		dot.setOrigin(dotRadius, dotRadius);
-		dot.setPosition(edge);
-		dot.setFillColor(sf::Color(90, 235, 255, static_cast<sf::Uint8>(190 + 50 * pulse)));
-		window.draw(dot);
-
-		// Arrow pointing toward the off-screen body.
-		const float tipDist = 12.0f + 2.5f * pulse;
-		sf::ConvexShape arrow(3);
-		arrow.setPoint(0, edge + dir * tipDist);
-		arrow.setPoint(1, edge + dir * 3.0f + perp * 6.0f);
-		arrow.setPoint(2, edge + dir * 3.0f - perp * 6.0f);
-		arrow.setFillColor(sf::Color(90, 235, 255, static_cast<sf::Uint8>(200 + 55 * pulse)));
-		arrow.setOutlineColor(sf::Color(240, 250, 255, 220));
-		arrow.setOutlineThickness(1.0f);
-		window.draw(arrow);
-
-		if (m_fontLoaded)
-		{
-			TextBox tb = makeTextBox(m_font, label, 12);
-			const float halfExtentAlongDir = (std::abs(dir.x) * tb.size.x + std::abs(dir.y) * tb.size.y) * 0.5f;
-			const sf::Vector2f labelCenter = edge - dir * (20.0f + halfExtentAlongDir);
-			sf::Vector2f topLeft(labelCenter.x - tb.size.x * 0.5f, labelCenter.y - tb.size.y * 0.5f);
-			topLeft.x = std::clamp(topLeft.x, 4.0f, std::max(4.0f, screenSize.x - tb.size.x - 4.0f));
-			topLeft.y = std::clamp(topLeft.y, 4.0f, std::max(4.0f, screenSize.y - tb.size.y - 4.0f));
-			drawTextBox(window, tb, topLeft, 255);
-		}
-	}
-
-	window.setView(previousView);
 }
