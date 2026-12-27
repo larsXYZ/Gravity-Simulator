@@ -13,12 +13,12 @@
 namespace
 {
 	constexpr float kRefreshIntervalSeconds = 0.5f; // ~2 Hz, independent of frame rate
-	constexpr int kColumnCount = 9;
+	constexpr int kColumnCount = 7;
 	constexpr const char* kBaseHeaders[kColumnCount] = {
-		"Name", "Type", "Mass", "Radius", "Temp", "Speed", "Parent", "Dist", "Life"
+		"Name", "Type", "Mass", "Radius", "Temp", "Speed", "Life"
 	};
 	constexpr float kColumnWidths[kColumnCount] = {
-		100.0f, 80.0f, 48.0f, 44.0f, 52.0f, 48.0f, 60.0f, 50.0f, 128.0f
+		100.0f, 80.0f, 48.0f, 44.0f, 52.0f, 48.0f, 160.0f
 	};
 
 	std::string toLowerAscii(std::string s)
@@ -194,16 +194,6 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 	});
 	panel->add(lifeFilter);
 
-	habitableBox = tgui::CheckBox::create("Habitable");
-	habitableBox->setPosition(450, 11);
-	habitableBox->setTextSize(11);
-	habitableBox->getRenderer()->setTextColor(sf::Color::Black);
-	habitableBox->onChange([this](bool) {
-		resetViewOnNextRefresh = true;
-		dirty = true;
-	});
-	panel->add(habitableBox);
-
 	// --- Row 2: sort controls, result count, actions -------------------------
 	sortLabel = tgui::Label::create();
 	styleLabel(sortLabel, "Sort:", 10, 41, 12);
@@ -213,7 +203,7 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 	sortBox->setPosition(44, 37);
 	sortBox->setSize(130, 24);
 	sortBox->setTextSize(12);
-	for (const char* name : { "Name", "Type", "Mass", "Radius", "Temperature", "Speed", "Parent", "Distance", "Life", "ID" })
+	for (const char* name : { "Name", "Type", "Mass", "Radius", "Temperature", "Speed", "Life", "ID" })
 		sortBox->addItem(name);
 	sortBox->setSelectedItemByIndex(0);
 	sortBox->onItemSelect([this](int index) { onSortBoxSelected(index); });
@@ -298,9 +288,7 @@ SystemInsight::SortKey SystemInsight::sortKeyForColumn(int column) const
 	case 3: return SortKey::Radius;
 	case 4: return SortKey::Temperature;
 	case 5: return SortKey::Speed;
-	case 6: return SortKey::Parent;
-	case 7: return SortKey::Distance;
-	case 8: return SortKey::Life;
+	case 6: return SortKey::Life;
 	default: return SortKey::Name;
 	}
 }
@@ -315,9 +303,7 @@ int SystemInsight::columnForSortKey(SortKey key) const
 	case SortKey::Radius: return 3;
 	case SortKey::Temperature: return 4;
 	case SortKey::Speed: return 5;
-	case SortKey::Parent: return 6;
-	case SortKey::Distance: return 7;
-	case SortKey::Life: return 8;
+	case SortKey::Life: return 6;
 	default: return -1;
 	}
 }
@@ -449,7 +435,6 @@ void SystemInsight::refresh(Space& space)
 	const std::string needle = toLowerAscii(searchBox->getText().toStdString());
 	const int typeIndex = typeFilter->getSelectedItemIndex();
 	const LifeFilter lifeMode = static_cast<LifeFilter>(std::max(0, lifeFilter->getSelectedItemIndex()));
-	const bool habitableOnly = habitableBox->isChecked();
 	const auto tempUnit = static_cast<TemperatureUnit>(std::max(0, space.temperatureUnitSelector->getSelectedIndex()));
 
 	std::vector<Row> rows;
@@ -469,56 +454,6 @@ void SystemInsight::refresh(Space& space)
 		row.tempK = finiteOr(p.getTemp(), 0.0);
 		row.speed = finiteOr(static_cast<double>(std::hypot(p.getxv(), p.getyv())), 0.0);
 		row.lifeLevel = static_cast<int>(p.getLife().getTypeEnum());
-		row.habitable = p.getSupportedBiomass() > 0.0;
-
-		int aid = p.getStrongestAttractorId();
-		if (aid < 0 || aid == row.id || byId.find(aid) == byId.end())
-		{
-			// Freshly loaded or never-stepped systems do not have cached attractor
-			// ids yet; derive the strongest attractor from current positions so the
-			// Parent / Moons-only filters also work while paused.
-			double bestForce = -1.0;
-			int bestId = -1;
-			const double px = p.getx();
-			const double py = p.gety();
-			for (const auto& other : planets)
-			{
-				if (other.getId() == row.id)
-					continue;
-				const double dx = static_cast<double>(other.getx()) - px;
-				const double dy = static_cast<double>(other.gety()) - py;
-				const double dist2 = std::max(dx * dx + dy * dy, 0.01);
-				const double force = G * finiteOr(other.getMass(), 0.0) / dist2;
-				if (std::isfinite(force) && force > bestForce)
-				{
-					bestForce = force;
-					bestId = other.getId();
-				}
-			}
-			if (bestId >= 0)
-				aid = bestId;
-		}
-		const CelestialBody* parent = nullptr;
-		if (aid >= 0 && aid != row.id)
-		{
-			const auto it = byId.find(aid);
-			if (it != byId.end())
-				parent = it->second;
-		}
-		if (parent)
-		{
-			row.parentId = aid;
-			row.hasParent = true;
-			row.parentName = parent->getName();
-			row.parentLower = toLowerAscii(row.parentName);
-			row.parentDist = finiteOr(std::hypot(static_cast<double>(p.getx()) - parent->getx(),
-				static_cast<double>(p.gety()) - parent->gety()), 0.0);
-		}
-		else
-		{
-			row.parentName = "-";
-			row.parentLower = "";
-		}
 
 		// --- filters ---
 		if (typeIndex > 0 && static_cast<int>(row.bodyType) != typeIndex - 1)
@@ -538,9 +473,6 @@ void SystemInsight::refresh(Space& space)
 		default:
 			break;
 		}
-		if (habitableOnly && !row.habitable)
-			continue;
-
 		const std::string& civName = p.getLife().getCivName();
 		row.searchText = row.nameLower;
 		if (row.lifeLevel >= INTELLIGENT_TRIBAL && !civName.empty())
@@ -564,8 +496,6 @@ void SystemInsight::refresh(Space& space)
 			tgui::String(fmtFixed(row.radius, 1)),
 			tgui::String(tempText),
 			tgui::String(fmtFixed(row.speed, 3)),
-			tgui::String(row.parentName),
-			tgui::String(row.hasParent ? fmtFixed(row.parentDist, 1) : "-"),
 			tgui::String(lifeText)
 		};
 		rows.push_back(std::move(row));
@@ -574,13 +504,6 @@ void SystemInsight::refresh(Space& space)
 	const SortKey key = sortKey;
 	const bool asc = ascending;
 	std::stable_sort(rows.begin(), rows.end(), [key, asc](const Row& a, const Row& b) {
-		// Bodies without a parent always sink to the bottom of Parent/Distance sorts.
-		if (key == SortKey::Parent || key == SortKey::Distance)
-		{
-			if (a.hasParent != b.hasParent)
-				return a.hasParent;
-		}
-
 		int cmp = 0;
 		switch (key)
 		{
@@ -590,10 +513,6 @@ void SystemInsight::refresh(Space& space)
 		case SortKey::Radius:      cmp = compareDoubles(a.radius, b.radius); break;
 		case SortKey::Temperature: cmp = compareDoubles(a.tempK, b.tempK); break;
 		case SortKey::Speed:       cmp = compareDoubles(a.speed, b.speed); break;
-		case SortKey::Parent:      cmp = compareStrings(a.parentLower, b.parentLower);
-			if (cmp == 0) cmp = compareDoubles(a.parentDist, b.parentDist);
-			break;
-		case SortKey::Distance:    cmp = compareDoubles(a.parentDist, b.parentDist); break;
 		case SortKey::Life:        cmp = (a.lifeLevel < b.lifeLevel) ? -1 : (a.lifeLevel > b.lifeLevel ? 1 : 0); break;
 		case SortKey::Id:          cmp = (a.id < b.id) ? -1 : (a.id > b.id ? 1 : 0); break;
 		}

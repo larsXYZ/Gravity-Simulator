@@ -96,9 +96,9 @@ Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
 ### System Insight panel
 
-Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()` in a live multi-column `ListView` (Name, Type, Mass, Radius, Temp, Speed, Parent, Dist, Life/civ). Toggle with `F9`, the table-icon button left of the Options cog, the panel close button, or UDP `SET system_insight 0|1` / `GET system_insight`.
+Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()` in a live multi-column `ListView` (Name, Type, Mass, Radius, Temp, Speed, Life/civ). Toggle with `F9`, the table-icon button left of the Options cog, the panel close button, or UDP `SET system_insight 0|1` / `GET system_insight`.
 
-- Controls: search box (name / civilization name, case-insensitive), Type dropdown, Life dropdown (Any / Lifeless / Living / Civilization), `Habitable` (`supportedBiomass > 0`), Sort dropdown (Name, Type, Mass, Radius, Temperature, Speed, Parent, Distance, Life, ID), Asc/Desc button, clickable table headers with `^`/`v` indicator, `Focus` (one-shot camera pan to the body), `Info` (opens Object Info), double-click a row to pan the camera to the body and open Object Info, and `Showing N / total`.
+- Controls: search box (name / civilization name, case-insensitive), Type dropdown, Life dropdown (Any / Lifeless / Living / Civilization), Sort dropdown (Name, Type, Mass, Radius, Temperature, Speed, Life, ID), Asc/Desc button, clickable table headers with `^`/`v` indicator, `Focus` (one-shot camera pan to the body), `Info` (opens Object Info), double-click a row to pan the camera to the body and open Object Info, and `Showing N / total`.
 - Selecting a row draws no world marker; double-clicking a row jumps the camera to the body (into the largest unobstructed area if the panel covers screen centre) and opens the Object Info panel. Selection is preserved across sorts/filters/reloads and cleared when the body is removed. The table refreshes ~2 Hz (only changed cells are patched) and while paused.
 
 ## Tips

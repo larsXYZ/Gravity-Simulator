@@ -26,8 +26,6 @@ public:
 		Radius,
 		Temperature,
 		Speed,
-		Parent,
-		Distance,
 		Life,
 		Id
 	};
@@ -65,24 +63,18 @@ private:
 	struct Row
 	{
 		int id{ -1 };
-		int parentId{ -1 };
 		BodyType bodyType{ ROCKY };
 		int lifeLevel{ 0 };
-		bool hasParent{ false };
-		bool habitable{ false };
 
 		double mass{ 0.0 };
 		double radius{ 0.0 };
 		double tempK{ 0.0 };
 		double speed{ 0.0 };
-		double parentDist{ 0.0 };
 
 		std::string name;
 		std::string nameLower;
 		std::string type;
 		std::string typeLower;
-		std::string parentName;
-		std::string parentLower;
 		std::string searchText;
 
 		std::vector<tgui::String> cells;
@@ -94,7 +86,6 @@ private:
 	tgui::EditBox::Ptr searchBox;
 	tgui::ComboBox::Ptr typeFilter;
 	tgui::ComboBox::Ptr lifeFilter;
-	tgui::CheckBox::Ptr habitableBox;
 	tgui::Label::Ptr sortLabel;
 	tgui::ComboBox::Ptr sortBox;
 	tgui::Button::Ptr orderButton;
