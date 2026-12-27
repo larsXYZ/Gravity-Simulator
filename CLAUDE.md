@@ -111,14 +111,14 @@ In-game error/warning reporting (`src/diagnostics.h/.cpp` core, `src/diagnostics
 
 ### Visualization layers
 
-Toggleable via the Options menu checkboxes, UDP `SET layer_* 0|1`, or hotkeys. Each enabled layer shows a compact bottom-right legend panel with only its title. Toggles are persisted in `options.json`.
+Toggleable via the Options menu checkboxes, UDP `SET layer_* 0|1`, or hotkeys. All enabled layers are listed together in a single compact white layer-indicator window anchored at the bottom right, immediately left of the bottom-right icon cluster (bottom edge aligned with the icon buttons; it hugs the icons whether or not the edit pencil is visible), one title per line in layer registration order; hidden when no layer is active or the HUD is hidden (F1). Toggles are persisted in `options.json`.
 
 The Options menu also has a `Max particles` slider (left column, under Temperature unit, 0..20000, default 10000) controlling the dust particle cap; it is persisted in `options.json` and mirrored by UDP `max_particles`.
 
 - Gravity Potential (`layer_gravity`, F2): log gravity potential heatmap.
-- Steady-State Temperature (`layer_temperature` / `layer_temp`, F3): log ambient equilibrium temperature heatmap.
+- Temperature (`layer_temperature` / `layer_temp`, F3): log ambient equilibrium temperature heatmap.
 - Gravity Vectors (`layer_gravity_vectors`, F6): acceleration-direction arrow field.
-- Life Drawing (`layer_life`, F4): life rings and civilization connection lines.
+- Life (`layer_life`, F4): life rings and civilization connection lines.
 - Trails (`layer_trails`, F8): long orbital trails for all bodies.
 - Habitability (`layer_habitability`, F10): spatial habitability heatmap for a hypothetical TERRESTRIAL planet showing the union/max envelope across all attainable atmospheres A in [0, maxAtmo] (0..600 kPa). Ambient equilibrium temperature T_eq from heat-emitting bodies is heated with the game's greenhouse formula T_body(A) = T_eq * (1 + greenHouseEffectMult*A); the supported-biomass formula (with both temperature and atmosphere comfort terms) is maximized analytically over A at each point (denominator is a convex quadratic in A, best A clamped to [0, maxAtmo], O(1) per sample) and log-compressed for visibility; red/orange = uninhabitable, yellow fringe, green = strongly habitable.
 

@@ -22,6 +22,28 @@
 Space::~Space() = default;
 
 namespace {
+// Standardize a bottom-right icon button: 25x25 hitbox and 32x32 source art
+// scaled exactly to fill the button (TGUI adds a 1px border inset by default,
+// which would shrink the glyph). Chrome stays transparent apart from hover.
+void setupBottomRightIconButton(tgui::BitmapButton::Ptr& button, sf::Texture& texture,
+	sf::RenderTexture& rt)
+{
+	rt.display();
+	texture = rt.getTexture();
+
+	tgui::Texture image;
+	const sf::Image pixels = texture.copyToImage();
+	image.loadFromPixelData(pixels.getSize(), pixels.getPixelsPtr());
+
+	button->setSize(25, 25);
+	button->setImage(image);
+	button->getRenderer()->setBorders(0);
+	button->getRenderer()->setBackgroundColor(sf::Color::Transparent);
+	button->getRenderer()->setBorderColor(sf::Color::Transparent);
+	button->getRenderer()->setBackgroundColorHover(sf::Color(255, 255, 255, 50));
+	button->setImageScaling(1.0f);
+}
+
 StellarSubType rollNeutronStarSubType()
 {
 	std::uniform_real_distribution<double> dist(0.0, 1.0);
@@ -2508,43 +2530,38 @@ void Space::initSetup()
 	
 	functions->setSize(140, functions->getItemCount()*functions->getItemHeight()+5);
 
-	// Procedurally generate a pencil icon for edit button
+	// Procedurally generate a pencil icon for edit button. Shared 32x32 art
+	// canvas: every icon spans a centered ~24x24 ink box ([4,28] on both axes)
+	// so all three buttons read as the same visual size after 32 -> 25 scaling.
 	{
 		sf::RenderTexture ert;
 		ert.create(32, 32);
 		ert.clear(sf::Color::Transparent);
 
-		// Pencil body (rotated rectangle)
-		sf::RectangleShape body(sf::Vector2f(28, 9));
-		body.setOrigin(14, 4.5f);
-		body.setPosition(16, 16);
-		body.setRotation(-45);
-		body.setFillColor(sf::Color(200, 200, 200));
-		ert.draw(body);
+		// Solid diagonal pencil (body + tip) centered on (16,16). Rotated -45
+		// degrees, its axis-aligned bounding box is ~24x24, matching the cog
+		// and table icons.
+		sf::ConvexShape pencil;
+		pencil.setPointCount(5);
+		constexpr float halfLen = 14.75f;
+		constexpr float halfW = 4.5f;
+		constexpr float tipLen = 8.0f;
+		pencil.setPoint(0, { -halfLen, -halfW });
+		pencil.setPoint(1, { halfLen - tipLen, -halfW });
+		pencil.setPoint(2, { halfLen, 0.0f });
+		pencil.setPoint(3, { halfLen - tipLen, halfW });
+		pencil.setPoint(4, { -halfLen, halfW });
+		// The pointed tip has no width, so the rotated bounding box is offset
+		// from the shape origin; nudge it so the ~24x24 ink box stays centered
+		// on (16,16) like the cog and table icons.
+		constexpr float kR = 0.70710678f;
+		pencil.setPosition(16.0f + halfW * 0.5f * kR, 16.0f - halfW * 0.5f * kR);
+		pencil.setRotation(-45);
+		pencil.setFillColor(sf::Color(200, 200, 200));
+		ert.draw(pencil);
 
-		// Pencil tip (triangle)
-		sf::ConvexShape tip;
-		tip.setPointCount(3);
-		tip.setPoint(0, sf::Vector2f(0, 0));
-		tip.setPoint(1, sf::Vector2f(0, 9));
-		tip.setPoint(2, sf::Vector2f(-7, 4.5f));
-		tip.setOrigin(0, 4.5f);
-		tip.setPosition(16 - 14 * 0.707f, 16 + 14 * 0.707f);
-		tip.setRotation(-45);
-		tip.setFillColor(sf::Color(200, 200, 200));
-		ert.draw(tip);
-
-		ert.display();
-		editButtonTexture = ert.getTexture();
-
-		tgui::Texture et;
-		et.loadFromPixelData(editButtonTexture.getSize(), editButtonTexture.copyToImage().getPixelsPtr());
-		editObjectButton->setImage(et);
-		editObjectButton->setSize(25, 25);
-		editObjectButton->setPosition("100% - 62", "100% - 33");
-		editObjectButton->getRenderer()->setBackgroundColor(sf::Color::Transparent);
-		editObjectButton->getRenderer()->setBorderColor(sf::Color::Transparent);
-		editObjectButton->getRenderer()->setBackgroundColorHover(sf::Color(255, 255, 255, 50));
+		setupBottomRightIconButton(editObjectButton, editButtonTexture, ert);
+		editObjectButton->setPosition("100% - 68", "100% - 33");
 		editObjectButton->setVisible(false);
 		editObjectButton->onPress([this]() { editPanelOpen = !editPanelOpen; });
 	}
@@ -2621,49 +2638,44 @@ void Space::initSetup()
 	temperatureUnitSelector->setTextSize(10);
 	temperatureUnitSelector->setTabHeight(12);
 
-	// Procedurally generate a cog icon
-	sf::RenderTexture rt;
-	rt.create(32, 32);
-	rt.clear(sf::Color::Transparent);
-
-	sf::CircleShape body(10);
-	body.setOrigin(10, 10);
-	body.setPosition(16, 16);
-	body.setFillColor(sf::Color(200, 200, 200));
-	rt.draw(body);
-
-	sf::RectangleShape tooth(sf::Vector2f(6, 6));
-	tooth.setOrigin(3, 14);
-	tooth.setPosition(16, 16);
-	tooth.setFillColor(sf::Color(200, 200, 200));
-
-	for (int i = 0; i < 8; ++i)
+	// Procedurally generate a cog icon centered on (16,16) with outer radius
+	// ~12 px (teeth reach [4,28] on both axes, matching the other icons).
 	{
-		tooth.setRotation(i * 45.0f);
-		rt.draw(tooth);
+		sf::RenderTexture rt;
+		rt.create(32, 32);
+		rt.clear(sf::Color::Transparent);
+
+		sf::CircleShape body(8.5f);
+		body.setOrigin(8.5f, 8.5f);
+		body.setPosition(16, 16);
+		body.setFillColor(sf::Color(200, 200, 200));
+		rt.draw(body);
+
+		sf::RectangleShape tooth(sf::Vector2f(4.5f, 4.5f));
+		tooth.setOrigin(2.25f, 11.8f);
+		tooth.setPosition(16, 16);
+		tooth.setFillColor(sf::Color(200, 200, 200));
+
+		for (int i = 0; i < 8; ++i)
+		{
+			tooth.setRotation(i * 45.0f);
+			rt.draw(tooth);
+		}
+
+		sf::CircleShape hole(3.2f);
+		hole.setOrigin(3.2f, 3.2f);
+		hole.setPosition(16, 16);
+		hole.setFillColor(sf::Color::Transparent);
+		// Use blend mode to cut a hole
+		rt.draw(hole, sf::BlendNone);
+
+		setupBottomRightIconButton(optionsButton, optionsButtonTexture, rt);
+		optionsButton->setPosition("100% - 35", "100% - 33");
+		optionsButton->onPress([this]() { optionsMenu->setVisible(!optionsMenu->isVisible()); });
 	}
 
-	sf::CircleShape hole(4);
-	hole.setOrigin(4, 4);
-	hole.setPosition(16, 16);
-	hole.setFillColor(sf::Color::Transparent);
-	// Use blend mode to cut a hole
-	rt.draw(hole, sf::BlendNone);
-
-	rt.display();
-	optionsButtonTexture = rt.getTexture();
-
-	tgui::Texture t;
-	t.loadFromPixelData(optionsButtonTexture.getSize(), optionsButtonTexture.copyToImage().getPixelsPtr());
-	optionsButton->setImage(t);
-	optionsButton->setSize(21, 21);
-	optionsButton->setPosition("100% - 30", "100% - 30");
-	optionsButton->getRenderer()->setBackgroundColor(sf::Color::Transparent);
-	optionsButton->getRenderer()->setBorderColor(sf::Color::Transparent);
-	optionsButton->getRenderer()->setBackgroundColorHover(sf::Color(255, 255, 255, 50));
-	optionsButton->onPress([this]() { optionsMenu->setVisible(!optionsMenu->isVisible()); });
-
 	// Procedurally generate a table/list icon for the System Insight toggle.
+	// Rows span x 4..28 and y 4..28, centered on (16,16) like the other icons.
 	{
 		sf::RenderTexture irt;
 		irt.create(32, 32);
@@ -2676,22 +2688,13 @@ void Space::initSetup()
 			dot.setFillColor(sf::Color(200, 200, 200));
 			irt.draw(dot);
 
-			sf::RectangleShape bar(sf::Vector2f(19, 5));
+			sf::RectangleShape bar(sf::Vector2f(16, 5));
 			bar.setPosition(12, y);
 			bar.setFillColor(sf::Color(200, 200, 200));
 			irt.draw(bar);
 		}
-		irt.display();
-		insightButtonTexture = irt.getTexture();
-
-		tgui::Texture it;
-		it.loadFromPixelData(insightButtonTexture.getSize(), insightButtonTexture.copyToImage().getPixelsPtr());
-		insightButton->setImage(it);
-		insightButton->setSize(25, 25);
-		insightButton->setPosition("100% - 103", "100% - 33");
-		insightButton->getRenderer()->setBackgroundColor(sf::Color::Transparent);
-		insightButton->getRenderer()->setBorderColor(sf::Color::Transparent);
-		insightButton->getRenderer()->setBackgroundColorHover(sf::Color(255, 255, 255, 50));
+		setupBottomRightIconButton(insightButton, insightButtonTexture, irt);
+		insightButton->setPosition("100% - 101", "100% - 33");
 		insightButton->onPress([this]() {
 			config.system_insight = !config.system_insight;
 			syncConfigToWidgets();

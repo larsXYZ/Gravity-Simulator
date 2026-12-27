@@ -248,7 +248,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		if (editButtonVisible != editButtonWasVisible)
 		{
 			// Group the bottom-right icons together when the middle (edit) button is absent.
-			insightButton->setPosition(editButtonVisible ? "100% - 103" : "100% - 62", "100% - 33");
+			insightButton->setPosition(editButtonVisible ? "100% - 101" : "100% - 68", "100% - 33");
 			editButtonWasVisible = editButtonVisible;
 		}
 		if (diagnostics_ui)
@@ -271,6 +271,20 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			window.getSize().y,
 			config.viz_density
 		};
+		// Anchor the unified layer indicator panel 8px left of the leftmost
+		// visible bottom-right icon, with its bottom aligned to the icon row.
+		{
+			const sf::Vector2f optionsPos = optionsButton->getAbsolutePosition();
+			const sf::Vector2f insightPos = insightButton->getAbsolutePosition();
+			float leftmostIconX = std::min(optionsPos.x, insightPos.x);
+			if (editButtonVisible)
+				leftmostIconX = std::min(leftmostIconX, editObjectButton->getAbsolutePosition().x);
+			const float iconBottom = optionsPos.y + optionsButton->getSize().y;
+			const sf::Vector2f winSize(static_cast<float>(window.getSize().x),
+				static_cast<float>(window.getSize().y));
+			layerCtx.layerIndicatorRightInset = winSize.x - (leftmostIconX - 8.0f);
+			layerCtx.layerIndicatorBottomInset = winSize.y - iconBottom;
+		}
 		visualizations.update(layerCtx);
 
 		target.clear(sf::Color::Black);

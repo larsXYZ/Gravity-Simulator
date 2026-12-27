@@ -141,9 +141,9 @@ private:
 	tgui::CheckBox::Ptr gravityCheckBox = tgui::CheckBox::create("Gravity Enabled");
 	tgui::CheckBox::Ptr heatCheckBox = tgui::CheckBox::create("Heat Enabled");
 	tgui::CheckBox::Ptr gravityLayerCheckBox = tgui::CheckBox::create("Gravity Potential");
-	tgui::CheckBox::Ptr temperatureLayerCheckBox = tgui::CheckBox::create("Steady-State Temp");
+	tgui::CheckBox::Ptr temperatureLayerCheckBox = tgui::CheckBox::create("Temperature");
 	tgui::CheckBox::Ptr gravityVectorsLayerCheckBox = tgui::CheckBox::create("Gravity Vectors");
-	tgui::CheckBox::Ptr lifeLayerCheckBox = tgui::CheckBox::create("Life Drawing");
+	tgui::CheckBox::Ptr lifeLayerCheckBox = tgui::CheckBox::create("Life");
 	tgui::CheckBox::Ptr trailsLayerCheckBox = tgui::CheckBox::create("Trails");
 	tgui::CheckBox::Ptr habitabilityLayerCheckBox = tgui::CheckBox::create("Habitability");
 	tgui::CheckBox::Ptr bloomCheckBox = tgui::CheckBox::create("Bloom");

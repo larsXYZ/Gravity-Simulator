@@ -79,7 +79,8 @@ void DiagnosticsUi::init()
 	// --- Unseen badge (above the Options cog) --------------------------------
 	badge_ = tgui::Button::create("1");
 	badge_->setSize(22, 22);
-	badge_->setPosition("100% - 30", "100% - 58");
+	// Centered above the 25x25 Options cog ("100% - 35", "100% - 33"), 6px gap.
+	badge_->setPosition("100% - 34", "100% - 61");
 	badge_->setTextSize(11);
 	badge_->getRenderer()->setTextColor(sf::Color::White);
 	badge_->getRenderer()->setBackgroundColor(kErrorColor);

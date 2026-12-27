@@ -13,13 +13,12 @@
 
 namespace
 {
-	// Compact title-only legend panels: wide enough for the longest title
-	// ("Steady-State Temperature") with a little padding, one line high.
-	constexpr float kLegendWidth = 180.0f;
-	constexpr float kLegendHeight = 24.0f;
-	constexpr float kLegendBottomMargin = 40.0f;
-	constexpr float kLegendSpacing = 3.0f;
-	constexpr float kLegendTitleTextSize = 12.0f;
+	// Unified layer indicator panel: one compact white box listing every active
+	// layer title on its own tight line, sized to fit the longest title and
+	// anchored to the bottom-right icon cluster via LayerContext insets.
+	constexpr float kIndicatorTextSize = 11.0f;
+	constexpr float kIndicatorLineHeight = 14.0f;
+	constexpr float kIndicatorPadding = 6.0f;
 	constexpr int kRefreshStrideFrames = 3; // Rebuild field meshes at most every 3 frames while running.
 
 	// --- gravity vector field tuning ----------------------------------------
@@ -104,23 +103,7 @@ namespace
 		return stops.back().color;
 	}
 
-	const sf::Color kLegendTitleColor(0, 0, 0, 255);
-
-	// Draw the centered single-line layer title inside a compact legend panel.
-	void drawLegendTitle(sf::RenderWindow& window, const sf::Font& font,
-		const std::string& title, const sf::Vector2f& topLeft, float width)
-	{
-		sf::Text t;
-		t.setFont(font);
-		t.setString(title);
-		t.setCharacterSize(static_cast<unsigned int>(kLegendTitleTextSize));
-		t.setFillColor(kLegendTitleColor);
-		const sf::FloatRect bounds = t.getLocalBounds();
-		const float x = topLeft.x + (width - bounds.width) * 0.5f - bounds.left;
-		const float y = topLeft.y + (kLegendHeight - bounds.height) * 0.5f - bounds.top;
-		t.setPosition(std::round(x), std::round(y));
-		window.draw(t);
-	}
+	const sf::Color kIndicatorTextColor(0, 0, 0, 255);
 
 	inline void hashMix(std::size_t& h, std::uint64_t v)
 	{
@@ -202,13 +185,6 @@ namespace
 		bool isEnabled(const SimConfig& c) const override { return c.layer_gravity; }
 		void setEnabled(SimConfig& c, bool e) const override { c.layer_gravity = e; }
 
-		float legendHeight() const override { return kLegendHeight; }
-
-		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
-			const sf::Vector2f& topLeft, float width) const override
-		{
-			drawLegendTitle(window, font, displayName(), topLeft, width);
-		}
 
 	protected:
 		bool computeSamples(const LayerContext& ctx, int cols, int rows,
@@ -316,17 +292,10 @@ namespace
 	{
 	public:
 		const char* id() const override { return "layer_temp"; }
-		const char* displayName() const override { return "Steady-State Temperature"; }
+		const char* displayName() const override { return "Temperature"; }
 		bool isEnabled(const SimConfig& c) const override { return c.layer_temperature; }
 		void setEnabled(SimConfig& c, bool e) const override { c.layer_temperature = e; }
 
-		float legendHeight() const override { return kLegendHeight; }
-
-		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
-			const sf::Vector2f& topLeft, float width) const override
-		{
-			drawLegendTitle(window, font, displayName(), topLeft, width);
-		}
 
 	protected:
 		bool computeSamples(const LayerContext& ctx, int cols, int rows,
@@ -430,13 +399,6 @@ namespace
 		bool isEnabled(const SimConfig& c) const override { return c.layer_habitability; }
 		void setEnabled(SimConfig& c, bool e) const override { c.layer_habitability = e; }
 
-		float legendHeight() const override { return kLegendHeight; }
-
-		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
-			const sf::Vector2f& topLeft, float width) const override
-		{
-			drawLegendTitle(window, font, displayName(), topLeft, width);
-		}
 
 	protected:
 		bool computeSamples(const LayerContext& ctx, int cols, int rows,
@@ -550,13 +512,6 @@ namespace
 		bool isEnabled(const SimConfig& c) const override { return c.layer_gravity_vectors; }
 		void setEnabled(SimConfig& c, bool e) const override { c.layer_gravity_vectors = e; }
 
-		float legendHeight() const override { return kLegendHeight; }
-
-		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
-			const sf::Vector2f& topLeft, float width) const override
-		{
-			drawLegendTitle(window, font, displayName(), topLeft, width);
-		}
 
 		void update(const LayerContext& ctx) override
 		{
@@ -776,7 +731,7 @@ namespace
 	{
 	public:
 		const char* id() const override { return "layer_life"; }
-		const char* displayName() const override { return "Life Drawing"; }
+		const char* displayName() const override { return "Life"; }
 		bool isEnabled(const SimConfig& c) const override { return c.layer_life; }
 		void setEnabled(SimConfig& c, bool e) const override { c.layer_life = e; }
 
@@ -800,13 +755,6 @@ namespace
 			}
 		}
 
-		float legendHeight() const override { return kLegendHeight; }
-
-		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
-			const sf::Vector2f& topLeft, float width) const override
-		{
-			drawLegendTitle(window, font, displayName(), topLeft, width);
-		}
 	};
 
 	// --- layer: all-body trails ---------------------------------------------
@@ -944,13 +892,6 @@ namespace
 			ctx.window.draw(segments_);
 		}
 
-		float legendHeight() const override { return kLegendHeight; }
-
-		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
-			const sf::Vector2f& topLeft, float width) const override
-		{
-			drawLegendTitle(window, font, displayName(), topLeft, width);
-		}
 
 	private:
 		struct BodyTrail
@@ -1248,32 +1189,64 @@ void VisualizationManager::drawLegends(const LayerContext& ctx)
 {
 	if (!legendFontLoaded_) return;
 
-	const float width = kLegendWidth;
-	const float right = static_cast<float>(ctx.screenWidth) - 10.0f;
-	float bottom = static_cast<float>(ctx.screenHeight) - kLegendBottomMargin;
+	// Collect the titles of every active layer (dynamic list: any future layer
+	// registered with the manager shows up automatically via displayName()).
+	std::vector<sf::Text> lines;
+	for (const auto& layer : layers_)
+	{
+		if (!layer->isEnabled(ctx.space.config)) continue;
+		const char* name = layer->displayName();
+		if (!name || !*name) continue;
+
+		sf::Text text;
+		text.setFont(legendFont_);
+		text.setString(name);
+		text.setCharacterSize(static_cast<unsigned int>(kIndicatorTextSize));
+		text.setFillColor(kIndicatorTextColor);
+		lines.push_back(std::move(text));
+	}
+	if (lines.empty()) return;
+
+	// Measure all lines (in the default pixel view) to size the panel tightly.
+	float maxLineWidth = 0.0f;
+	for (const auto& text : lines)
+	{
+		const sf::FloatRect bounds = text.getLocalBounds();
+		maxLineWidth = std::max(maxLineWidth, bounds.left + bounds.width);
+	}
+
+	const float panelWidth = std::ceil(maxLineWidth + kIndicatorPadding * 2.0f);
+	const float panelHeight = std::ceil(kIndicatorLineHeight * static_cast<float>(lines.size())
+		+ kIndicatorPadding * 2.0f);
+
+	const float right = static_cast<float>(ctx.screenWidth) - ctx.layerIndicatorRightInset;
+	const float bottom = static_cast<float>(ctx.screenHeight) - ctx.layerIndicatorBottomInset;
+	float left = std::round(right - panelWidth);
+	float top = std::round(bottom - panelHeight);
+	// Keep the panel on-screen on very narrow windows.
+	left = std::max(left, 2.0f);
+	top = std::max(top, 2.0f);
 
 	const sf::View previousView = ctx.window.getView();
 	ctx.window.setView(ctx.window.getDefaultView());
 
-	for (auto& layer : layers_)
+	// Match the opaque near-white TGUI window style used by the rest of the app.
+	sf::RectangleShape panel({ panelWidth, panelHeight });
+	panel.setPosition(left, top);
+	panel.setFillColor(sf::Color(245, 245, 245, 255));
+	panel.setOutlineColor(sf::Color(0, 0, 0, 255));
+	panel.setOutlineThickness(1.0f);
+	ctx.window.draw(panel);
+
+	for (std::size_t i = 0; i < lines.size(); ++i)
 	{
-		if (!layer->isEnabled(ctx.space.config)) continue;
-		const float height = layer->legendHeight();
-		if (height <= 0.0f) continue;
-
-		bottom -= height;
-		const sf::Vector2f topLeft(right - width, bottom);
-
-		// Match the opaque near-white TGUI window style used by the rest of the app.
-		sf::RectangleShape panel({ width, height });
-		panel.setPosition(topLeft);
-		panel.setFillColor(sf::Color(245, 245, 245, 255));
-		panel.setOutlineColor(sf::Color(0, 0, 0, 255));
-		panel.setOutlineThickness(1.0f);
-		ctx.window.draw(panel);
-
-		layer->drawLegend(ctx.window, legendFont_, topLeft, width);
-		bottom -= kLegendSpacing;
+		sf::Text& text = lines[i];
+		const sf::FloatRect bounds = text.getLocalBounds();
+		const float cellTop = top + kIndicatorPadding + kIndicatorLineHeight * static_cast<float>(i);
+		const float x = left + kIndicatorPadding - bounds.left;
+		const float y = cellTop + (kIndicatorLineHeight - bounds.height) * 0.5f - bounds.top;
+		text.setPosition(std::round(x), std::round(y));
+		ctx.window.draw(text);
 	}
 
 	ctx.window.setView(previousView);
