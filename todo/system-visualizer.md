@@ -1,6 +1,6 @@
 # System Visualizer (object browser GUI)
 
-Status: **implemented** as the "System Insight" panel (`src/system_insight.h/.cpp`, owned by `Space`, toggled by F9 / table-icon button / UDP `system_insight`). Open questions were resolved in favour of a free-floating `ChildWindow`, single-click highlight, gravitating bodies only, and an off-screen edge arrow. Implementation notes are at the bottom of this file.
+Status: **Implemented** as the "System Insight" panel (`src/system_insight.h/.cpp`, owned by `Space`, toggled by F9 / table-icon button / UDP `system_insight`). Current UI (v1.4): single-row controls (search, Type, Life, right-aligned `Showing N / total`), no Focus/Info buttons, clickable column headers, double-click row focuses + opens Object Info, thin cyan connector line from panel corner to selected body (no world marker). Older concept/update notes below are historical.
 
 ## Concept
 

@@ -1,6 +1,6 @@
 # Improved "Generate system" tool (H key)
 
-Status: **implemented, uncommitted** — built and runtime/numerically verified. Background subagent finished; no commit made yet.
+Status: **Implemented & committed** (v1.4, on `feature/v1.4`) — built and runtime/numerically verified; notes below are the original implementation report (line numbers are historical).
 Entry point: `GenerateSystemFunction` (`src/user_functions.cpp:850-944`) → `Space::generateStableSystem()` (`src/space.cpp:1207-1296`).
 
 ## Implementation result (2026-12-27)
