@@ -25,6 +25,7 @@ struct SimConfig
     bool layer_gravity_vectors{ false };
     bool layer_life{ true };
     bool layer_trails{ false };
+    bool layer_habitability{ false };
     // Shared sampling fineness for spatial visualization layers (see
     // vizGridSize() in visualization.h). 0 = coarse, 100 = finest.
     int viz_density{ VIZ_DENSITY_DEFAULT };

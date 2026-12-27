@@ -12,9 +12,13 @@
 
 namespace
 {
-	constexpr float kLegendWidth = 208.0f;
+	// Compact title-only legend panels: wide enough for the longest title
+	// ("Steady-State Temperature") with a little padding, one line high.
+	constexpr float kLegendWidth = 180.0f;
+	constexpr float kLegendHeight = 24.0f;
 	constexpr float kLegendBottomMargin = 40.0f;
-	constexpr float kLegendSpacing = 6.0f;
+	constexpr float kLegendSpacing = 3.0f;
+	constexpr float kLegendTitleTextSize = 12.0f;
 	constexpr int kRefreshStrideFrames = 3; // Rebuild field meshes at most every 3 frames while running.
 
 	// --- gravity vector field tuning ----------------------------------------
@@ -99,38 +103,23 @@ namespace
 		return stops.back().color;
 	}
 
-	void drawText(sf::RenderWindow& window, const sf::Font& font, const std::string& text,
-		unsigned int size, sf::Color color, float x, float y, bool alignRight = false)
+	const sf::Color kLegendTitleColor(0, 0, 0, 255);
+
+	// Draw the centered single-line layer title inside a compact legend panel.
+	void drawLegendTitle(sf::RenderWindow& window, const sf::Font& font,
+		const std::string& title, const sf::Vector2f& topLeft, float width)
 	{
 		sf::Text t;
 		t.setFont(font);
-		t.setString(text);
-		t.setCharacterSize(size);
-		t.setFillColor(color);
+		t.setString(title);
+		t.setCharacterSize(static_cast<unsigned int>(kLegendTitleTextSize));
+		t.setFillColor(kLegendTitleColor);
 		const sf::FloatRect bounds = t.getLocalBounds();
-		if (alignRight)
-			x -= bounds.left + bounds.width;
-		else
-			x -= bounds.left;
+		const float x = topLeft.x + (width - bounds.width) * 0.5f - bounds.left;
+		const float y = topLeft.y + (kLegendHeight - bounds.height) * 0.5f - bounds.top;
 		t.setPosition(std::round(x), std::round(y));
 		window.draw(t);
 	}
-
-	// Plain intensity bar for the light legend panels: dim gray on the left, black on the right.
-	void drawLegendBar(sf::RenderTarget& target, float x, float y, float w, float h)
-	{
-		const sf::Color c0(165, 165, 165, 255);
-		const sf::Color c1(0, 0, 0, 255);
-		sf::VertexArray quad(sf::PrimitiveType::Quads, 4);
-		quad[0] = sf::Vertex({ x, y }, c0);
-		quad[1] = sf::Vertex({ x + w, y }, c1);
-		quad[2] = sf::Vertex({ x + w, y + h }, c1);
-		quad[3] = sf::Vertex({ x, y + h }, c0);
-		target.draw(quad);
-	}
-
-	const sf::Color kLegendTitleColor(0, 0, 0, 255);
-	const sf::Color kLegendBodyColor(40, 40, 40, 255);
 
 	inline void hashMix(std::size_t& h, std::uint64_t v)
 	{
@@ -212,28 +201,12 @@ namespace
 		bool isEnabled(const SimConfig& c) const override { return c.layer_gravity; }
 		void setEnabled(SimConfig& c, bool e) const override { c.layer_gravity = e; }
 
-		float legendHeight() const override { return 52.0f; }
+		float legendHeight() const override { return kLegendHeight; }
 
 		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
 			const sf::Vector2f& topLeft, float width) const override
 		{
-			drawText(window, font, "Gravity Potential", 12, kLegendTitleColor,
-				topLeft.x + 10.0f, topLeft.y + 6.0f);
-			const float barX = topLeft.x + 10.0f;
-			const float barY = topLeft.y + 26.0f;
-			const float barW = width - 20.0f;
-			drawLegendBar(window, barX, barY, barW, 5.0f);
-			if (hasData_)
-			{
-				drawText(window, font, "Weak", 10, kLegendBodyColor, barX, barY + 9.0f);
-				drawText(window, font, "Strong", 10, kLegendBodyColor,
-					barX + barW, barY + 9.0f, true);
-			}
-			else
-			{
-				drawText(window, font, "No bodies in scene", 10, kLegendBodyColor,
-					barX, barY + 9.0f);
-			}
+			drawLegendTitle(window, font, displayName(), topLeft, width);
 		}
 
 	protected:
@@ -313,6 +286,29 @@ namespace
 		}
 	};
 
+	// --- shared spatial heat sampling ---------------------------------------
+
+	struct HeatSource { double x, y, energy; };
+
+	// Collect heat-emitting bodies with their per-second thermal output. Shared
+	// by the temperature and habitability field layers so both see the same
+	// emitters and energies.
+	std::vector<HeatSource> gatherHeatSources(const Space& space)
+	{
+		std::vector<HeatSource> sources;
+		const auto& planets = space.getPlanets();
+		sources.reserve(planets.size());
+		for (const auto& p : planets)
+		{
+			if (!p.emitsHeat()) continue;
+			const double e = p.giveThermalEnergy(1);
+			if (!(e > 0.0)) continue;
+			const sf::Vector2f pos = p.getPosition();
+			sources.push_back({ pos.x, pos.y, e });
+		}
+		return sources;
+	}
+
 	// --- layer: steady-state temperature heatmap ----------------------------
 
 	class TemperatureLayer final : public HeatmapFieldLayer
@@ -323,53 +319,19 @@ namespace
 		bool isEnabled(const SimConfig& c) const override { return c.layer_temperature; }
 		void setEnabled(SimConfig& c, bool e) const override { c.layer_temperature = e; }
 
-		float legendHeight() const override { return 84.0f; }
+		float legendHeight() const override { return kLegendHeight; }
 
 		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
 			const sf::Vector2f& topLeft, float width) const override
 		{
-			drawText(window, font, "Steady-State Temperature", 12, kLegendTitleColor,
-				topLeft.x + 10.0f, topLeft.y + 6.0f);
-			drawText(window, font, "ambient equilibrium (model)", 10, kLegendBodyColor,
-				topLeft.x + 10.0f, topLeft.y + 21.0f);
-
-			const float barX = topLeft.x + 10.0f;
-			const float barY = topLeft.y + 40.0f;
-			const float barW = width - 20.0f;
-			drawLegendBar(window, barX, barY, barW, 5.0f);
-
-			// Outline the habitable band on the bar (no numeric scale).
-			const float tCold = temperatureToNormalized(kHabitableColdK);
-			const float tWarm = temperatureToNormalized(kHabitableWarmK);
-			sf::RectangleShape habBand({ std::max(2.0f, (tWarm - tCold) * barW), 11.0f });
-			habBand.setPosition(std::round(barX + tCold * barW), barY - 3.0f);
-			habBand.setFillColor(sf::Color::Transparent);
-			habBand.setOutlineColor(sf::Color::Black);
-			habBand.setOutlineThickness(1.0f);
-			window.draw(habBand);
-
-			drawText(window, font, "Cold", 10, kLegendBodyColor, barX, barY + 11.0f);
-			drawText(window, font, "Hot", 10, kLegendBodyColor, barX + barW, barY + 11.0f, true);
-			const float habCenterT = temperatureToNormalized(298.0);
-			drawText(window, font, "Habitable", 10, kLegendTitleColor,
-				std::round(barX + habCenterT * barW) - 6.0f, barY + 27.0f);
+			drawLegendTitle(window, font, displayName(), topLeft, width);
 		}
 
 	protected:
 		bool computeSamples(const LayerContext& ctx, int cols, int rows,
 			const sf::FloatRect& worldBounds, std::vector<float>& outRaw) override
 		{
-			struct HeatSource { double x, y, energy; };
-			std::vector<HeatSource> sources;
-			const auto& planets = ctx.space.getPlanets();
-			for (const auto& p : planets)
-			{
-				if (!p.emitsHeat()) continue;
-				const double e = p.giveThermalEnergy(1);
-				if (!(e > 0.0)) continue;
-				const sf::Vector2f pos = p.getPosition();
-				sources.push_back({ pos.x, pos.y, e });
-			}
+			const std::vector<HeatSource> sources = gatherHeatSources(ctx.space);
 			if (sources.empty()) return false;
 
 			// Sim heat transport: absorbed flux at distance d is
@@ -424,6 +386,115 @@ namespace
 		sf::Uint8 fieldAlpha() const override { return 135; }
 	};
 
+	// --- layer: habitability heatmap ----------------------------------------
+	//
+	// Spatial field showing how habitable each point of the simulation area
+	// would be for a hypothetical TERRESTRIAL planet with optimal atmosphere
+	// (LIFE_PREFERRED_ATMO = 300 kPa). Mirrors CelestialBody::updateLife():
+	//   T_eq(x)   = ambient equilibrium temperature (same model as TemperatureLayer)
+	//   T_body(x) = T_eq(x) * (1 + greenHouseEffectMult * LIFE_PREFERRED_ATMO)
+	//   supportedBiomass = 100000 / (1 + LIFE_PREFERRED_TEMP_MULTIPLIER*(T_body-298)^2
+	//                                   + LIFE_PREFERRED_ATMO_MULTIPLIER*(atmo-300)^2) - 5000
+	// clamped >= 0 and normalized by 95000 -> 0..1.
+
+	const std::vector<ColorStop>& habitabilityStops()
+	{
+		static const std::vector<ColorStop> stops = {
+			{ 0.00f, sf::Color(120, 20, 24) },   // uninhabitable: dark red
+			{ 0.25f, sf::Color(200, 60, 30) },   // red-orange
+			{ 0.50f, sf::Color(235, 140, 35) },  // orange
+			{ 0.72f, sf::Color(235, 215, 65) },  // yellow
+			{ 0.88f, sf::Color(130, 225, 75) },  // yellow-green
+			{ 1.00f, sf::Color(40, 240, 95) },   // highly habitable: bright green
+		};
+		return stops;
+	}
+
+	class HabitabilityLayer final : public HeatmapFieldLayer
+	{
+	public:
+		const char* id() const override { return "layer_habitability"; }
+		const char* displayName() const override { return "Habitability"; }
+		bool isEnabled(const SimConfig& c) const override { return c.layer_habitability; }
+		void setEnabled(SimConfig& c, bool e) const override { c.layer_habitability = e; }
+
+		float legendHeight() const override { return kLegendHeight; }
+
+		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
+			const sf::Vector2f& topLeft, float width) const override
+		{
+			drawLegendTitle(window, font, displayName(), topLeft, width);
+		}
+
+	protected:
+		bool computeSamples(const LayerContext& ctx, int cols, int rows,
+			const sf::FloatRect& worldBounds, std::vector<float>& outRaw) override
+		{
+			const std::vector<HeatSource> sources = gatherHeatSources(ctx.space);
+			if (sources.empty()) return false;
+
+			const double fluxToTemp = tempConstTwo / SBconst;
+			const double greenhouse = 1.0 + greenHouseEffectMult * static_cast<double>(LIFE_PREFERRED_ATMO);
+			const double preferredTemp = static_cast<double>(LIFE_PREFERRED_TEMP);
+			const double preferredAtmo = static_cast<double>(LIFE_PREFERRED_ATMO);
+			const double atmoTerm = LIFE_PREFERRED_ATMO_MULTIPLIER *
+				(preferredAtmo - preferredAtmo) * (preferredAtmo - preferredAtmo);
+			constexpr double kMaxSupportedBiomass = 100000.0;
+			constexpr double kBiomassFloor = 5000.0;
+			constexpr double kBiomassNorm = kMaxSupportedBiomass - kBiomassFloor; // 95000
+
+			const int stride = cols + 1;
+			for (int gy = 0; gy <= rows; ++gy)
+			{
+				const double wy = worldBounds.top + static_cast<double>(worldBounds.height) * gy / rows;
+				for (int gx = 0; gx <= cols; ++gx)
+				{
+					const double wx = worldBounds.left + static_cast<double>(worldBounds.width) * gx / cols;
+					double flux = 0.0;
+					for (const auto& s : sources)
+					{
+						const double dx = wx - s.x;
+						const double dy = wy - s.y;
+						const double d = std::max(std::sqrt(dx * dx + dy * dy), 1.0);
+						flux += s.energy / d;
+					}
+					const double tEq = fluxToTemp * flux;
+					const double tBody = tEq * greenhouse;
+					double normalized = 0.0;
+					if (std::isfinite(tBody) && tBody >= 0.0)
+					{
+						const double dt = tBody - preferredTemp;
+						double biomass = kMaxSupportedBiomass /
+							(1.0 + LIFE_PREFERRED_TEMP_MULTIPLIER * dt * dt + atmoTerm) - kBiomassFloor;
+						if (biomass < 0.0 || !std::isfinite(biomass)) biomass = 0.0;
+						normalized = std::clamp(biomass / kBiomassNorm, 0.0, 1.0);
+					}
+					outRaw[static_cast<size_t>(gy) * stride + gx] = static_cast<float>(normalized);
+				}
+			}
+			return true;
+		}
+
+		void computeRange(const std::vector<float>& raw) override
+		{
+			(void)raw;
+			rangeLo_ = 0.0f;
+			rangeHi_ = 1.0f;
+		}
+
+		float normalize(float rawValue) const override
+		{
+			return std::clamp(rawValue, 0.0f, 1.0f);
+		}
+
+		sf::Color colorForNormalized(float t) const override
+		{
+			return sampleGradient(habitabilityStops(), t);
+		}
+
+		sf::Uint8 fieldAlpha() const override { return 140; }
+	};
+
 	// --- layer: gravity acceleration vector arrows --------------------------
 
 	// Draws a dense field of small arrows showing the direction a test body
@@ -440,16 +511,12 @@ namespace
 		bool isEnabled(const SimConfig& c) const override { return c.layer_gravity_vectors; }
 		void setEnabled(SimConfig& c, bool e) const override { c.layer_gravity_vectors = e; }
 
-		float legendHeight() const override { return 36.0f; }
+		float legendHeight() const override { return kLegendHeight; }
 
 		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
 			const sf::Vector2f& topLeft, float width) const override
 		{
-			(void)width;
-			drawText(window, font, "Gravity Vectors", 12, kLegendTitleColor,
-				topLeft.x + 10.0f, topLeft.y + 6.0f);
-			drawText(window, font, "Fall direction, hue = angle", 10, kLegendBodyColor,
-				topLeft.x + 10.0f, topLeft.y + 20.0f);
+			drawLegendTitle(window, font, displayName(), topLeft, width);
 		}
 
 		void update(const LayerContext& ctx) override
@@ -694,16 +761,12 @@ namespace
 			}
 		}
 
-		float legendHeight() const override { return 36.0f; }
+		float legendHeight() const override { return kLegendHeight; }
 
 		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
 			const sf::Vector2f& topLeft, float width) const override
 		{
-			(void)width;
-			drawText(window, font, "Life Drawing", 12, kLegendTitleColor,
-				topLeft.x + 10.0f, topLeft.y + 6.0f);
-			drawText(window, font, "Rings: life, lines: civilizations", 10, kLegendBodyColor,
-				topLeft.x + 10.0f, topLeft.y + 20.0f);
+			drawLegendTitle(window, font, displayName(), topLeft, width);
 		}
 	};
 
@@ -842,16 +905,12 @@ namespace
 			ctx.window.draw(segments_);
 		}
 
-		float legendHeight() const override { return 36.0f; }
+		float legendHeight() const override { return kLegendHeight; }
 
 		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
 			const sf::Vector2f& topLeft, float width) const override
 		{
-			(void)width;
-			drawText(window, font, "Trails", 12, kLegendTitleColor,
-				topLeft.x + 10.0f, topLeft.y + 6.0f);
-			drawText(window, font, "Long orbital trails, all bodies", 10, kLegendBodyColor,
-				topLeft.x + 10.0f, topLeft.y + 20.0f);
+			drawLegendTitle(window, font, displayName(), topLeft, width);
 		}
 
 	private:
@@ -1112,6 +1171,7 @@ VisualizationManager::VisualizationManager()
 	addLayer(std::make_unique<GravityVectorsLayer>());
 	addLayer(std::make_unique<LifeDrawingLayer>());
 	addLayer(std::make_unique<TrailsLayer>());
+	addLayer(std::make_unique<HabitabilityLayer>());
 }
 
 void VisualizationManager::addLayer(std::unique_ptr<IVisualizationLayer> layer)

@@ -139,6 +139,7 @@ class Space
 	tgui::CheckBox::Ptr gravityVectorsLayerCheckBox = tgui::CheckBox::create("Gravity Vectors");
 	tgui::CheckBox::Ptr lifeLayerCheckBox = tgui::CheckBox::create("Life Drawing");
 	tgui::CheckBox::Ptr trailsLayerCheckBox = tgui::CheckBox::create("Trails");
+	tgui::CheckBox::Ptr habitabilityLayerCheckBox = tgui::CheckBox::create("Habitability");
 	tgui::CheckBox::Ptr bloomCheckBox = tgui::CheckBox::create("Bloom");
 	tgui::Slider::Ptr vizDensitySlider = tgui::Slider::create();
 	tgui::Label::Ptr vizDensityLabel = tgui::Label::create();

@@ -209,6 +209,7 @@ std::string Space::dumpState(const sf::View* view) const
 	oss << ",\"layer_gravity_vectors\":" << (config.layer_gravity_vectors ? 1 : 0);
 	oss << ",\"layer_life\":" << (config.layer_life ? 1 : 0);
 	oss << ",\"layer_trails\":" << (config.layer_trails ? 1 : 0);
+	oss << ",\"layer_habitability\":" << (config.layer_habitability ? 1 : 0);
 	// Legacy mirror of layer_life so older builds still load life visuals correctly.
 	oss << ",\"render_life_always\":" << (config.layer_life ? 1 : 0);
 	oss << ",\"viz_density\":" << config.viz_density;
@@ -464,6 +465,9 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 		// Trails default off in legacy saves that predate the layer.
 		config.layer_trails = false;
 		if (jsonNumberAt(json, "layer_trails", cfgPos, v)) config.layer_trails = v != 0.0;
+		// Habitability layer defaults off in legacy saves too.
+		config.layer_habitability = false;
+		if (jsonNumberAt(json, "layer_habitability", cfgPos, v)) config.layer_habitability = v != 0.0;
 		if (jsonNumberAt(json, "timestep", cfgPos, v) && std::isfinite(v)) config.timestep_slider_value = static_cast<float>(v);
 		if (jsonNumberAt(json, "fuel_burn_rate", cfgPos, v) && std::isfinite(v)) config.fuel_burn_rate = v;
 		if (jsonNumberAt(json, "rng_seed", cfgPos, v) && std::isfinite(v)) {
@@ -540,6 +544,7 @@ void Space::syncConfigToWidgets()
 		vizDensityLabel->setText(ss.str());
 	}
 	trailsLayerCheckBox->setChecked(config.layer_trails);
+	habitabilityLayerCheckBox->setChecked(config.layer_habitability);
 	autoBound->setChecked(config.autobound);
 	if (!config.autobound) bound.setActiveState(false);
 	timeStepSlider->setValue(config.timestep_slider_value);
@@ -1244,6 +1249,10 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 			break;
 		case sf::Keyboard::F9:
 			config.system_insight = !config.system_insight;
+			syncConfigToWidgets();
+			break;
+		case sf::Keyboard::F10:
+			config.layer_habitability = !config.layer_habitability;
 			syncConfigToWidgets();
 			break;
 		case sf::Keyboard::F5:
@@ -2520,13 +2529,13 @@ void Space::initSetup()
 	// Two-column options menu: simulation settings on the left, overlay layers,
 	// visualization density and predictor tuning on the right.
 	constexpr float kMenuW = 380.0f;
-	constexpr float kMenuH = 350.0f;
+	constexpr float kMenuH = 360.0f;
 	constexpr float kLeftX = 12.0f;
 	constexpr float kRightX = 196.0f;
 	constexpr float kControlW = 160.0f;
 
 	optionsMenu->setSize(kMenuW, kMenuH);
-	optionsMenu->setPosition("50% - 190", "50% - 175");
+	optionsMenu->setPosition("50% - 190", "50% - 180");
 	optionsMenu->setVisible(false);
 	optionsMenu->setCloseBehavior(tgui::ChildWindow::CloseBehavior::Hide);
 
@@ -2578,7 +2587,7 @@ void Space::initSetup()
 	temperatureUnitSelector->setPosition(kLeftX, 176);
 	optionsMenu->add(temperatureUnitSelector);
 
-	// Visualization layers (see visualization.h). F2/F3/F4/F6/F8 toggle them too.
+	// Visualization layers (see visualization.h). F2/F3/F4/F6/F8/F10 toggle them too.
 	gravityLayerCheckBox->setPosition(kRightX, 8);
 	gravityLayerCheckBox->setChecked(config.layer_gravity);
 	gravityLayerCheckBox->onChange([this](bool checked) { config.layer_gravity = checked; });
@@ -2609,14 +2618,20 @@ void Space::initSetup()
 	trailsLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(trailsLayerCheckBox);
 
+	habitabilityLayerCheckBox->setPosition(kRightX, 138);
+	habitabilityLayerCheckBox->setChecked(config.layer_habitability);
+	habitabilityLayerCheckBox->onChange([this](bool checked) { config.layer_habitability = checked; });
+	habitabilityLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(habitabilityLayerCheckBox);
+
 	// Shared sampling density for spatial visualization layers (heatmaps etc.).
 	vizDensityLabel->setText("Layer density: " + std::to_string(config.viz_density) + "%");
-	vizDensityLabel->setPosition(kRightX, 139);
+	vizDensityLabel->setPosition(kRightX, 165);
 	vizDensityLabel->setTextSize(12);
 	vizDensityLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(vizDensityLabel);
 
-	vizDensitySlider->setPosition(kRightX, 156);
+	vizDensitySlider->setPosition(kRightX, 182);
 	vizDensitySlider->setSize(kControlW, 16);
 	vizDensitySlider->setMinimum(VIZ_DENSITY_MIN);
 	vizDensitySlider->setMaximum(VIZ_DENSITY_MAX);
@@ -2629,12 +2644,12 @@ void Space::initSetup()
 	optionsMenu->add(vizDensitySlider);
 
 	predBodiesLabel->setText("Predictor bodies: 30");
-	predBodiesLabel->setPosition(kRightX, 182);
+	predBodiesLabel->setPosition(kRightX, 208);
 	predBodiesLabel->setTextSize(12);
 	predBodiesLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(predBodiesLabel);
 
-	predBodiesSlider->setPosition(kRightX, 199);
+	predBodiesSlider->setPosition(kRightX, 225);
 	predBodiesSlider->setSize(kControlW, 16);
 	predBodiesSlider->setMinimum(1);
 	predBodiesSlider->setMaximum(100);
@@ -2642,12 +2657,12 @@ void Space::initSetup()
 	optionsMenu->add(predBodiesSlider);
 
 	predMassRatioLabel->setText("Predictor mass ratio: 5%");
-	predMassRatioLabel->setPosition(kRightX, 224);
+	predMassRatioLabel->setPosition(kRightX, 250);
 	predMassRatioLabel->setTextSize(12);
 	predMassRatioLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(predMassRatioLabel);
 
-	predMassRatioSlider->setPosition(kRightX, 241);
+	predMassRatioSlider->setPosition(kRightX, 267);
 	predMassRatioSlider->setSize(kControlW, 16);
 	predMassRatioSlider->setMinimum(0);
 	predMassRatioSlider->setMaximum(50);
@@ -2655,19 +2670,19 @@ void Space::initSetup()
 	optionsMenu->add(predMassRatioSlider);
 
 	predCorridorLabel->setText("Predictor corridor: 3.0x");
-	predCorridorLabel->setPosition(kRightX, 266);
+	predCorridorLabel->setPosition(kRightX, 292);
 	predCorridorLabel->setTextSize(12);
 	predCorridorLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(predCorridorLabel);
 
-	predCorridorSlider->setPosition(kRightX, 283);
+	predCorridorSlider->setPosition(kRightX, 309);
 	predCorridorSlider->setSize(kControlW, 16);
 	predCorridorSlider->setMinimum(0);
 	predCorridorSlider->setMaximum(100);
 	predCorridorSlider->setValue(30);
 	optionsMenu->add(predCorridorSlider);
 
-	optionsMenu->setPosition("50% - 190", "50% - 175");
+	optionsMenu->setPosition("50% - 190", "50% - 180");
 	optionsMenu->setSize(kMenuW, kMenuH);
 
 	// Quit confirmation dialog

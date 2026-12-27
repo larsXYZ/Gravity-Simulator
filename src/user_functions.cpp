@@ -496,21 +496,7 @@ public:
 													context.mouse_pos_world.y - target->gety());
 
 				Planet temp_planet(context.mass_slider->getValue());
-				
-				if (target->getType() == STAR)
-				{
-					const auto goldilock_info = target->getGoldilockInfo();
 
-					sf::CircleShape goldilock_visualizer(goldilock_info.min_rad);
-					goldilock_visualizer.setPointCount(60);
-					goldilock_visualizer.setPosition(sf::Vector2f(target->getx(), target->gety()));
-					goldilock_visualizer.setOrigin(goldilock_info.min_rad, goldilock_info.min_rad);
-					goldilock_visualizer.setOutlineThickness(goldilock_info.max_rad - goldilock_info.min_rad);
-					goldilock_visualizer.setFillColor(sf::Color(0, 0, 0, 0));
-					goldilock_visualizer.setOutlineColor(sf::Color(0, 200, 0, goldi_strength));
-					context.window.draw(goldilock_visualizer);
-				}
-				
 				sf::CircleShape orbit_visualizer(rad);
 				orbit_visualizer.setPosition(sf::Vector2f(target->getx(), target->gety()));
 				orbit_visualizer.setRadius(rad);
