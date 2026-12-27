@@ -122,6 +122,59 @@ std::string CelestialBody::getDisplayName() const noexcept
 	}
 }
 
+std::string CelestialBody::getObjectDescription() const
+{
+	// Keep in sync with getDisplayName() so every classified variant has a short
+	// educational blurb. Plain ASCII only to stay encoding-safe.
+	const std::string displayName = getDisplayName();
+
+	if (displayName == "Asteroid")
+		return "A small airless rocky body left over from system formation.";
+	if (displayName == "Dwarf planet")
+		return "A round rocky body too small to clear its orbital neighborhood.";
+	if (displayName == "Earth-like")
+		return "A rocky world with oceans and an atmosphere, a prime candidate for life.";
+	if (displayName == "Super-Earth")
+		return "A rocky world heavier than Earth, often with a thicker atmosphere.";
+	if (displayName == "Neptune-like")
+		return "A cold ice giant with a deep atmosphere and no solid surface.";
+	if (displayName == "Jupiter-like")
+		return "A gas giant of hydrogen and helium with a thick atmosphere.";
+	if (displayName == "Super-Jupiter")
+		return "A massive gas giant near the threshold where fusion could begin.";
+	if (displayName == "Brown dwarf")
+		return "A failed star, too light for hydrogen fusion, glowing from leftover heat.";
+	if (displayName == "Red dwarf")
+		return "A cool, low-mass star; the most common and longest-lived kind.";
+	if (displayName == "Orange dwarf")
+		return "A stable, medium-cool star with a long and steady life.";
+	if (displayName == "Yellow dwarf")
+		return "A Sun-like star steadily fusing hydrogen in its core.";
+	if (displayName == "White star")
+		return "A hot, bright main-sequence star more massive than the Sun.";
+	if (displayName == "Blue giant")
+		return "A massive hot star that burns fuel fast and dies young.";
+	if (displayName == "Blue supergiant")
+		return "A rare, extremely massive and luminous star nearing the end of its life.";
+	if (displayName == "Red giant")
+		return "A swollen, cooling star that expands as its core fuel runs low.";
+	if (displayName == "Red supergiant")
+		return "An enormous dying star destined to explode as a supernova.";
+	if (displayName == "White dwarf")
+		return "The dense cooling core left behind by a dying star.";
+	if (displayName == "Pulsar")
+		return "A rapidly spinning compact star sweeping lighthouse-like beams across space.";
+	if (displayName == "Magnetar")
+		return "A compact star with an extraordinarily powerful magnetic field.";
+	if (displayName == "Neutron star")
+		return "The ultra-dense collapsed core of a massive star.";
+	if (displayName == "Supermassive black hole")
+		return "A giant gravitational sink anchoring the center of a galaxy, where not even light escapes.";
+	if (displayName == "Black hole")
+		return "A region so dense that not even light can escape its gravity.";
+	return "Its nature has not been classified yet.";
+}
+
 const std::string& CelestialBody::getName() const noexcept
 {
 	return name;

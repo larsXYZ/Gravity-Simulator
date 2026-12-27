@@ -12,10 +12,30 @@
 
 namespace
 {
+	// Fixed-width, auto-height Object Info layout. The width never depends on the
+	// live values or text length, so numeric digits changing cannot make it jitter.
 	constexpr float kInfoTextPadding = 6.0f;
-	constexpr float kInfoMinContentWidth = 120.0f; // keeps the "Object Info" title bar readable
-	constexpr float kInfoMaxContentWidth = 420.0f; // long flavour text wraps instead of widening the window
-	constexpr float kInfoBottomMargin = 78.0f;     // clears the 3-row event ticker (top edge at 100% - 64)
+	constexpr float kInfoClientWidth = 296.0f;
+	constexpr float kInfoContentWidth = kInfoClientWidth - 2.0f * kInfoTextPadding; // 284
+	constexpr float kInfoLabelColumnWidth = 84.0f;
+	constexpr float kInfoValueX = kInfoTextPadding + kInfoLabelColumnWidth;           // 90
+	constexpr float kInfoValueWidth = kInfoClientWidth - kInfoValueX - kInfoTextPadding; // 200
+	constexpr float kInfoRowHeight = 17.0f;
+	constexpr float kInfoSeparatorHeight = 1.0f;
+	constexpr float kInfoGapAfterName = 4.0f;
+	constexpr float kInfoGapAfterDesc = 4.0f;
+	constexpr float kInfoGapAroundSeparator = 4.0f;
+	constexpr float kInfoGapBeforeFlavor = 3.0f;
+	constexpr float kInfoBottomMargin = 78.0f; // clears the 3-row event ticker (top edge at 100% - 64)
+	constexpr size_t kInfoMaxRows = 10;        // 7 stat rows + up to 3 atmosphere/life rows
+
+	void setInfoLabelText(tgui::Label::Ptr& label, std::string& cache, const std::string& text)
+	{
+		if (cache == text)
+			return;
+		cache = text;
+		label->setText(cache);
+	}
 }
 
 // Helper for double to string with precision
@@ -72,12 +92,51 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 	m_infoWindow->onClose([this]() { deactivate(); });
 	gui.add(m_infoWindow);
 
-	m_infoLabel = tgui::Label::create();
-	m_infoLabel->setPosition(kInfoTextPadding, kInfoTextPadding);
-	m_infoLabel->setAutoSize(true); // label size follows the text so the window can hug it
-	m_infoLabel->setTextSize(13);
-	m_infoLabel->getRenderer()->setTextColor(sf::Color::Black);
-	m_infoWindow->add(m_infoLabel);
+	const sf::Color labelColor(70, 70, 70);
+	const sf::Color valueColor(0, 0, 0);
+	const sf::Color bodyColor(45, 45, 45);
+	const sf::Color separatorColor(205, 205, 205);
+
+	auto makeLabel = [&](int textSize, const sf::Color& color, bool bold, float maxWidth) {
+		auto label = tgui::Label::create();
+		label->setTextSize(textSize);
+		label->setAutoSize(true);
+		if (maxWidth > 0.0f)
+			label->setMaximumTextWidth(maxWidth);
+		if (bold)
+			label->getRenderer()->setTextStyle(tgui::TextStyle::Bold);
+		label->getRenderer()->setTextColor(color);
+		m_infoWindow->add(label);
+		return label;
+	};
+
+	m_infoNameLabel = makeLabel(13, valueColor, true, kInfoContentWidth);
+	m_infoDescLabel = makeLabel(12, bodyColor, false, kInfoContentWidth);
+
+	auto makeSeparator = [&]() {
+		auto sep = tgui::Panel::create();
+		sep->setSize(kInfoContentWidth, kInfoSeparatorHeight);
+		sep->getRenderer()->setBackgroundColor(separatorColor);
+		sep->setVisible(false);
+		m_infoWindow->add(sep);
+		return sep;
+	};
+	m_infoSepStats = makeSeparator();
+	m_infoSepLife = makeSeparator();
+
+	m_infoRows.reserve(kInfoMaxRows);
+	for (size_t i = 0; i < kInfoMaxRows; ++i)
+	{
+		InfoRow row;
+		row.label = makeLabel(12, labelColor, false, kInfoLabelColumnWidth);
+		row.value = makeLabel(12, valueColor, false, kInfoValueWidth);
+		row.label->setVisible(false);
+		row.value->setVisible(false);
+		m_infoRows.push_back(std::move(row));
+	}
+
+	m_infoFlavorLabel = makeLabel(12, bodyColor, false, kInfoContentWidth);
+	m_infoFlavorLabel->setVisible(false);
 
 	panel = tgui::ChildWindow::create("Object Editor");
 	panel->setPosition("100% - 230", 100);
@@ -321,70 +380,179 @@ void ObjectInfo::update_ui_values(Space& space, sf::RenderWindow& window)
 
 void ObjectInfo::update_info_text()
 {
-	if (!m_infoLabel || !m_space || target_id == -1) return;
+	if (!m_infoNameLabel || !m_space || target_id == -1) return;
 
 	Planet* target = m_space->findPlanetPtr(target_id);
 	if (!target) return;
 
 	const auto selected_temp_unit = static_cast<TemperatureUnit>(m_space->temperatureUnitSelector->getSelectedIndex());
 
-	std::string info = target->getName() +
-		"\nType: " + target->getDisplayName() +
-		"\nRadius: " + std::to_string(static_cast<int>(target->getRadius())) +
-		"\nMass: " + std::to_string(static_cast<int>(target->getMass())) +
-		"\nSpeed: " + ([&]() { std::ostringstream s; s << std::fixed << std::setprecision(2) << std::hypot(target->getxv(), target->getyv()); return s.str(); })() +
-		"\nTemperature: " + Space::temperature_info_string(target->getTemp(), selected_temp_unit);
+	struct RowData
+	{
+		std::string label;
+		std::string value;
+	};
+	std::vector<RowData> statRows;
+	std::vector<RowData> lifeRows;
+	statRows.reserve(7);
+	lifeRows.reserve(3);
+
+	statRows.push_back({ "Type", target->getDisplayName() });
+	statRows.push_back({ "Radius", std::to_string(static_cast<int>(target->getRadius())) });
+	statRows.push_back({ "Mass", std::to_string(static_cast<int>(target->getMass())) });
+	{
+		std::ostringstream s;
+		s << std::fixed << std::setprecision(2) << std::hypot(target->getxv(), target->getyv());
+		statRows.push_back({ "Speed", s.str() });
+	}
+	statRows.push_back({ "Temperature", Space::temperature_info_string(target->getTemp(), selected_temp_unit) });
 
 	Planet* target_parent = m_space->findPlanetPtr(target->getStrongestAttractorId());
 	if (target_parent)
-		info += "\nDistance: " + std::to_string(static_cast<int>(std::hypot(target->getx() - target_parent->getx(),
-			target->gety() - target_parent->gety())));
+		statRows.push_back({ "Distance", std::to_string(static_cast<int>(std::hypot(target->getx() - target_parent->getx(),
+			target->gety() - target_parent->gety()))) });
 
 	if (target->hasFuel() || target->isFuelDepleted())
 	{
 		int pct = static_cast<int>(target->fuelFraction() * 100.0);
-		info += "\nFuel: " + std::to_string(pct) + "%";
+		statRows.push_back({ "Fuel", std::to_string(pct) + "%" });
 	}
 
-	if (target->getType() == TERRESTRIAL)
+	const bool hasLife = target->getLife().getTypeEnum() != 0;
+	const bool isTerrestrial = target->getType() == TERRESTRIAL;
+	if (isTerrestrial)
 	{
-		info += "\n\nAtmo: " + std::to_string((int)target->getCurrentAtmosphere()) + " / " + std::to_string((int)target->getAtmospherePotensial()) + "kPa";
-		if (target->getLife().getTypeEnum() == 0)
-			info += "\n\n" + target->getFlavorTextLife();
+		lifeRows.push_back({ "Atmosphere", std::to_string((int)target->getCurrentAtmosphere()) + " / " +
+			std::to_string((int)target->getAtmospherePotensial()) + " kPa" });
 	}
-
-	if (target->getLife().getTypeEnum() != 0)
+	if (hasLife)
 	{
-		info += "\n\nBiomass: " + std::to_string((int)target->getLife().getBmass()) + "MT";
-		info += "\n" + target->getLife().getTypeString() + "\n" + target->getFlavorTextLife();
+		lifeRows.push_back({ "Biomass", std::to_string((int)target->getLife().getBmass()) + " MT" });
+		lifeRows.push_back({ "Life", target->getLife().getTypeString() });
 	}
 
-	// Measure the natural (unwrapped) text size, then wrap long lines at the max width.
-	m_infoLabel->setMaximumTextWidth(0);
-	m_infoLabel->setText(info);
-	sf::Vector2f labelSize = m_infoLabel->getSize();
-	if (labelSize.x > kInfoMaxContentWidth)
+	// Existing flavor behavior is preserved: lifeless terrestrial worlds keep the
+	// generic "Lifeless planet..." text and living worlds keep their life/civ text.
+	std::string flavorText;
+	if (hasLife || isTerrestrial)
+		flavorText = target->getFlavorTextLife();
+
+	setInfoLabelText(m_infoNameLabel, m_infoNameText, target->getName());
+	setInfoLabelText(m_infoDescLabel, m_infoDescText, target->getObjectDescription());
+	setInfoLabelText(m_infoFlavorLabel, m_infoFlavorText, flavorText);
+
+	const size_t totalRows = statRows.size() + lifeRows.size();
+	for (size_t i = 0; i < m_infoRows.size(); ++i)
 	{
-		m_infoLabel->setMaximumTextWidth(kInfoMaxContentWidth);
-		m_infoLabel->setText(info);
-		labelSize = m_infoLabel->getSize();
+		InfoRow& row = m_infoRows[i];
+		if (i >= totalRows)
+		{
+			row.label->setVisible(false);
+			row.value->setVisible(false);
+			continue;
+		}
+		const RowData& data = (i < statRows.size()) ? statRows[i] : lifeRows[i - statRows.size()];
+		setInfoLabelText(row.label, row.labelText, data.label);
+		setInfoLabelText(row.value, row.valueText, data.value);
+		row.label->setVisible(true);
+		row.value->setVisible(true);
 	}
 
-	// Compact client area: hug the label with a small padding; min width keeps the title bar usable.
-	const float clientWidth = std::max(labelSize.x, kInfoMinContentWidth) + 2.0f * kInfoTextPadding;
-	const float clientHeight = labelSize.y + 2.0f * kInfoTextPadding;
-	const sf::Vector2f desiredClientSize(clientWidth, clientHeight);
+	// --- Layout: fixed client width, content-driven height -------------------
+	float y = kInfoTextPadding;
 
-	// Only resize/re-anchor when the content size changes, so dragging the window stays possible.
+	m_infoNameLabel->setPosition(kInfoTextPadding, y);
+	y += m_infoNameLabel->getSize().y + kInfoGapAfterName;
+
+	m_infoDescLabel->setPosition(kInfoTextPadding, y);
+	y += m_infoDescLabel->getSize().y + kInfoGapAfterDesc;
+
+	// Separator between the description header and the stats block.
+	m_infoSepStats->setPosition(kInfoTextPadding, std::floor(y));
+	m_infoSepStats->setSize(kInfoContentWidth, kInfoSeparatorHeight);
+	m_infoSepStats->setVisible(true);
+	y += kInfoSeparatorHeight + kInfoGapAroundSeparator;
+
+	auto placeRows = [&](size_t startIndex, const std::vector<RowData>& rows) {
+		for (size_t i = 0; i < rows.size(); ++i)
+		{
+			InfoRow& row = m_infoRows[startIndex + i];
+			row.label->setPosition(kInfoTextPadding, y);
+			row.value->setPosition(kInfoValueX, y);
+			const float rowH = std::max(kInfoRowHeight, std::max(row.label->getSize().y, row.value->getSize().y));
+			y += rowH;
+		}
+	};
+	placeRows(0, statRows);
+
+	const bool hasLifeSection = !lifeRows.empty() || !flavorText.empty();
+	if (hasLifeSection)
+	{
+		y += kInfoGapAroundSeparator;
+		m_infoSepLife->setPosition(kInfoTextPadding, std::floor(y));
+		m_infoSepLife->setSize(kInfoContentWidth, kInfoSeparatorHeight);
+		m_infoSepLife->setVisible(true);
+		y += kInfoSeparatorHeight + kInfoGapAroundSeparator;
+
+		placeRows(statRows.size(), lifeRows);
+
+		if (!flavorText.empty())
+		{
+			if (!lifeRows.empty())
+				y += kInfoGapBeforeFlavor;
+			m_infoFlavorLabel->setPosition(kInfoTextPadding, y);
+			m_infoFlavorLabel->setVisible(true);
+			y += m_infoFlavorLabel->getSize().y;
+		}
+		else
+		{
+			m_infoFlavorLabel->setVisible(false);
+		}
+	}
+	else
+	{
+		m_infoSepLife->setVisible(false);
+		m_infoFlavorLabel->setVisible(false);
+	}
+
+	const float clientHeight = std::ceil(y + kInfoTextPadding);
+	const sf::Vector2f desiredClientSize(kInfoClientWidth, clientHeight);
+
+	// Only resize/re-anchor when the client size changes, so dragging the window
+	// stays possible during live value updates (width never changes).
 	const sf::Vector2f currentClientSize = m_infoWindow->getClientSize();
 	if (std::abs(currentClientSize.x - desiredClientSize.x) > 0.01f ||
 		std::abs(currentClientSize.y - desiredClientSize.y) > 0.01f)
 	{
+		const sf::Vector2f oldPos = m_infoWindow->getPosition();
+		const sf::Vector2f oldAbsPos = m_infoWindow->getAbsolutePosition();
+		const float oldBottom = oldAbsPos.y + m_infoWindow->getSize().y;
+
+		bool atDefaultAnchor = !m_infoLaidOut;
+		if (!atDefaultAnchor && m_infoWindow->getParent())
+		{
+			const sf::Vector2f parentSize = m_infoWindow->getParent()->getSize();
+			atDefaultAnchor = std::abs(oldAbsPos.x - 5.0f) < 0.5f &&
+				std::abs(oldBottom - (parentSize.y - kInfoBottomMargin)) < 0.5f;
+		}
+
 		m_infoWindow->setClientSize(tgui::Vector2f(desiredClientSize.x, desiredClientSize.y));
-		// Anchor bottom-left above the event ticker; layout expression keeps it pinned on window resize.
-		const int bottomOffset = static_cast<int>(std::lround(kInfoBottomMargin + m_infoWindow->getSize().y));
-		const std::string yExpr = "100% - " + std::to_string(bottomOffset);
-		m_infoWindow->setPosition(5.0f, tgui::Layout(tgui::String(yExpr)));
+
+		if (atDefaultAnchor)
+		{
+			// Anchor bottom-left above the event ticker; the layout expression keeps it pinned on window resize.
+			const int bottomOffset = static_cast<int>(std::lround(kInfoBottomMargin + m_infoWindow->getSize().y));
+			const std::string yExpr = "100% - " + std::to_string(bottomOffset);
+			m_infoWindow->setPosition(5.0f, tgui::Layout(tgui::String(yExpr)));
+		}
+		else
+		{
+			// Dragged window: preserve the user's x and bottom edge so height changes
+			// expand upward instead of jumping horizontally.
+			const float newY = oldBottom - m_infoWindow->getSize().y;
+			m_infoWindow->setPosition(oldPos.x, newY);
+		}
+		m_infoLaidOut = true;
 	}
 	m_infoWindow->setVisible(true);
 }

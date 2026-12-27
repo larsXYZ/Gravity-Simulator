@@ -4,6 +4,8 @@
 #include "SFML/Graphics/Text.hpp"
 #include <TGUI/TGUI.hpp>
 #include <TGUI/Backend/SFML-Graphics.hpp>
+#include <string>
+#include <vector>
 
 class Space;
 
@@ -25,8 +27,25 @@ class ObjectInfo
 	tgui::EditBox::Ptr atmoPotBox;
 	tgui::ComboBox::Ptr lifeLevelSelector;
 
+	struct InfoRow
+	{
+		tgui::Label::Ptr label;
+		tgui::Label::Ptr value;
+		std::string labelText;
+		std::string valueText;
+	};
+
 	tgui::ChildWindow::Ptr m_infoWindow;
-	tgui::Label::Ptr m_infoLabel;
+	tgui::Label::Ptr m_infoNameLabel;
+	tgui::Label::Ptr m_infoDescLabel;
+	tgui::Panel::Ptr m_infoSepStats;
+	tgui::Panel::Ptr m_infoSepLife;
+	tgui::Label::Ptr m_infoFlavorLabel;
+	std::vector<InfoRow> m_infoRows;
+	std::string m_infoNameText;
+	std::string m_infoDescText;
+	std::string m_infoFlavorText;
+	bool m_infoLaidOut{ false };
 
 	bool ignore_change_signals{ false };
 	Space* m_space{ nullptr };
