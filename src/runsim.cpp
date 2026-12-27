@@ -120,6 +120,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 	sf::Event event;
 	bool ticker_click_consumed = false;
+	bool editButtonWasVisible = true;
 	while (window.isOpen())
 	{
 		timestep = config.paused ? 0.0 : timeStepSlider->getValue();
@@ -242,7 +243,14 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		system_insight.update(*this, mainView, window);
 
 		updateInfoBox();
-		editObjectButton->setVisible(object_info.is_active());
+		const bool editButtonVisible = object_info.is_active();
+		editObjectButton->setVisible(editButtonVisible);
+		if (editButtonVisible != editButtonWasVisible)
+		{
+			// Group the bottom-right icons together when the middle (edit) button is absent.
+			insightButton->setPosition(editButtonVisible ? "100% - 103" : "100% - 62", "100% - 33");
+			editButtonWasVisible = editButtonVisible;
+		}
 		if (diagnostics_ui)
 			diagnostics_ui->update();
 
