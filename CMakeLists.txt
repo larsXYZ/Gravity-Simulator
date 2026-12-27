@@ -144,12 +144,18 @@ set_target_properties(Gravity-Simulator  PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
 
-# Copy DLLs to output directory
+# Copy DLLs and runtime resources to output directory
 add_custom_command(TARGET Gravity-Simulator  POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
     ${CMAKE_BINARY_DIR}/SFML/lib ${CMAKE_BINARY_DIR}/bin
     COMMAND ${CMAKE_COMMAND} -E copy_directory
     ${CMAKE_BINARY_DIR}/TGUI/lib ${CMAKE_BINARY_DIR}/bin
+    # Runtime assets next to the executable (keeps resources/shaders/ layout).
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+    ${CMAKE_SOURCE_DIR}/resources $<TARGET_FILE_DIR:Gravity-Simulator>/resources
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    ${CMAKE_SOURCE_DIR}/resources/sansation.ttf $<TARGET_FILE_DIR:Gravity-Simulator>/sansation.ttf
+    # Also keep resources available from the build root (used by packaging/install).
     COMMAND ${CMAKE_COMMAND} -E copy_directory
     ${CMAKE_SOURCE_DIR}/resources ${CMAKE_BINARY_DIR}/
 )
