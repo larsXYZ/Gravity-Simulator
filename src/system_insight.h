@@ -69,7 +69,6 @@ private:
 		BodyType bodyType{ ROCKY };
 		int lifeLevel{ 0 };
 		bool hasParent{ false };
-		bool isMoon{ false };
 		bool habitable{ false };
 
 		double mass{ 0.0 };
@@ -95,7 +94,6 @@ private:
 	tgui::EditBox::Ptr searchBox;
 	tgui::ComboBox::Ptr typeFilter;
 	tgui::ComboBox::Ptr lifeFilter;
-	tgui::CheckBox::Ptr moonsOnlyBox;
 	tgui::CheckBox::Ptr habitableBox;
 	tgui::Label::Ptr sortLabel;
 	tgui::ComboBox::Ptr sortBox;

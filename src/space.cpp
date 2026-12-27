@@ -2482,20 +2482,20 @@ void Space::initSetup()
 	optionsButton->getRenderer()->setBackgroundColorHover(sf::Color(255, 255, 255, 50));
 	optionsButton->onPress([this]() { optionsMenu->setVisible(!optionsMenu->isVisible()); });
 
-	// Procedurally generate a small table/list icon for the System Insight toggle.
+	// Procedurally generate a table/list icon for the System Insight toggle.
 	{
 		sf::RenderTexture irt;
 		irt.create(32, 32);
 		irt.clear(sf::Color::Transparent);
 		for (int row = 0; row < 3; ++row)
 		{
-			const float y = 7.0f + row * 7.0f;
-			sf::RectangleShape dot(sf::Vector2f(4, 4));
-			dot.setPosition(5, y);
+			const float y = 4.0f + row * 9.5f;
+			sf::RectangleShape dot(sf::Vector2f(5, 5));
+			dot.setPosition(4, y);
 			dot.setFillColor(sf::Color(200, 200, 200));
 			irt.draw(dot);
 
-			sf::RectangleShape bar(sf::Vector2f(17, 4));
+			sf::RectangleShape bar(sf::Vector2f(19, 5));
 			bar.setPosition(12, y);
 			bar.setFillColor(sf::Color(200, 200, 200));
 			irt.draw(bar);
@@ -2506,8 +2506,8 @@ void Space::initSetup()
 		tgui::Texture it;
 		it.loadFromPixelData(insightButtonTexture.getSize(), insightButtonTexture.copyToImage().getPixelsPtr());
 		insightButton->setImage(it);
-		insightButton->setSize(21, 21);
-		insightButton->setPosition("100% - 88", "100% - 30");
+		insightButton->setSize(25, 25);
+		insightButton->setPosition("100% - 95", "100% - 33");
 		insightButton->getRenderer()->setBackgroundColor(sf::Color::Transparent);
 		insightButton->getRenderer()->setBorderColor(sf::Color::Transparent);
 		insightButton->getRenderer()->setBackgroundColorHover(sf::Color(255, 255, 255, 50));

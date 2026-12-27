@@ -12,7 +12,7 @@
 
 namespace
 {
-	constexpr float kRefreshIntervalSeconds = 0.2f; // ~5 Hz, independent of frame rate
+	constexpr float kRefreshIntervalSeconds = 0.5f; // ~2 Hz, independent of frame rate
 	constexpr int kColumnCount = 9;
 	constexpr const char* kBaseHeaders[kColumnCount] = {
 		"Name", "Type", "Mass", "Radius", "Temp", "Speed", "Parent", "Dist", "Life"
@@ -194,18 +194,8 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 	});
 	panel->add(lifeFilter);
 
-	moonsOnlyBox = tgui::CheckBox::create("Moons only");
-	moonsOnlyBox->setPosition(450, 11);
-	moonsOnlyBox->setTextSize(11);
-	moonsOnlyBox->getRenderer()->setTextColor(sf::Color::Black);
-	moonsOnlyBox->onChange([this](bool) {
-		resetViewOnNextRefresh = true;
-		dirty = true;
-	});
-	panel->add(moonsOnlyBox);
-
 	habitableBox = tgui::CheckBox::create("Habitable");
-	habitableBox->setPosition(534, 11);
+	habitableBox->setPosition(450, 11);
 	habitableBox->setTextSize(11);
 	habitableBox->getRenderer()->setTextColor(sf::Color::Black);
 	habitableBox->onChange([this](bool) {
@@ -459,7 +449,6 @@ void SystemInsight::refresh(Space& space)
 	const std::string needle = toLowerAscii(searchBox->getText().toStdString());
 	const int typeIndex = typeFilter->getSelectedItemIndex();
 	const LifeFilter lifeMode = static_cast<LifeFilter>(std::max(0, lifeFilter->getSelectedItemIndex()));
-	const bool moonsOnly = moonsOnlyBox->isChecked();
 	const bool habitableOnly = habitableBox->isChecked();
 	const auto tempUnit = static_cast<TemperatureUnit>(std::max(0, space.temperatureUnitSelector->getSelectedIndex()));
 
@@ -524,13 +513,6 @@ void SystemInsight::refresh(Space& space)
 			row.parentLower = toLowerAscii(row.parentName);
 			row.parentDist = finiteOr(std::hypot(static_cast<double>(p.getx()) - parent->getx(),
 				static_cast<double>(p.gety()) - parent->gety()), 0.0);
-			// A moon is a planet-sized body whose strongest attractor is another
-			// planet-sized body (stars/remnants are never moons even when a nearby
-			// planet happens to be their strongest attractor).
-			const BodyType pt = parent->getType();
-			const bool selfIsPlanet = (row.bodyType == ROCKY || row.bodyType == TERRESTRIAL || row.bodyType == GASGIANT);
-			const bool parentIsPlanet = (pt == ROCKY || pt == TERRESTRIAL || pt == GASGIANT);
-			row.isMoon = selfIsPlanet && parentIsPlanet;
 		}
 		else
 		{
@@ -556,8 +538,6 @@ void SystemInsight::refresh(Space& space)
 		default:
 			break;
 		}
-		if (moonsOnly && !row.isMoon)
-			continue;
 		if (habitableOnly && !row.habitable)
 			continue;
 
@@ -645,13 +625,19 @@ void SystemInsight::refresh(Space& space)
 	}
 	else
 	{
-		// Same rows in the same order: only patch cells whose text changed.
+		// Same rows in the same order: patch only the individual cells whose text changed.
+		// (Temperatures/speeds change every refresh; name/type/parent rarely do.)
 		for (size_t i = 0; i < displayedCells.size(); ++i)
 		{
-			if (displayedCells[i] != newCells[i])
+			if (displayedCells[i] == newCells[i])
+				continue;
+			for (size_t c = 0; c < displayedCells[i].size() && c < newCells[i].size(); ++c)
 			{
-				displayedCells[i] = std::move(newCells[i]);
-				listView->changeItem(i, displayedCells[i]);
+				if (displayedCells[i][c] != newCells[i][c])
+				{
+					displayedCells[i][c] = newCells[i][c];
+					listView->changeSubItem(i, c, displayedCells[i][c]);
+				}
 			}
 		}
 	}
