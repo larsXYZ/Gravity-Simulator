@@ -86,9 +86,6 @@ private:
 	tgui::EditBox::Ptr searchBox;
 	tgui::ComboBox::Ptr typeFilter;
 	tgui::ComboBox::Ptr lifeFilter;
-	tgui::Label::Ptr sortLabel;
-	tgui::ComboBox::Ptr sortBox;
-	tgui::Button::Ptr orderButton;
 	tgui::Label::Ptr countLabel;
 	tgui::Button::Ptr focusButton;
 	tgui::Button::Ptr infoButton;
@@ -96,7 +93,6 @@ private:
 
 	SortKey sortKey{ SortKey::Mass };
 	bool ascending{ false };
-	bool syncingControls{ false };
 	bool rebuilding{ false };
 	bool dirty{ true };
 	bool resetViewOnNextRefresh{ false };
@@ -109,16 +105,18 @@ private:
 
 	std::vector<int> visibleIds;
 	std::vector<std::vector<tgui::String>> displayedCells;
+	std::vector<std::vector<tgui::String>> targetCells;
+	bool cellSyncPending{ false };
+	size_t cellSyncRow{ 0 };
+	size_t cellSyncCol{ 0 };
 
 	sf::Clock refreshClock;
 
 	void refresh(Space& space);
+	void processPendingCellPatches();
 	void rebuildList(bool revealSelection);
 	void updateHeaders();
-	void syncSortControls();
 	void onHeaderClicked(int column);
-	void onSortBoxSelected(int index);
-	void toggleOrder();
 
 	SortKey sortKeyForColumn(int column) const;
 	int columnForSortKey(SortKey key) const;

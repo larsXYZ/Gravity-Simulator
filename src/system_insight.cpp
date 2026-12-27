@@ -12,7 +12,8 @@
 
 namespace
 {
-	constexpr float kRefreshIntervalSeconds = 0.5f; // ~2 Hz, independent of frame rate
+	constexpr float kRefreshIntervalSeconds = 2.0f; // ~0.5 Hz periodic snapshot, independent of frame rate
+	constexpr size_t kCellPatchesPerFrame = 24;    // spread TGUI text updates across frames to avoid stalls
 	constexpr int kColumnCount = 7;
 	constexpr const char* kBaseHeaders[kColumnCount] = {
 		"Name", "Type", "Mass", "Radius", "Temp", "Speed", "Life"
@@ -194,29 +195,9 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 	});
 	panel->add(lifeFilter);
 
-	// --- Row 2: sort controls, result count, actions -------------------------
-	sortLabel = tgui::Label::create();
-	styleLabel(sortLabel, "Sort:", 10, 41, 12);
-	panel->add(sortLabel);
-
-	sortBox = tgui::ComboBox::create();
-	sortBox->setPosition(44, 37);
-	sortBox->setSize(130, 24);
-	sortBox->setTextSize(12);
-	for (const char* name : { "Name", "Type", "Mass", "Radius", "Temperature", "Speed", "Life", "ID" })
-		sortBox->addItem(name);
-	sortBox->onItemSelect([this](int index) { onSortBoxSelected(index); });
-	panel->add(sortBox);
-
-	orderButton = tgui::Button::create("Asc");
-	orderButton->setPosition(178, 37);
-	orderButton->setSize(40, 24);
-	orderButton->setTextSize(12);
-	orderButton->onPress([this]() { toggleOrder(); });
-	panel->add(orderButton);
-
+	// --- Row 2: result count, actions ---------------------------------------
 	countLabel = tgui::Label::create();
-	styleLabel(countLabel, "Showing 0 / 0", 228, 41, 11);
+	styleLabel(countLabel, "Showing 0 / 0", 10, 41, 11);
 	panel->add(countLabel);
 
 	focusButton = tgui::Button::create("Focus");
@@ -274,8 +255,8 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 	listView->onHeaderClick([this](int column) { onHeaderClicked(column); });
 	panel->add(listView);
 
-	// Reflect the default sort (Mass, descending) in the dropdown, order button and headers.
-	syncSortControls();
+	// Reflect the default sort (Mass, descending) in the table headers.
+	updateHeaders();
 }
 
 SystemInsight::SortKey SystemInsight::sortKeyForColumn(int column) const
@@ -322,17 +303,6 @@ void SystemInsight::updateHeaders()
 	}
 }
 
-void SystemInsight::syncSortControls()
-{
-	if (!sortBox || !orderButton)
-		return;
-	syncingControls = true;
-	sortBox->setSelectedItemByIndex(static_cast<size_t>(sortKey));
-	syncingControls = false;
-	orderButton->setText(ascending ? "Asc" : "Desc");
-	updateHeaders();
-}
-
 void SystemInsight::onHeaderClicked(int column)
 {
 	if (column < 0 || column >= kColumnCount)
@@ -345,29 +315,7 @@ void SystemInsight::onHeaderClicked(int column)
 		sortKey = key;
 		ascending = defaultAscendingFor(key);
 	}
-	syncSortControls();
-	resetViewOnNextRefresh = true;
-	dirty = true;
-}
-
-void SystemInsight::onSortBoxSelected(int index)
-{
-	if (syncingControls || index < 0 || index > static_cast<int>(SortKey::Id))
-		return;
-	const SortKey key = static_cast<SortKey>(index);
-	if (key == sortKey)
-		return;
-	sortKey = key;
-	ascending = defaultAscendingFor(key);
-	syncSortControls();
-	resetViewOnNextRefresh = true;
-	dirty = true;
-}
-
-void SystemInsight::toggleOrder()
-{
-	ascending = !ascending;
-	syncSortControls();
+	updateHeaders();
 	resetViewOnNextRefresh = true;
 	dirty = true;
 }
@@ -540,26 +488,52 @@ void SystemInsight::refresh(Space& space)
 	{
 		visibleIds = std::move(newIds);
 		displayedCells = std::move(newCells);
+		cellSyncPending = false;
 		rebuildList(resetView);
 	}
 	else
 	{
-		// Same rows in the same order: patch only the individual cells whose text changed.
-		// (Temperatures/speeds change every refresh; name/type/parent rarely do.)
-		for (size_t i = 0; i < displayedCells.size(); ++i)
+		// Same rows in the same order: stage changed cells and apply them in small
+		// per-frame batches (see processPendingCellPatches) instead of stalling one
+		// frame with hundreds of TGUI text rebuilds.
+		targetCells = std::move(newCells);
+		cellSyncPending = true;
+		cellSyncRow = 0;
+		cellSyncCol = 0;
+	}
+}
+
+void SystemInsight::processPendingCellPatches()
+{
+	if (!cellSyncPending || !listView)
+		return;
+	size_t budget = kCellPatchesPerFrame;
+	while (budget > 0 && cellSyncRow < displayedCells.size())
+	{
+		if (cellSyncRow >= targetCells.size() ||
+			cellSyncCol >= displayedCells[cellSyncRow].size())
 		{
-			if (displayedCells[i] == newCells[i])
-				continue;
-			for (size_t c = 0; c < displayedCells[i].size() && c < newCells[i].size(); ++c)
-			{
-				if (displayedCells[i][c] != newCells[i][c])
-				{
-					displayedCells[i][c] = newCells[i][c];
-					listView->changeSubItem(i, c, displayedCells[i][c]);
-				}
-			}
+			++cellSyncRow;
+			cellSyncCol = 0;
+			continue;
+		}
+		if (cellSyncCol < targetCells[cellSyncRow].size() &&
+			displayedCells[cellSyncRow][cellSyncCol] != targetCells[cellSyncRow][cellSyncCol])
+		{
+			displayedCells[cellSyncRow][cellSyncCol] = targetCells[cellSyncRow][cellSyncCol];
+			listView->changeSubItem(cellSyncRow, cellSyncCol,
+				displayedCells[cellSyncRow][cellSyncCol]);
+			--budget;
+		}
+		++cellSyncCol;
+		if (cellSyncCol >= displayedCells[cellSyncRow].size())
+		{
+			++cellSyncRow;
+			cellSyncCol = 0;
 		}
 	}
+	if (cellSyncRow >= displayedCells.size())
+		cellSyncPending = false;
 }
 
 void SystemInsight::update(Space& space, sf::View& view, const sf::RenderWindow& window)
@@ -642,4 +616,5 @@ void SystemInsight::update(Space& space, sf::View& view, const sf::RenderWindow&
 	const bool structureChanged = space.getPlanets().size() != lastPlanetCount || space.getSimEpoch() != lastEpoch;
 	if (dirty || structureChanged || refreshClock.getElapsedTime().asSeconds() >= kRefreshIntervalSeconds)
 		refresh(space);
+	processPendingCellPatches();
 }
