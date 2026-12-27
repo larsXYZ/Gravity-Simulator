@@ -99,7 +99,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 	// Diagnostics overlay (toast/badge/log window) added after everything else
 	// so it draws on top and is covered by is_mouse_on_widgets automatically.
-	diagnostics_ui = std::make_unique<DiagnosticsUi>(gui, window);
+	diagnostics_ui = std::make_unique<DiagnosticsUi>(gui, window, *this);
 	diagnostics_ui->init();
 
 
@@ -252,7 +252,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			editButtonWasVisible = editButtonVisible;
 		}
 		if (diagnostics_ui)
-			diagnostics_ui->update();
+			diagnostics_ui->update(*this);
 
 		// Draw scene to bloom render target or directly to window
 		bool useBloom = bloom.isAvailable() && config.bloom_enabled;

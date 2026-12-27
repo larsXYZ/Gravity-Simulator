@@ -733,7 +733,6 @@ void Space::syncConfigToWidgets()
 	predMassRatioSlider->setValue(static_cast<float>(config.predictor_mass_ratio * 100.0));
 	predCorridorSlider->setValue(static_cast<float>(config.predictor_corridor_factor * 10.0));
 	maxParticlesSlider->setValue(static_cast<float>(config.max_particles));
-	showConsoleCheckBox->setChecked(config.show_console);
 	temperatureUnitSelector->select(static_cast<size_t>(std::clamp(config.temperature_unit, 0, 2)));
 	refreshOptionLabels();
 	system_insight.set_open(config.system_insight);
@@ -2781,19 +2780,9 @@ void Space::initSetup()
 	});
 	optionsMenu->add(maxParticlesSlider);
 
-	// Diagnostics / console: checkbox toggles the Windows console output window
-	// (persisted in options.json); button opens the Diagnostics log window.
-	showConsoleCheckBox->setPosition(kLeftX, 252);
-	showConsoleCheckBox->setChecked(config.show_console);
-	showConsoleCheckBox->onChange([this](bool checked) {
-		config.show_console = checked;
-		console::apply(config.show_console);
-		saveOptions();
-	});
-	showConsoleCheckBox->getRenderer()->setTextColor(sf::Color::Black);
-	optionsMenu->add(showConsoleCheckBox);
-
-	diagnosticsButton->setPosition(kLeftX, 282);
+	// Opens the Diagnostics log window (the "Show console window" toggle lives
+	// inside that window rather than in the Options menu).
+	diagnosticsButton->setPosition(kLeftX, 252);
 	diagnosticsButton->setSize(kControlW, 24);
 	diagnosticsButton->setTextSize(12);
 	diagnosticsButton->onPress([this]() {

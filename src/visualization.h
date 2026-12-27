@@ -131,9 +131,11 @@ protected:
 	virtual void computeRange(const std::vector<float>& raw) = 0;
 	// Map a raw value into [0, 1] using the range computed above.
 	virtual float normalize(float rawValue) const = 0;
-	// Map a normalized value into a color (alpha is applied by the base class).
+	// Map a normalized value into a color (alpha is applied by the base class
+	// unless usesOwnColorAlpha() is overridden).
 	virtual sf::Color colorForNormalized(float t) const = 0;
 	virtual sf::Uint8 fieldAlpha() const { return 165; }
+	virtual bool usesOwnColorAlpha() const { return false; }
 
 	std::vector<float> raw_;      // last sampled grid (kept for legend/debug)
 	sf::VertexArray mesh_{ sf::PrimitiveType::Quads };

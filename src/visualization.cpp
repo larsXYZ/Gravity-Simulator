@@ -375,8 +375,8 @@ namespace
 	// The resulting normalized biomass is strongly peaked near T_eq ~ 240 K (where
 	// greenhouse warming with A = 300 reaches 298 K) with a long, low-biomass
 	// fringe; normalize() applies a log compression so that whole possible region
-	// is visible (dark red = no atmosphere supports life, orange/yellow = fringe,
-	// green = strongly habitable).
+	// is visible (transparent = uninhabitable, translucent orange/yellow fringe,
+	// greener/brighter = strongly habitable).
 
 	const std::vector<ColorStop>& habitabilityStops()
 	{
@@ -490,10 +490,17 @@ namespace
 
 		sf::Color colorForNormalized(float t) const override
 		{
-			return sampleGradient(habitabilityStops(), t);
+			sf::Color c = sampleGradient(habitabilityStops(), t);
+			// Inhospitable regions are transparent; only the relevant habitable
+			// fringe/core is drawn, fading in smoothly to translucent green.
+			const float fade = std::clamp((t - 0.08f) / 0.52f, 0.0f, 1.0f);
+			const float smooth = fade * fade * (3.0f - 2.0f * fade);
+			c.a = static_cast<sf::Uint8>(std::lround(155.0f * smooth));
+			return c;
 		}
 
 		sf::Uint8 fieldAlpha() const override { return 140; }
+		bool usesOwnColorAlpha() const override { return true; }
 	};
 
 	// --- layer: gravity acceleration vector arrows --------------------------
@@ -1116,7 +1123,8 @@ void HeatmapFieldLayer::rebuild(const LayerContext& ctx, const sf::Vector2f& cen
 	{
 		const float rawValue = raw_[static_cast<size_t>(gy) * stride + gx];
 		sf::Color color = colorForNormalized(normalize(rawValue));
-		color.a = fieldAlpha();
+		if (!usesOwnColorAlpha())
+			color.a = fieldAlpha();
 		return sf::Vertex({ worldBounds.left + gx * dx, worldBounds.top + gy * dy }, color);
 	};
 

@@ -309,6 +309,13 @@ namespace diag
 
 		if (!dirError.empty())
 			warn("Config", "Could not create configuration directory", dirError);
+		else
+		{
+			std::error_code cwdEc;
+			const std::filesystem::path cwd = std::filesystem::current_path(cwdEc);
+			log(Level::Info, "App", "Session started",
+				cwdEc ? std::string() : "working dir: " + cwd.string());
+		}
 	}
 
 	void shutdown()

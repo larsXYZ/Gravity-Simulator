@@ -1,7 +1,14 @@
 #include "diagnostics_ui.h"
+#include "space.h"
+#include "console.h"
 
 #include <algorithm>
+#include <filesystem>
 #include <string>
+#ifdef _WIN32
+#include <windows.h>
+#include <shellapi.h>
+#endif
 
 namespace
 {
@@ -38,8 +45,8 @@ namespace
 	}
 }
 
-DiagnosticsUi::DiagnosticsUi(tgui::Gui& gui, sf::RenderWindow& window)
-	: gui_(gui), window_(window)
+DiagnosticsUi::DiagnosticsUi(tgui::Gui& gui, sf::RenderWindow& window, Space& space)
+	: gui_(gui), window_(window), space_(&space)
 {
 }
 
@@ -105,7 +112,7 @@ void DiagnosticsUi::init()
 
 	logText_ = tgui::TextArea::create();
 	logText_->setPosition(10, 8);
-	logText_->setSize("100% - 20", "100% - 78");
+	logText_->setSize("100% - 20", "100% - 92");
 	logText_->setTextSize(12);
 	logText_->setReadOnly(true);
 	logText_->getRenderer()->setTextColor(sf::Color::Black);
@@ -113,12 +120,41 @@ void DiagnosticsUi::init()
 	diagWindow_->add(logText_);
 
 	pathLabel_ = tgui::Label::create();
-	pathLabel_->setPosition(10, "100% - 30");
-	pathLabel_->setSize("100% - 200", 18);
+	pathLabel_->setPosition(10, "100% - 62");
+	pathLabel_->setSize("100% - 20", 18);
 	pathLabel_->setTextSize(10);
 	pathLabel_->getRenderer()->setTextColor(sf::Color(70, 70, 70));
 	pathLabel_->setText("Log file: " + diag::logPath());
 	diagWindow_->add(pathLabel_);
+
+	showConsoleCheckBox_ = tgui::CheckBox::create("Show console window");
+	showConsoleCheckBox_->setPosition(10, "100% - 33");
+	showConsoleCheckBox_->setTextSize(12);
+	showConsoleCheckBox_->getRenderer()->setTextColor(sf::Color::Black);
+	showConsoleCheckBox_->onChange([this](bool checked) {
+		if (syncingConsole_ || !space_)
+			return;
+		space_->config.show_console = checked;
+		console::apply(checked);
+		space_->saveOptions();
+	});
+	diagWindow_->add(showConsoleCheckBox_);
+
+	openLogButton_ = tgui::Button::create("Log folder");
+	openLogButton_->setPosition("100% - 292", "100% - 34");
+	openLogButton_->setSize(88, 24);
+	openLogButton_->setTextSize(12);
+	openLogButton_->onPress([this]() {
+#ifdef _WIN32
+		std::error_code ec;
+		const std::filesystem::path logFile(diag::logPath());
+		std::filesystem::path folder = logFile.has_parent_path() ? logFile.parent_path()
+			: std::filesystem::current_path(ec);
+		if (!folder.empty())
+			ShellExecuteW(nullptr, L"open", folder.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+#endif
+	});
+	diagWindow_->add(openLogButton_);
 
 	copyButton_ = tgui::Button::create("Copy");
 	copyButton_->setPosition("100% - 196", "100% - 34");
@@ -154,7 +190,7 @@ void DiagnosticsUi::init()
 	lastAlertRevision_ = 0;
 	lastRevision_ = 0;
 	frameClock_.restart();
-	update();
+	update(*space_);
 }
 
 void DiagnosticsUi::layoutToast()
@@ -240,10 +276,17 @@ void DiagnosticsUi::refreshBadge(const diag::Snapshot& snap)
 	badge_->setVisible(true);
 }
 
-void DiagnosticsUi::update()
+void DiagnosticsUi::update(Space& space)
 {
 	if (!initialized_)
 		return;
+	space_ = &space;
+	if (showConsoleCheckBox_ && showConsoleCheckBox_->isChecked() != space.config.show_console)
+	{
+		syncingConsole_ = true;
+		showConsoleCheckBox_->setChecked(space.config.show_console);
+		syncingConsole_ = false;
+	}
 	const float dtSeconds = std::min(frameClock_.restart().asSeconds(), 0.5f);
 
 	// Pull newly queued alerts (also picks up startup errors queued before GUI).
@@ -291,6 +334,12 @@ void DiagnosticsUi::openWindow()
 		return;
 	diagWindow_->setVisible(true);
 	gui_.moveWidgetToFront(diagWindow_);
+	if (space_ && showConsoleCheckBox_ && showConsoleCheckBox_->isChecked() != space_->config.show_console)
+	{
+		syncingConsole_ = true;
+		showConsoleCheckBox_->setChecked(space_->config.show_console);
+		syncingConsole_ = false;
+	}
 	refreshLog();
 	diag::markAllSeen();
 	refreshBadge(diag::snapshot());

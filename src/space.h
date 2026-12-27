@@ -159,7 +159,6 @@ private:
 	tgui::Label::Ptr predCorridorLabel = tgui::Label::create();
 	tgui::Slider::Ptr maxParticlesSlider = tgui::Slider::create();
 	tgui::Label::Ptr maxParticlesLabel = tgui::Label::create();
-	tgui::CheckBox::Ptr showConsoleCheckBox = tgui::CheckBox::create("Show console output");
 	tgui::Button::Ptr diagnosticsButton = tgui::Button::create("Diagnostics...");
 
 	// Created in runSim once the real GUI exists; drives toasts/badge/log window.
