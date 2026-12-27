@@ -1,86 +1,142 @@
 # Gravity Simulator v1.4 — Release Trailer Plan
 
-Status: **planning ready for capture prep** (no assets captured yet). Branch `feature/v1.4`. Updated 2026-12-27 after v1.4 polish (colony ships, remnant cooling/HZ, ship landing, single-row System Insight).
+Status: **IN PROGRESS — scene planning locked; first-pass footage collection started** (2026-12-27, branch `feature/v1.4-release`).
 Reference: 2016 trailer <https://youtu.be/2ksVjpxY5mI> — same project, ten years later (same sansation font, black
-space, new glow/life).
+space, new glow/life). Full-HD capture target: **1920x1080 @ 60 fps** (primary monitor is 1920x1080).
 
-## Trailer tone rules
+## Creative brief & tone rules
 
-- **This is a trailer, not a changelog.** Show the new features; never explain rule changes, balance numbers,
-  internal mechanics, controls or implementation details.
-- Captions are short mood lines (1 sentence, max 2 lines), not documentation. Let gameplay visuals carry the feature.
-- Group features into chapters with hard cuts on beats: **Worlds → Life → Civilizations → Layers → Insight → End card**.
+- **This is a trailer, not a changelog.** Show the new features; never explain balance numbers, controls, internals or
+  a feature list. Let gameplay visuals carry the feature.
+- Captions are short mood lines (1 sentence, max 2 lines), not documentation. Use `resources/sansation.ttf`, white text
+  on a soft dark pill; violet `#A05AFF` (v1.4) only on the version/end card.
+- Group into chapters with hard cuts on beats: **Worlds -> Life -> Civilizations -> Layers -> Insight -> End card**.
+- Calm/cosmic ambient track with a swell around colony ships; text-only captions by default.
 - No UI walkthroughs/sliders/dialogs; show UI only when the UI *is* the feature (short, clean shots).
-- Target: **60 s primary cut** (hard max 75 s), 16:9 1080p60 + **25 s vertical short** (9:16 1080×1920).
-  Calm/cosmic ambient track with a swell around colony ships; text-only captions; violet `#A05AFF` (v1.4) only on
-  the version/end card. Platforms: YouTube, Steam/itch, Reddit, GitHub README loop (≤10 s webm/GIF).
+- Target: **60 s primary cut** (hard max 75 s), 16:9 1080p60 + **25 s vertical short** (9:16 1080x1920) +
+  GitHub README loop (<=10 s webm/GIF) + thumbnail.
+- Platforms (assumed defaults): YouTube, GitHub, Steam/itch, Reddit/Shorts.
 
-## What to show (hero moments)
+## What is new in v1.4 (hero features to highlight)
 
-1. **A living universe** — life rings, cities/stations and civilization links growing on a habitable world; event ticker.
-2. **Colony ships under real gravity** — a slow gravity-curved transfer arc reliably reaches another world and lands a colony; civilizations spread.
-3. **Generate System (H)** — one drag releases a complete stable star system: star, planets, moons, asteroid belt, dust.
-4. **Visualization layers** — the invisible made visible: Gravity Potential, Temperature, Gravity Vectors, long orbital
-   Trails, Life, and the new **Habitability** layer; one compact indicator line lists active layers.
-5. **System Insight** — live sortable/filterable body table with single-row controls (search/type/life/count); sort by
-   column, double-click a world → camera jumps to it and Object Info opens with its thin corner line.
-6. **Save states** — quick F5 “State saved” / F7 restore beat.
-7. **Physics showcase (context)** — collisions, heat/explosions with bloom, black holes, proto-systems, **magnetar
-   magnetic Roche field tearing apart an asteroid/planet from afar**, **player ship landing on a rocky world** (with
-   shield impact on a fast pass), and **slow-cooling white dwarfs/pulsars whose habitable zone persists and slowly
-   shrinks** (shown via the Habitability/Temperature layers, not rings).
-8. **v1.4 end card** — recreated launcher look: dark `#141414`, underlined “ GRAVITY SIMULATOR ”, violet **v1.4**, logo,
-   links/QR placeholders.
+1. **Living worlds & civilizations** — life rings, city lights, orbiting stations, interplanetary civ connection lines,
+   event ticker; life emerges/evolves/settles new worlds.
+2. **Colony ships under real gravity** — Lambert orbital-transfer arcs around the star/moons; slow curved flight that
+   reliably reaches targets and founds colonies (not teleporting); colony lights + civ links appear.
+3. **Generate System (H)** — one drag releases a complete stable system: star, habitable Earth-like world, planets,
+   moons, asteroid belt, dust; clean orbital spacing/barycentre recoil.
+4. **Six visualization layers** (any combination, compact comma-separated indicator, shared density):
+   Gravity Potential (F2), Temperature (F3), Gravity Vectors (F6), Habitability (F10, union over atmospheres),
+   Trails (F8), Life (F4).
+5. **System Insight** — live sortable/filterable body table: compact single-row controls (search/type/life/count),
+   header-click sort, single-click selection with thin cyan connector line, double-click jumps camera + opens Object Info.
+6. **Object Info rework** — compact fixed-width aligned rows, bold name, brief educational description of every object
+   kind (no repeated type), life/flavor text, corner connector line.
+7. **Physics & stellar evolution showcase** — collisions/heat/explosions with bloom, black holes, proto-systems,
+   magnetar **10x magnetic Roche limit** tearing worlds apart from afar (purple ring), slow-cooling white dwarfs /
+   pulsars whose habitable zone persists (shown via Habitability/Temperature layers, never rings).
+8. **Player ship** — glides down and **lands on a rocky world** when slow enough (rides the planet, Up to take off);
+   fast contacts keep the shield blast dynamic; tractor/grapple/energy-cannon/trajectory tools.
+9. **Warm worlds radiate** — large warm gas giants/terrestrials contribute to heat/habitability fields (habitable
+   pockets around warm giants); layers reflect it continuously.
+10. **Save states + polish** — F5 "State saved"/F7 load beat, clean launcher/end card v1.4 violet, clear/reset icon,
+    persistent options, in-memory diagnostics (not a trailer feature).
 
-## Storyboard — 60 s primary cut
+## Phase 1 — Scene planning (pre-production)
 
-| Time | Shot / action | Caption | Why it's here |
+Create reusable, deterministic scene states so every trailer shot is repeatable and can be retaken. Prefer saved
+scenarios (`scenarios/trailer_*.json`) created via gameplay + UDP `DUMP`/hand-tuning; use fixed seeds; restore
+`%APPDATA%/Gravity-Simulator/options.json` and `settings.txt` afterward.
+
+| Scene asset | Purpose / what it shows | How to create / capture | Needed scaffolding |
 |---|---|---|---|
-| 0:00–0:05 | **Cold open:** lone habitable world in black; Temperature layer fades in around it, life ring pulses | “Every world starts empty.” | Quiet hook + new look |
-| 0:05–0:11 | **Physics montage:** quick cuts — proto-system orbits, collision/explosion + bloom, black-hole disc, magnetar shredding a world from afar, slow-cooling white dwarf/pulsar habitable zone (Habitability/Temperature layer), player ship touching down on a rocky world | “A universe that runs on real physics.” | Credibility, visual punch |
-| 0:11–0:19 | **Generate System (H):** drag preview → release → star, planets, moons, asteroid belt and dust appear orbiting cleanly; zoom out | “One drag. A whole system.” | Headline toy feature |
-| 0:19–0:30 | **Life timelapse:** push-in on the habitable world; rings/cities grow, ticker rows slide in | “Life emerges. Evolves. Builds cities.” | Emotional core |
-| 0:30–0:41 | **Colony ship:** slow transfer arc curves around the star and reliably reaches its target world; new colony lights up + links appear | “Civilizations cross space under real gravity.” | Most novel simulation payoff |
-| 0:41–0:51 | **Layer rhythm:** same system, hard cuts on beats: Gravity Potential → Temperature → Gravity Vectors → Habitability → Trails → Life; indicator line updates; density pop; optional slow-cooling remnant HZ beat | “See the forces behind every orbit.” | Shows the layer toolkit at a glance |
-| 0:51–0:55 | **Inspect & save:** System Insight opens with its compact single-row controls + count, header click re-sorts, double-click a world → camera jumps + Object Info with corner line; F5/F7 flash | “Inspect every world. Save any moment.” | Real UI feature payoff |
-| 0:55–1:00 | **Climax + end card:** wide pull-back on evolved multi-world civilization with trails/civ lines/bloom → cut to end card | **GRAVITY SIMULATOR** / **v1.4 — out now** / links | Payoff + release call to action |
+| `trailer_hero_system.json` | Hero system: stable star + habitable Earth-like world (298 K) + moon(s) + planets + asteroid belt; used for cold open, life, layers, insight, climax | Generate with `H` drag in Release, `DUMP` snapshot; pick 3-5 good seeds (e.g. 42, etc.); camera framed so habitable world is clear; keep HUD on when UI needed, off for pure beauty | UDP seed/load helper; camera script; saved scene(s) |
+| `trailer_early_life.json` / `trailer_life_evolved.json` | Life timelapse states: early unicellular -> complex -> cities/stations/civ lines; ticker rows; final evolved civilization for climax | Start `trailer_hero_system`, run at timestep 50 / `STEP` chunks while recording; save milestones via `DUMP` at life levels 1-3 and 5-7; maybe use `colonization_test.json` for Testians quickly reaching level 5 | Deterministic seed; timed stepping; saved milestones |
+| `trailer_colony.json` | Colony ship transfer: source Global civ level 5 launching a slow curved Lambert arc around the star to a target world; arrival lights up colony + civ links + ticker | Hand-author or reuse `scenarios/colonization_test.json` variant (Homeworld Global + Targetia/Primordia/Outpost/Farpoint); frame so arc + star + target world visible; run at timestep 10-50 with layer Trails optional; capture long arc take then cut/ramp | Scenario with known geometry; long-take recorder; optional trail layer |
+| `trailer_generate_live.json` | Generate System drag preview -> release -> system appears orbiting cleanly | Live UI: select `Generate system (H)` (click tool list or hotkey), drag from empty space to suitable radius, hold for preview (star mass/planets/habitable world labels), release; then zoom out slowly | SendInput mouse drag macro; fixed screen coords; camera zoom helper |
+| `trailer_remnant.json` / `trailer_magnetar.json` | Slow-cooling white dwarf/pulsar with Habitability/Temperature layer persisting around it; magnetar with huge purple magnetic Roche field shredding asteroids/rocky worlds into particles/explosion bloom | Author temp scenarios via UDP `ADD`/JSON: WD/NS + terrestrial at HZ distance; magnetar mass 600 + cluster of small rocky/asteroid bodies at 60-120u inside 10x zone; camera close on magnetar; capture slow-motion/shredding; enable Habitability/Temperature for remnant shot | Scenario builder via UDP/JSON; selection/preview ring screenshot if needed |
+| `trailer_landing.json` | Player ship slowly touches down on a rocky/terrestrial world, sits/rides surface, takes off; optional fast pass shield blast | Scenario with rocky world + moving/stationary ship; select Spawn ship (S) and click world/world vicinity; let gravity/slow approach land (relative speed <= 0.5), capture touchdown + Up takeoff; separate fast-pass take: stationary ship + fast rocky body sweeping shield radius -> planet explodes/shield glow; HUD minimal or off | Spawn ship click macro; slow/fast scenario pairs; `STEP`/tab timing; screenshot verification |
+| `trailer_collision.json` | Collision/explosion/heat + bloom montage beat | Proto-system (G) or two bodies on collision course via UDP `ADD`/scenario; capture impact + explosion + dust bloom; 0.5x edit speed ramp planned | Scenario with timed impact; close camera |
+| `trailer_layers_*.mkv` | Layer rhythm: same system, hard-cut flashes of Gravity Potential, Temperature, Gravity Vectors, Habitability, Trails, Life, indicator line updates, density pop | Load hero/life system, fix camera; toggle each layer via `KEY F2/F3/F6/F10/F8/F4` or UDP `SET layer_*`; record 2-4 s per layer sequentially + combined; keep GUI on for layer indicator; maybe show density 25->100 pop on one layer | Layer toggle runner; camera fixed; restore options |
+| `trailer_insight.mkv` | System Insight + Object Info + save beat | Load evolved hero system; `F9` open Insight; click Type/Life filter or search; header click re-sort; single-click row connector; double-click world -> camera jump + Object Info (educational description, aligned rows, connector); `F5` save flash / `F7` load flash | Click/double-click macros on known rows/headers; window size 1920x1080 coordinates; save backup/restore |
+| `trailer_endcard` | v1.4 end card: dark `#141414`, underlined " GRAVITY SIMULATOR ", violet **v1.4**, logo, links/QR | Generate at 1920x1080 with PIL/ffmpeg using `resources/logo/logo.png` + `resources/sansation.ttf`; optionally capture launcher look; links/date placeholders until release info confirmed | End-card generator script; final links/date from user |
 
-**Short cut (25 s, 9:16):** habitable world + temperature → Generate System → life timelapse → colony ship → layer flashes → end card.
+## Phase 2 — Storyboard (60 s primary cut)
 
-## Production notes
+| Time | Scene asset / shot | Action | Caption |
+|---|---|---|---|
+| 0:00-0:05 | `trailer_hero_system` + Temperature layer | Cold open: lone habitable world in black; Temperature layer fades around it; life ring pulses softly | "Every world starts empty." |
+| 0:05-0:12 | Physics montage: `trailer_collision`, `magnetar`, `trailer_remnant`, `trailer_landing` | Hard quick cuts on beats: proto/collision explosion + bloom; black-hole disc; magnetar purple field shredding a world; white dwarf/pulsar with habitable zone (Temperature/Habitability layer); ship touching down on a rocky world | "A universe that runs on real physics." |
+| 0:12-0:20 | `trailer_generate_live` | `H` drag preview circle/labels -> release -> star, habitable world, planets, moons, asteroid belt, dust appear; slow zoom-out | "One drag. A whole system." |
+| 0:20-0:31 | `trailer_early_life` -> `trailer_life_evolved` | Life timelapse: push-in on habitable world; life rings/cities/stations grow; ticker rows slide in; speed-ramped | "Life emerges. Evolves. Builds cities." |
+| 0:31-0:42 | `trailer_colony` | Colony ship leaves source world and follows a slow gravity-curved transfer arc around the star; arrives at target world; colony lights up + civ connection lines + ticker; optional 0.5x speed ramp | "Civilizations cross space under real gravity." |
+| 0:42-0:52 | `trailer_layers_*` | Beat-cut layer rhythm on same system: Gravity Potential -> Temperature -> Gravity Vectors -> Habitability -> Trails -> Life; compact indicator line updates; optional density pop; slow-cooling remnant HZ beat if pacing allows | "See the forces behind every orbit." |
+| 0:52-0:56 | `trailer_insight` | System Insight opens with single-row controls/count; header re-sort; select row (thin connector); double-click world -> camera jumps + Object Info with educational description; F5 "State saved" / F7 flash | "Inspect every world. Save any moment." |
+| 0:56-1:00 | `trailer_life_evolved` wide -> `trailer_endcard` | Wide pull-back on evolved multi-world civilization with Life/Trails/bloom/civ lines -> hard cut to end card: **GRAVITY SIMULATOR** / **v1.4 — out now** / links | "GRAVITY SIMULATOR / v1.4 — out now" |
 
-- **Capture (automated, 1920×1080 @ 60 fps):** no OBS needed — ffmpeg 8 `ddagrab` Desktop Duplication source captures the full 1920×1080 screen at ~60 fps (`-f lavfi -i "ddagrab=framerate=60:draw_mouse=0:output_idx=0" -vf hwdownload,format=bgra`), tested 119 frames in 2 s. Run release x64 fullscreen (`--skip-launcher --fullscreen --width 1920 --height 1080 --udp-server <port>`) since primary monitor is 1920×1080; launch/control via a Python director script using UDP + SendInput/mouse macros, record per-shot lossless intermediates (`libx264 -preset ultrafast -qp 0 -pix_fmt yuv444p` → `captures/raw/S*.mkv`), extract frames for visual verification, then edit/export with ffmpeg. (`OBS` window capture is optional fallback; `gdigrab` only reached ~31 fps.) Release x64 build:
-  (`cmake -S . -B build_x64 -A x64`, `cmake --build build_x64 --config Release --target Gravity-Simulator`).
-  Fresh builds copy `sansation.ttf` + `resources/shaders` next to the exe automatically.
-- **Before capture:** back up/reset `%APPDATA%/Gravity-Simulator/options.json` and `settings.txt`. Options persist across
-  launches and UDP `SET` for option keys writes `options.json`; restore afterward. Clean launches show no diagnostics.
-- **Shot runner:** Python UDP helper (`CLAUDE.md`) for `LOAD`/`RESET`/`SET layer_*`/`SET viz_density`/`SET gui`/`KEY F*`/
-  `STEP`/`DUMP`; mouse macros (`SendInput`/`mouse_event` with foreground focus) for `H` drag, header click, row
-  double-click. Pre-save generated systems via `DUMP` for repeatable takes; pick 3–5 good seeds.
-- **HUD:** `gui 0`/F1 for pure-space beauty shots; keep `gui 1` when showing ticker, layer indicator, System Insight or Object Info.
-- **Edit:** DaVinci Resolve/Premiere/CapCut; captions in `resources/sansation.ttf` white on soft dark pill; hard cuts for
-  layers, 0.5× speed ramp on colony arc/explosion, subtle push-ins on stills; recreation of launcher/end card at full
-  res (not upscaled). Export 1080p60 H.264, 9:16 short, README loop, thumbnail, captions `.srt`.
-- **Assets:** `resources/logo/logo.png`, `resources/sansation.ttf`, licensed ambient track + SFX, OBS scene/UDP script,
-  optional `scenarios/trailer_*.json` snapshots, end-card links/QR.
-- **Effort:** ~16–26 h total (prep 3–5 h, capture 4–6 h, edit 5–8 h, audio 1–2 h, short/exports 2–3 h, review 1–2 h).
+**Vertical short (25 s, 9:16 1080x1920, reframe/crop or dedicated 9:16 scene layout):**
+habitable world + Temperature -> Generate System -> life timelapse -> colony ship arc -> layer flashes -> magnetar/landing quick beat -> end card.
+
+**README loop (<=10 s webm/GIF):** slow orbit around evolved habitable system with Life + Trails layers, subtle zoom; title/v1.4 end card last ~1.5 s.
+
+## Phase 3 — Capture automation & scaffolding
+
+- **Build:** Release x64 (`cmake --build build_x64 --config Release --target Gravity-Simulator` or fresh
+  `build_trailer`); CMake copies `sansation.ttf` + `resources/shaders` next to exe.
+- **Launch:** `Gravity-Simulator.exe --skip-launcher --fullscreen --width 1920 --height 1080 --udp-server <port>`;
+  fullscreen gives exact 1920x1080 capture on the 1920x1080 primary monitor, no window chrome.
+- **Recorder:** ffmpeg 8 `ddagrab` Desktop Duplication at 60 fps, cursor hidden:
+  ```powershell
+  ffmpeg -y -f lavfi -i "ddagrab=framerate=60:draw_mouse=0:output_idx=0" `
+    -vf "hwdownload,format=bgra" -c:v libx264 -preset ultrafast -qp 0 -pix_fmt yuv444p out_raw.mkv
+  ```
+  (`gdigrab` only reached ~31 fps; do not use.)
+- **Director/scaffolding layout (allowed to create):**
+  - `trailer/` — `director.py` (UDP + SendInput mouse/keyboard + ffmpeg recorder + frame verifier + timeline), scene/scenario builders, end-card generator, edit/export scripts later.
+  - `trailer/captures/raw/` — lossless per-shot `.mkv` takes (`S01_cold_open_take1.mkv`, ...); `trailer/captures/stills/` verification frames; `trailer/captures/manifest.md` (take/commands/fps/duration/notes).
+  - `scenarios/trailer_*.json` — deterministic reusable trailer scenes (hero system, life evolved, colony, remnant, magnetar, landing, collision).
+  - Keep raw captures out of git / untracked (large); track scripts/scenarios where useful.
+- **Control:** UDP commands (`LOAD`, `RESET`, `SEED`, `SET layer_*`, `SET paused 1`, `STEP`, `KEY F*`, `DUMP`, `EVENTS`);
+  real mouse/keyboard via Win32 `SendInput`/`mouse_event` + `SetForegroundWindow`/`AttachThreadInput` for `H` drag,
+  System Insight header/row clicks, double-click, tool selection and ship spawn (S + click).
+- **Determinism & safety:** backup/restore `%APPDATA%/Gravity-Simulator/options.json` + `settings.txt`; close/avoid
+  notifications and other overlays (ddagrab captures whole screen); use fixed seed/scenario; only kill your own test
+  process; verify every take by extracting frames (`ffmpeg -ss T -i raw.mkv -frames:v 1 still.png`) and visually
+  checking composition/no black frames/no stray UI; retake when wrong.
+- **Stills/verification:** extract 2-3 frames per take into `trailer/captures/stills/`; assistant can inspect them with
+  the Read tool and send retake notes.
+
+## Phase 4 — Edit, audio, export
+
+- **Edit:** assemble 60 s cut on hard cuts/beats (DaVinci Resolve/Premiere/CapCut or ffmpeg/Python); apply 0.5x speed
+  ramps on colony arc/explosion/magnetar shredding; subtle push-ins on stills; layer hard cuts; captions in
+  `resources/sansation.ttf` white on soft dark pill; end card generated at full 1920x1080 (not upscaled).
+- **Audio:** licensed ambient cosmic track with swell around colony ships; subtle bloom/impact/landing SFX; mix under
+  captions; no voiceover by default.
+- **Exports:** primary 1920x1080 60 fps H.264 MP4 + optional master; 1080x1920 9:16 short; README loop webm/GIF;
+  thumbnail 1920x1080; captions `.srt`.
+- **Assets needed from user:** music choice/license, final release date/links/QR, whether Steam/itch/Reddit nice-to-have,
+  any brand/launcher assets beyond `resources/logo/logo.png` + `resources/sansation.ttf`.
 
 ## Capture checklist
 
-- [ ] Release x64 ready; `options.json`/`settings.txt` backed up & reset; OBS + UDP runner tested
-- [ ] Seeds/scenes chosen (`scenarios/colonization_test.json` + dumped generated system snapshots)
-- [ ] S01 cold open, S02 physics montage (incl. slow-cooling remnant habitable zone via layer + ship landing/shield), S03 Generate System drag, S04 life timelapse, S05 colony ship transfer arc + colony
-- [ ] S06 layer rhythm (all six layers + indicator line), S07 single-row System Insight + Object Info corner line + F5/F7, S08 climax wide
-- [ ] Music + SFX + captions; S09 end card; exports (60 s, 25 s short, README loop, thumbnail)
+- [ ] Trailer plan reviewed/locked (this document)
+- [ ] Release x64 build ready; `options.json`/`settings.txt` backed up; fullscreen ddagrab + director tested
+- [ ] Scaffolding: `trailer/director.py` UDP/input/recorder, scene builders, manifest, end-card generator
+- [ ] Scenes saved: hero system, early/evolved life, colony, remnant, magnetar, landing, collision, layer takes
+- [ ] First-pass raw takes collected at 1920x1080@60: S01 cold open, S02 physics montage (collision/BH/magnetar/remnant HZ/landing), S03 Generate System drag, S04 life timelapse, S05 colony ship arc + colony, S06 six-layer rhythm + indicator, S07 System Insight + Object Info + connector + F5/F7, S08 climax wide
+- [ ] Review stills / retake weak shots
+- [ ] End card + captions + audio + edit; exports 1080p60 primary, 9:16 short, README loop, thumbnail, SRT
+- [ ] Release links/date/README trailer section
 
-## Open questions for tomorrow
+## Open questions / defaults until user answers
 
-1. **Length/cuts:** 60 s primary + 25 s vertical short, or different?
-2. **Platforms:** YouTube/GitHub only, or Steam/itch/Reddit/Shorts too?
-3. **Tone/audio:** calm text-only captions (recommended), voiceover, or music-led punchy cut?
-4. **Music:** choose royalty-free track vs specific track/budget?
-5. **Captions language:** English only or English + Norwegian/subtitles?
-6. **2016 callback:** include a 1–2 s “2016 vs 2026” glow-up beat?
-7. **Dedicated trailer scenarios:** keep `scenarios/trailer_*.json` in repo or self-contained captures?
-8. **Release links/date:** GitHub Releases, itch/Steam, “out now” wording, free/open-source line?
-9. **README:** add trailer/loop link and short feature section at release?
+1. **Length/cuts:** 60 s primary + 25 s vertical short (default; hard max 75 s).
+2. **Platforms:** YouTube/GitHub + Steam/itch/Reddit/Shorts as available.
+3. **Tone/audio:** calm text-only captions (default), ambient track; no voiceover.
+4. **Music:** royalty-free ambient chosen during edit unless user supplies a track.
+5. **Captions language:** English only by default (optional Norwegian/subtitles later).
+6. **2016 callback:** optional 1-2 s comparison beat if timing allows; not blocking capture.
+7. **Dedicated trailer scenarios:** keep `scenarios/trailer_*.json` in repo for repeatability (default).
+8. **Release links/date:** placeholders in end card until user supplies; "out now" wording; free/open-source line TBD.
+9. **README:** add trailer/loop link + short feature section at release.

@@ -5,10 +5,11 @@ Each line links to a detailed PBI file in this folder.
 Order: current v1.4 polish -> trailer -> split space.cpp -> backlog.
 
 === CURRENT / ACTIVE ============================================================
-[IN_PROGRESS] v1.4-rel    1.4 release checklist (all v1.4 code polish done; next: new branch push/PR, trailer, installers/notes) -> release-1.4.md
+[IN_PROGRESS] trailer-v14 Release trailer v1.4: scene planning locked, first-pass 1920x1080@60 footage collection + scaffolding -> trailer-plan.md
+[IN_PROGRESS] v1.4-rel    1.4 release checklist (all v1.4 code polish done; trailer capture now, then PR/installers/notes) -> release-1.4.md
 
 === NEXT ========================================================================
-[READY_NEXT]  trailer-v14 Release trailer v1.4 (capture prep next; open questions inside) -> trailer-plan.md
+[READY_NEXT]  (none — trailer capture running; branch feature/v1.4-release pushed for PR)
 
 === AFTER TRAILER ===============================================================
 [PLANNED]     space-split Split up space.cpp (first extraction: colony.h / colony.cpp, then UI/persistence/generation/render) -> space-split.md

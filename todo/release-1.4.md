@@ -31,7 +31,7 @@ Future unused choices: green, orange, white, blue, pink, etc.
   - [x] Magnetar magnetic Roche limit (`afc67ee`; 10x radiusSum, purple rings in preview/Object Info, predictor-aware)
   - [x] Warm worlds radiate into heat sim/Temperature/Habitability layers (`4cc2690`)
   - [x] Resolve shaders/fonts relative to exe dir so launching from other cwd doesn't warn/disables Bloom (`5f125b5`)
-- [ ] Trailer capture/edit/export per [trailer-plan.md](trailer-plan.md) (after fixes).
+- [ ] Trailer capture/edit/export per [trailer-plan.md](trailer-plan.md) — scene planning locked, first-pass footage collection in progress.
 - [ ] Split up `space.cpp` per [space-split.md](space-split.md) starting with `colony.h` / `colony.cpp` (planned after trailer).
 - [ ] Open/push PR from `feature/v1.4` (branch tracking exists; local `master` matches `origin/master` `67b9268`).
 - [ ] Build release installers: `make_installer.bat` (x64 + Win32) — `installers/` currently empty/untracked; old 1.2.2/1.2.3 MSIs cleaned up.
