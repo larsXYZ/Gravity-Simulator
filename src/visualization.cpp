@@ -441,6 +441,18 @@ namespace
 		bool isEnabled(const SimConfig& c) const override { return c.layer_gravity_vectors; }
 		void setEnabled(SimConfig& c, bool e) const override { c.layer_gravity_vectors = e; }
 
+		float legendHeight() const override { return 36.0f; }
+
+		void drawLegend(sf::RenderWindow& window, const sf::Font& font,
+			const sf::Vector2f& topLeft, float width) const override
+		{
+			(void)width;
+			drawText(window, font, "Gravity Vectors", 12, kLegendTitleColor,
+				topLeft.x + 10.0f, topLeft.y + 6.0f);
+			drawText(window, font, "Fall direction, hue = angle", 10, kLegendBodyColor,
+				topLeft.x + 10.0f, topLeft.y + 20.0f);
+		}
+
 		void update(const LayerContext& ctx) override
 		{
 			if (!isEnabled(ctx.space.config))
