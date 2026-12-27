@@ -111,7 +111,7 @@ In-game error/warning reporting (`src/diagnostics.h/.cpp` core, `src/diagnostics
 
 ### Visualization layers
 
-Toggleable via the Options menu checkboxes, UDP `SET layer_* 0|1`, or hotkeys. All enabled layers are listed together in a single compact white layer-indicator window anchored at the bottom right, immediately left of the bottom-right icon cluster (bottom edge aligned with the icon buttons; it hugs the icons whether or not the edit pencil is visible), one title per line in layer registration order; hidden when no layer is active or the HUD is hidden (F1). Toggles are persisted in `options.json`.
+Toggleable via the Options menu checkboxes, UDP `SET layer_* 0|1`, or hotkeys. All enabled layers are listed together in a single compact white layer-indicator window anchored at the bottom right, immediately left of the bottom-right icon cluster (bottom edge aligned with the icon buttons; it hugs the icons whether or not the edit pencil is visible), titles comma-separated on one line in layer registration order; hidden when no layer is active or the HUD is hidden (F1). Toggles are persisted in `options.json`.
 
 The Options menu also has a `Max particles` slider (left column, under Temperature unit, 0..20000, default 10000) controlling the dust particle cap; it is persisted in `options.json` and mirrored by UDP `max_particles`.
 

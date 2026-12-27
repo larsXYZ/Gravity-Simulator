@@ -1189,35 +1189,30 @@ void VisualizationManager::drawLegends(const LayerContext& ctx)
 {
 	if (!legendFontLoaded_) return;
 
-	// Collect the titles of every active layer (dynamic list: any future layer
-	// registered with the manager shows up automatically via displayName()).
-	std::vector<sf::Text> lines;
+	// Collect the titles of every active layer, comma-separated on one line
+	// (dynamic list: any future layer registered with the manager shows up
+	// automatically via displayName()).
+	std::string joined;
 	for (const auto& layer : layers_)
 	{
 		if (!layer->isEnabled(ctx.space.config)) continue;
 		const char* name = layer->displayName();
 		if (!name || !*name) continue;
-
-		sf::Text text;
-		text.setFont(legendFont_);
-		text.setString(name);
-		text.setCharacterSize(static_cast<unsigned int>(kIndicatorTextSize));
-		text.setFillColor(kIndicatorTextColor);
-		lines.push_back(std::move(text));
+		if (!joined.empty()) joined += ", ";
+		joined += name;
 	}
-	if (lines.empty()) return;
+	if (joined.empty()) return;
 
-	// Measure all lines (in the default pixel view) to size the panel tightly.
-	float maxLineWidth = 0.0f;
-	for (const auto& text : lines)
-	{
-		const sf::FloatRect bounds = text.getLocalBounds();
-		maxLineWidth = std::max(maxLineWidth, bounds.left + bounds.width);
-	}
+	sf::Text text;
+	text.setFont(legendFont_);
+	text.setString(joined);
+	text.setCharacterSize(static_cast<unsigned int>(kIndicatorTextSize));
+	text.setFillColor(kIndicatorTextColor);
+	const sf::FloatRect bounds = text.getLocalBounds();
 
-	const float panelWidth = std::ceil(maxLineWidth + kIndicatorPadding * 2.0f);
-	const float panelHeight = std::ceil(kIndicatorLineHeight * static_cast<float>(lines.size())
-		+ kIndicatorPadding * 2.0f);
+	// Size the panel tightly around the single joined line.
+	const float panelWidth = std::ceil(bounds.left + bounds.width + kIndicatorPadding * 2.0f);
+	const float panelHeight = std::ceil(kIndicatorLineHeight + kIndicatorPadding * 2.0f);
 
 	const float right = static_cast<float>(ctx.screenWidth) - ctx.layerIndicatorRightInset;
 	const float bottom = static_cast<float>(ctx.screenHeight) - ctx.layerIndicatorBottomInset;
@@ -1238,16 +1233,10 @@ void VisualizationManager::drawLegends(const LayerContext& ctx)
 	panel.setOutlineThickness(1.0f);
 	ctx.window.draw(panel);
 
-	for (std::size_t i = 0; i < lines.size(); ++i)
-	{
-		sf::Text& text = lines[i];
-		const sf::FloatRect bounds = text.getLocalBounds();
-		const float cellTop = top + kIndicatorPadding + kIndicatorLineHeight * static_cast<float>(i);
-		const float x = left + kIndicatorPadding - bounds.left;
-		const float y = cellTop + (kIndicatorLineHeight - bounds.height) * 0.5f - bounds.top;
-		text.setPosition(std::round(x), std::round(y));
-		ctx.window.draw(text);
-	}
+	const float x = left + kIndicatorPadding - bounds.left;
+	const float y = top + kIndicatorPadding + (kIndicatorLineHeight - bounds.height) * 0.5f - bounds.top;
+	text.setPosition(std::round(x), std::round(y));
+	ctx.window.draw(text);
 
 	ctx.window.setView(previousView);
 }
