@@ -1,6 +1,6 @@
 # Object Info polish: stable width, educational descriptions, better layout
 
-Status: **in progress** (pulled ahead of trailer, 2026-12-27; user feedback during v1.4 testing).
+Status: **Implemented & committed** (`35b0026` on `feature/v1.4`, 2026-12-27) — fixed 296px client width with content-driven auto-height (dragged windows keep x/bottom), Object Editor-inspired aligned label/value rows with separators + wrapped flavor text, bold name header, and `CelestialBody::getObjectDescription()` covering all 22 variants with brief standalone educational sentences (no repeated type/display-name prefix). Verified via PrintWindow screenshots across 22 variants + temperature digits width stability; Debug build clean.
 
 User feedback:
 > Currently the object info is as small as possible which is nice (ish) but some things lack..

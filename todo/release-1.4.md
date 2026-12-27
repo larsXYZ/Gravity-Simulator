@@ -27,8 +27,8 @@ Future unused choices: green, orange, white, blue, pink, etc.
   - [x] Player ship landing on slow contact + shield dynamic on fast contact (`0963852`)
   - [x] System Insight single-row controls, Focus/Info removed, count top-right (`4536327`)
   - [x] Tool-info box heights fit text (`9e8ed28`)
-  - [ ] Object Info polish/rework (`todo/object-info.md`) — in progress
-  - [ ] Magnetar magnetic Roche limit (`todo/magnetar-roche.md`) — queued after Object Info
+  - [x] Object Info polish/rework (`35b0026`; fixed 296px width, aligned rows, 22 educational descriptions without type repetition)
+  - [ ] Magnetar magnetic Roche limit (`todo/magnetar-roche.md`) — in progress
 - [ ] Trailer capture/edit/export per [trailer-plan.md](trailer-plan.md) (after fixes).
 - [ ] Split up `space.cpp` per [space-split.md](space-split.md) starting with `colony.h` / `colony.cpp` (planned after trailer).
 - [ ] Open/push PR from `feature/v1.4` (branch tracking exists; local `master` matches `origin/master` `67b9268`).

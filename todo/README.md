@@ -22,6 +22,8 @@ Status last updated: **2026-12-27** (branch `feature/v1.4`)
 
 ## Recent commits on `feature/v1.4` (as of 2026-12-27)
 
+- `35b0026` Rework Object Info panel: stable width, aligned rows, educational object descriptions
+- `e734b78` Backlog: start Object Info rework, add magnetar magnetic Roche PBI for v1.4
 - `f5648ce` Colony ships: Lambert orbital-transfer planner and receding-horizon guidance
 - `39bd6cd` Backlog/trailer: document habitability layer instead of goldilocks rings
 - `2e7ef01` Remove goldilocks ring rendering; habitability is shown by the Habitability layer
@@ -40,7 +42,7 @@ Status last updated: **2026-12-27** (branch `feature/v1.4`)
 
 ## Active/uncommitted work right now
 
-- None — all v1.4 polish fixes are committed on `feature/v1.4`; next is trailer capture/plan.
+- Magnetar magnetic Roche limit (`todo/magnetar-roche.md`) — subagent working; next is trailer capture/plan and then new branch + push for PR.
 
 ## Conventions for future subagent briefs
 
