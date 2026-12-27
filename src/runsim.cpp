@@ -192,8 +192,16 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			if (!object_info.is_focused(window) && !system_insight.is_focused())
 				hotkeys(event, mainView, window);
 
-			if (event.type == sf::Event::MouseWheelScrolled || !object_tracker.is_active())
+			if (event.type == sf::Event::MouseWheelScrolled)
+			{
+				// Scrolling over GUI panels (e.g. System Insight table) must not zoom the world.
+				if (!is_mouse_on_gui)
+					click_and_drag_handler.update(mainView, window, event, !object_tracker.is_active());
+			}
+			else if (!object_tracker.is_active())
+			{
 				click_and_drag_handler.update(mainView, window, event, !object_tracker.is_active());
+			}
 
 			gui.handleEvent(event);
 
