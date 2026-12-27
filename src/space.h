@@ -70,6 +70,13 @@ private:
 		std::string civDesc;
 		sf::Color color;
 		double launchedAt{0};
+		int centralId{-1};
+		double arrivalTime{0};
+		double nextGuidanceTime{0};
+		sf::Vector2f steerAccel{0.f, 0.f};
+		bool guiding{false};
+		bool needsPlan{false};
+		bool directMode{false};
 	};
 	std::vector<ColonyShip> colony_ships;
 	std::unordered_map<int, double> colony_launch_cooldown;
