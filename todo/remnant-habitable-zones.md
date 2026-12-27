@@ -1,6 +1,6 @@
 # Slower remnant cooling + habitable zones around pulsars / white dwarfs
 
-Status: **In progress** (2026-12-27) — implementation in working tree/uncommitted: slow remnant cooling + visible habitable-zone rings/predicate. Companion deeper layered-model design is in [temperature-model.md](temperature-model.md).
+Status: **Implemented & committed** (`8fd5a9d` on `feature/v1.4`, 2026-12-27) — single-temperature fix: WD/NS radiative cooling divided by `REMNANT_COOLING_SLOWDOWN = 400` (no floor, ~18-22 h tau at 1x), `hasGoldilocksZone()` + green HZ ring restored in Object Info (selected body + parent) and orbit-placement preview, UDP ADD force-seeds remnant temperatures, temperature-layer habitable band aligned to 223.15–323.15 K. Companion deeper layered-model design (not implemented) is in [temperature-model.md](temperature-model.md).
 Problem: surviving planets on close orbits around a stellar remnant cool/freeze far too quickly; white dwarfs and neutron stars/pulsars should cool slowly (like reality) and keep a habitable zone.
 
 ## Current model findings

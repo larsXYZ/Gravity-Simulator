@@ -1,6 +1,6 @@
 # Holistic temperature model: slow interiors, fast climates, no hard floor
 
-Status: **design proposal, not implemented** (investigation only; no source files edited).
+Status: **design proposal, not implemented** (investigation only). Note: [remnant-habitable-zones.md](remnant-habitable-zones.md) was implemented in simplified form (`8fd5a9d`: 400x slow remnant cooling with no floor + visible HZ rings, still single-temperature); this layered core/surface/climate proposal remains future work.
 Companion to `todo/remnant-habitable-zones.md`. That note proposed a 50x cooling slowdown plus an
 80%-of-initial floor. This note explains why the floor is the wrong tool and proposes a layered model
 that makes remnant cooling slow *without* a floor while making worlds/biospheres recover quickly.

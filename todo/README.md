@@ -22,6 +22,8 @@ Status last updated: **2026-12-27** (branch `feature/v1.4`)
 
 ## Recent commits on `feature/v1.4` (as of 2026-12-27)
 
+- `8fd5a9d` Slow remnant cooling and show habitable-zone rings for white dwarfs/neutron stars
+- `1d5c37c` Update trailer plan and release checklist for ship landing, remnant HZ, single-row Insight, tool boxes
 - `9e8ed28` Fit bottom-left tool info boxes tightly to their wrapped text
 - `0963852` Restore player ship landing on slow contact; keep shield dynamic for fast impacts
 - `f356289` Refresh todo backlog README and track all planning docs
@@ -35,7 +37,6 @@ Status last updated: **2026-12-27** (branch `feature/v1.4`)
 ## Active/uncommitted work right now
 
 - `src/space.cpp` / `src/space.h`: colony-ship Lambert transfer planner + launch/update guidance rewrite (subagent, uncommitted)
-- `src/sim_objects/celestial_body.*`, `src/CONSTANTS.h`, `src/object_info.cpp`, `src/user_functions.cpp`, `src/visualization.cpp`, `src/udp_server.cpp`: slow remnant cooling + HZ rings/predicate (subagent, uncommitted)
 - If a new agent starts: be aware of concurrent edits to these files; do not revert unrelated work.
 
 ## Conventions for future subagent briefs

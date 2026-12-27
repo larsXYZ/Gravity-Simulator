@@ -23,7 +23,7 @@ Future unused choices: green, orange, white, blue, pink, etc.
 
 - [ ] Finish current v1.4 polish fixes and commit one per fix:
   - [ ] Colony-ship trajectory/energy fix
-  - [ ] Slow remnant cooling + visible habitable-zone distance (white dwarfs / neutron stars / pulsars)
+  - [x] Slow remnant cooling + visible habitable-zone distance (white dwarfs / neutron stars / pulsars) (`8fd5a9d`)
   - [x] Player ship landing on slow contact + shield dynamic on fast contact (`0963852`)
   - [x] System Insight single-row controls, Focus/Info removed, count top-right (`4536327`)
   - [x] Tool-info box heights fit text (`9e8ed28`)
