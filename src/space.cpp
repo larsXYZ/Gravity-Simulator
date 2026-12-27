@@ -903,7 +903,9 @@ void Space::update()
 
 				// Roche Limit
 				if (can_disintegrate_i &&
-					RocheLimit::isBreached(dist, rad_dist, mi, hot_planets[j].mass, hot_planets[j].type == BLACKHOLE || hot_planets[j].type == NEUTRONSTAR || hot_planets[j].type == WHITEDWARF))
+					RocheLimit::isBreached(dist, rad_dist, mi, hot_planets[j].mass,
+						hot_planets[j].type == BLACKHOLE || hot_planets[j].type == NEUTRONSTAR || hot_planets[j].type == WHITEDWARF,
+						planets[j].isMagnetar()))
 				{
 					#pragma omp critical(events)
 					roche_events.push_back({i});

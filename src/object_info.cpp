@@ -600,12 +600,12 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 		};
 		window.draw(g, 2, sf::Lines);
 
-		double rocheRad = RocheLimit::calculateLimitRadius(target_parent->getRadius() + target->getRadius(), target_parent->isCompactRemnant());
+		double rocheRad = RocheLimit::calculateLimitRadius(target_parent->getRadius() + target->getRadius(), target_parent->isCompactRemnant(), target_parent->isMagnetar());
 		sf::CircleShape omr(rocheRad);
 		omr.setPosition(sf::Vector2f(target_parent->getx(), target_parent->gety()));
 		omr.setOrigin(rocheRad, rocheRad);
 		omr.setFillColor(sf::Color(0, 0, 0, 0));
-		omr.setOutlineColor(sf::Color(255, 140, 0, 80));
+		omr.setOutlineColor(target_parent->isMagnetar() ? sf::Color(190, 110, 255, 100) : sf::Color(255, 140, 0, 80));
 		window.draw(omr);
 
 		//CENTER OF MASS

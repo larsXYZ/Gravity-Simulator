@@ -147,12 +147,13 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 		double mass;
 		double radius;
 		BodyType type;
+		StellarSubType subtype;
 	};
 	std::vector<SimBody> bodies;
 	for (size_t i = 0; i < planets_orig.size(); ++i) {
 		if (!isSelected[i]) continue;
 		const auto& p = planets_orig[i];
-		bodies.push_back({ p.getPosition(), p.getVelocity(), p.getMass(), p.getRadius(), p.getType() });
+		bodies.push_back({ p.getPosition(), p.getVelocity(), p.getMass(), p.getRadius(), p.getType(), p.getSubType() });
 	}
 
 	sf::Vector2f pos = subjPos0;
@@ -215,7 +216,9 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 			const double rad_dist = subj_radius + a.radius;
 
 			if (RocheLimit::hasMinimumBreakupSize(subj_mass) &&
-				RocheLimit::isBreached(dist, rad_dist, subj_mass, a.mass, a.type == BLACKHOLE || a.type == NEUTRONSTAR || a.type == WHITEDWARF))
+				RocheLimit::isBreached(dist, rad_dist, subj_mass, a.mass,
+					a.type == BLACKHOLE || a.type == NEUTRONSTAR || a.type == WHITEDWARF,
+					a.type == NEUTRONSTAR && a.subtype == MAGNETAR))
 			{
 				disintegration = true;
 				break;
@@ -526,13 +529,13 @@ public:
 				if (RocheLimit::hasMinimumBreakupSize(context.mass_slider->getValue())
 					&& RocheLimit::checkMassRatio(context.mass_slider->getValue(), target->getMass(), target->canTidallyDisrupt()))
 				{
-					double rocheRad = RocheLimit::calculateLimitRadius(temp_planet.getRadius() + target->getRadius(), target->isCompactRemnant());
+					double rocheRad = RocheLimit::calculateLimitRadius(temp_planet.getRadius() + target->getRadius(), target->isCompactRemnant(), target->isMagnetar());
 
 					sf::CircleShape viz(rocheRad);
 					viz.setPosition(sf::Vector2f(target->getx(), target->gety()));
 					viz.setOrigin(rocheRad, rocheRad);
 					viz.setFillColor(sf::Color(0, 0, 0, 0));
-					viz.setOutlineColor(sf::Color(255, 140, 0));
+					viz.setOutlineColor(target->isMagnetar() ? sf::Color(190, 110, 255) : sf::Color(255, 140, 0));
 					viz.setOutlineThickness(context.zoom);
 					context.window.draw(viz);
 

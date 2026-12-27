@@ -104,6 +104,7 @@ public:
 	[[nodiscard]] bool isMainSequenceStar() const noexcept { return planetType == STAR; }
 	[[nodiscard]] bool isAnyStarType() const noexcept;
 	[[nodiscard]] bool isCompactRemnant() const noexcept;
+	[[nodiscard]] bool isMagnetar() const noexcept { return planetType == NEUTRONSTAR && subType == MAGNETAR; }
 	[[nodiscard]] bool canTidallyDisrupt() const noexcept { return isCompactRemnant(); }
 	[[nodiscard]] bool isFuelDepleted() const noexcept { return planetType == STAR && fuel <= 0.0; }
 	[[nodiscard]] bool hasFuel() const noexcept { return (planetType == STAR || planetType == BROWNDWARF) && fuel > 0.0; }
