@@ -323,6 +323,9 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			object_info.render(*this, window);
 
 		if (config.show_gui)
+			system_insight.render(*this, window, mainView);
+
+		if (config.show_gui)
 			drawEventLink(window, mainView);
 
 		if (config.show_gui)

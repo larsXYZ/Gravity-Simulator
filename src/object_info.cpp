@@ -404,18 +404,6 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 	
 	sf::Vector2f pos(target->getx(), target->gety());
 	
-    // Draw indicator square
-    float rectSize = target->getRadius() * 2.2f;
-    if (rectSize < 10.0f) rectSize = 10.0f; // Minimum size for visibility
-
-    sf::RectangleShape indicator(sf::Vector2f(rectSize, rectSize));
-    indicator.setOrigin(rectSize / 2.0f, rectSize / 2.0f);
-    indicator.setPosition(pos);
-    indicator.setFillColor(sf::Color::Transparent);
-    indicator.setOutlineColor(sf::Color(0, 255, 255, 100)); // Faint Cyan
-    indicator.setOutlineThickness(1.0f);
-    window.draw(indicator);
-	
 	sf::Vertex v[] =
 	{
 		sf::Vertex(sf::Vector2f(pos.x + 400 * target->getxv(), pos.y + 400 * target->getyv()),sf::Color::Red),
@@ -497,7 +485,7 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 			}
 		}
 
-		const sf::Color lineColor(0, 255, 255, 105); // faint cyan, matches selection indicator
+		const sf::Color lineColor(0, 255, 255, 105); // faint cyan
 		sf::VertexArray line(sf::PrimitiveType::Lines, 2);
 		line[0] = sf::Vertex(closest, lineColor);
 		line[1] = sf::Vertex(objectScreen, lineColor);

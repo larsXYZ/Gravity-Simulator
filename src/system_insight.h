@@ -51,6 +51,10 @@ public:
 	// config.system_insight and refreshes the table on a throttled cadence.
 	void update(Space& space, sf::View& view, const sf::RenderWindow& window);
 
+	// Draws a thin connector line from the panel's nearest corner to the
+	// currently selected body. Called before gui.draw() so the panel stays above it.
+	void render(Space& space, sf::RenderWindow& window, const sf::View& worldView);
+
 private:
 	enum class LifeFilter
 	{

@@ -618,3 +618,49 @@ void SystemInsight::update(Space& space, sf::View& view, const sf::RenderWindow&
 		refresh(space);
 	processPendingCellPatches();
 }
+
+void SystemInsight::render(Space& space, sf::RenderWindow& window, const sf::View& worldView)
+{
+	if (!panel || !panel->isVisible() || selected_id < 0)
+		return;
+
+	const CelestialBody* target = space.findPlanetPtr(selected_id);
+	if (!target)
+		return;
+
+	const sf::Vector2f panelPos = panel->getAbsolutePosition();
+	const sf::Vector2f panelSize = panel->getSize();
+	const sf::Vector2i objectPx = window.mapCoordsToPixel(
+		sf::Vector2f(static_cast<float>(target->getx()), static_cast<float>(target->gety())), worldView);
+	const sf::Vector2f objectScreen(static_cast<float>(objectPx.x), static_cast<float>(objectPx.y));
+
+	const sf::Vector2f corners[4] = {
+		panelPos,
+		{ panelPos.x + panelSize.x, panelPos.y },
+		{ panelPos.x, panelPos.y + panelSize.y },
+		{ panelPos.x + panelSize.x, panelPos.y + panelSize.y }
+	};
+	sf::Vector2f closest = corners[0];
+	float bestDistSq = std::numeric_limits<float>::max();
+	for (const auto& corner : corners)
+	{
+		const sf::Vector2f d = corner - objectScreen;
+		const float distSq = d.x * d.x + d.y * d.y;
+		if (distSq < bestDistSq)
+		{
+			bestDistSq = distSq;
+			closest = corner;
+		}
+	}
+
+	const sf::Color lineColor(0, 255, 255, 105); // faint cyan, matches the Object Info connector
+	sf::VertexArray line(sf::PrimitiveType::Lines, 2);
+	line[0] = sf::Vertex(closest, lineColor);
+	line[1] = sf::Vertex(objectScreen, lineColor);
+
+	const sf::View previousView = window.getView();
+	const sf::Vector2u windowSize = window.getSize();
+	window.setView(sf::View(sf::FloatRect(0.0f, 0.0f, static_cast<float>(windowSize.x), static_cast<float>(windowSize.y))));
+	window.draw(line);
+	window.setView(previousView);
+}
