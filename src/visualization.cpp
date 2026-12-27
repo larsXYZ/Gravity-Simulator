@@ -1165,11 +1165,11 @@ void VisualizationManager::drawLegends(const LayerContext& ctx)
 		bottom -= height;
 		const sf::Vector2f topLeft(right - width, bottom);
 
-		// Match the light TGUI window style used by the rest of the app.
+		// Match the opaque near-white TGUI window style used by the rest of the app.
 		sf::RectangleShape panel({ width, height });
 		panel.setPosition(topLeft);
-		panel.setFillColor(sf::Color(230, 230, 230, 238));
-		panel.setOutlineColor(sf::Color(110, 110, 110, 255));
+		panel.setFillColor(sf::Color(245, 245, 245, 255));
+		panel.setOutlineColor(sf::Color(0, 0, 0, 255));
 		panel.setOutlineThickness(1.0f);
 		ctx.window.draw(panel);
 
