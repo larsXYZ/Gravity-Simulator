@@ -3331,7 +3331,9 @@ void Space::initSetup()
 	simInfo->setPosition(5, 5);
 	simInfo->setTextSize(13);
 
-	toolInfo->setPosition("2%", "95%");
+	// Bottom-center ship tool description (keeps it clear of the bottom-left event ticker).
+	toolInfo->setOrigin({ 0.5f, 1.0f });
+	toolInfo->setPosition("50%", "100% - 10");
 	toolInfo->setTextSize(18);
 	toolInfo->getRenderer()->setTextColor(sf::Color::White);
 	toolInfo->setText("Tool: Energy cannon (R-Ctrl to switch)");
