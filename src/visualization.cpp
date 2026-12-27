@@ -391,9 +391,8 @@ namespace
 	//
 	// Spatial field showing how habitable each point of the simulation area
 	// would be for a hypothetical TERRESTRIAL planet with optimal atmosphere
-	// (LIFE_PREFERRED_ATMO = 300 kPa). Mirrors CelestialBody::updateLife():
-	//   T_eq(x)   = ambient equilibrium temperature (same model as TemperatureLayer)
-	//   T_body(x) = T_eq(x) * (1 + greenHouseEffectMult * LIFE_PREFERRED_ATMO)
+	// (LIFE_PREFERRED_ATMO = 300 kPa), ignoring the greenhouse effect:
+	//   T_body(x) = T_eq(x) = ambient equilibrium temperature (same model as TemperatureLayer)
 	//   supportedBiomass = 100000 / (1 + LIFE_PREFERRED_TEMP_MULTIPLIER*(T_body-298)^2
 	//                                   + LIFE_PREFERRED_ATMO_MULTIPLIER*(atmo-300)^2) - 5000
 	// clamped >= 0 and normalized by 95000 -> 0..1.
@@ -435,7 +434,6 @@ namespace
 			if (sources.empty()) return false;
 
 			const double fluxToTemp = tempConstTwo / SBconst;
-			const double greenhouse = 1.0 + greenHouseEffectMult * static_cast<double>(LIFE_PREFERRED_ATMO);
 			const double preferredTemp = static_cast<double>(LIFE_PREFERRED_TEMP);
 			const double preferredAtmo = static_cast<double>(LIFE_PREFERRED_ATMO);
 			const double atmoTerm = LIFE_PREFERRED_ATMO_MULTIPLIER *
@@ -460,7 +458,7 @@ namespace
 						flux += s.energy / d;
 					}
 					const double tEq = fluxToTemp * flux;
-					const double tBody = tEq * greenhouse;
+					const double tBody = tEq; // no greenhouse warming
 					double normalized = 0.0;
 					if (std::isfinite(tBody) && tBody >= 0.0)
 					{
