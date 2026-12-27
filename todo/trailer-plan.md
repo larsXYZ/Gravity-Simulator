@@ -1,8 +1,11 @@
 # Gravity Simulator v1.4 — Release Trailer Plan
 
-Status: **IN PROGRESS — Round 2 storyboard / look review ready** (2026-12-27, branch `feature/v1.4-release`).
+Status: **B-ROLL CAPTURED — full raw 1920x1080@60 b-roll ready in `trailer/captures/broll/` (28 final takes, round-3 feedback applied); edit/export next** (2026-12-27, branch `feature/v1.4-release`).
 Review deck (round 2): `trailer/storyboard/Gravity-Simulator-v1.4-storyboard-round2.pptx` (+ `.pdf`; built by
-`trailer/make_storyboard_r2.py`). Proper footage capture awaits approval of this look.
+`trailer/make_storyboard_r2.py`). B-roll manifest/status: `trailer/captures/broll/manifest.md` + `STATUS.md`.
+Round-3 user feedback applied during capture: slower timesteps/pace, new Options Menu layer-settings GUI take
+(`S06_layers_settings_ui_take1`), framing rule (deliberate close-in A or whole scene in FOV B), plus fixes for
+moving-moon landing, shield blast, clean S07 and life close-up.
 Reference: 2016 trailer <https://youtu.be/2ksVjpxY5mI> — same project, ten years later (same sansation font, black
 space, new glow/life). Full-HD capture target: **1920×1080 @ 60 fps** (primary monitor is 1920×1080).
 
@@ -66,7 +69,7 @@ space, new glow/life). Full-HD capture target: **1920×1080 @ 60 fps** (primary 
 | **S03** | 0:13–0:20 | **Generate System** | HUD-off live `H` drag: preview circle + in-world labels (star mass, planets, habitable world, radius) → release → star, habitable world, planets/moons/asteroid belt/dust appear → gentle framing/zoom. |
 | **S04** | 0:20–0:30 | **Life & Civilizations** | HUD-off push-in timelapse on habitable world: life rings → cities/stations → interplanetary civ connection line; speed-ramped; no ticker clutter. |
 | **S05** | 0:30–0:40 | **Colony Ships** | HUD-off curved Lambert transfer arcs around star (Trails makes arcs readable) over time → arrival; colony lights up + civ link; optional subtle zoom/crop toward ship. |
-| **S06** | 0:40–0:50 | **Visualization Layers** | HUD-off beat cuts, mixed scenes: (1) Gravity Potential on close binary stars, (2) Temperature on close binary, (3) Gravity Vectors on close binary, (4) Habitability around white dwarf remnant, (5) Trails on 1:2:4 resonance chain at timestep 50 (long timelapse arcs), (6) Life on evolved multi-world civ. Simple layer-name headers in edit; optional all-layer indicator not shown to keep clean. |
+| **S06** | 0:40–0:50 | **Visualization Layers** | HUD-off beat cuts, mixed scenes: (1) Gravity Potential on close binary stars, (2) Temperature on close binary, (3) Gravity Vectors on close binary, (4) Habitability around white dwarf remnant, (5) Trails on 1:2:4 resonance chain at timestep 50 (long timelapse arcs), (6) Life on evolved multi-world civ. **Plus round-3 new Options Menu GUI take** showing layer checkboxes toggled + layer/density response (`S06_layers_settings_ui_take1`; HUD on as UI is the feature). Simple layer-name headers in edit. |
 | **S07** | 0:50–0:54 | **System Insight & Object Info** | HUD ON (UI is feature): open System Insight (single-row controls/count), header sort, selected-row cyan connector, double-click world → camera jump + Object Info (aligned rows, brief description, corner connector). Optional quick F5 "State saved"/F7 flash — decide if kept. |
 | **S08** | 0:54–1:00 | **Gravity Simulator v1.4** | Wide pull-back on evolved multi-world civilization with Life + Trails + civ links + bloom (HUD off) → hard cut to **minimal end card** (logo + underlined title + violet v1.4 only; no links/extra text). |
 
@@ -102,7 +105,7 @@ space, new glow/life). Full-HD capture target: **1920×1080 @ 60 fps** (primary 
 - [x] Round 1 review clips (`trailer/captures/review/`)
 - [x] Round 2 storyboard look-review deck (`trailer/storyboard/Gravity-Simulator-v1.4-storyboard-round2.pptx`/`.pdf`)
 - [ ] Round 2 look approved; resolve review points
-- [ ] Proper raw capture pass at 1920×1080@60 for S01–S08 (+ end card render)
+- [x] Proper raw capture pass at 1920×1080@60 for S01–S08 (+ end card render, settings GUI take) — `trailer/captures/broll/`
 - [ ] Edit/audio/headers; exports (60 s, 25 s short, README loop, thumbnail, optional SRT)
 - [ ] User provides release description/links separately (not in trailer)
 - [ ] Update release notes/README with trailer link at release

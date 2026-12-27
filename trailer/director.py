@@ -467,10 +467,14 @@ def still(video: str | Path, t: float, out_png: str | Path) -> Path:
 
 def contact_sheet(video: str | Path, out_png: str | Path, times: list[float], cols: int = 3, cell=(640, 360)) -> Path:
     """Tile frames from `video` at `times` into one PNG for quick visual verification."""
+    import os
+    import shutil
+    import threading
     from PIL import Image, ImageDraw
     out_png = Path(out_png)
     out_png.parent.mkdir(parents=True, exist_ok=True)
-    tmp_dir = STILLS_DIR / "_tmp_sheet"
+    # unique per-call temp dir so parallel workers never clobber each other's frames
+    tmp_dir = STILLS_DIR / "_tmp_sheet" / f"p{os.getpid()}_{threading.get_ident()}_{int(time.time() * 1000)}"
     tmp_dir.mkdir(parents=True, exist_ok=True)
     frames = []
     for i, t in enumerate(times):
@@ -486,6 +490,7 @@ def contact_sheet(video: str | Path, out_png: str | Path, times: list[float], co
     for i, im in enumerate(frames):
         sheet.paste(im, ((i % cols) * cell[0], (i // cols) * cell[1]))
     sheet.save(out_png)
+    shutil.rmtree(tmp_dir, ignore_errors=True)
     return out_png
 
 
