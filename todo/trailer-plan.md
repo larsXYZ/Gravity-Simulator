@@ -48,7 +48,7 @@ space, new glow/life).
 
 ## Production notes
 
-- **Capture:** OBS Studio, window capture 1920×1080 @ 60 fps, cursor hidden; release x64 build
+- **Capture (automated, 1920×1080 @ 60 fps):** no OBS needed — ffmpeg 8 `ddagrab` Desktop Duplication source captures the full 1920×1080 screen at ~60 fps (`-f lavfi -i "ddagrab=framerate=60:draw_mouse=0:output_idx=0" -vf hwdownload,format=bgra`), tested 119 frames in 2 s. Run release x64 fullscreen (`--skip-launcher --fullscreen --width 1920 --height 1080 --udp-server <port>`) since primary monitor is 1920×1080; launch/control via a Python director script using UDP + SendInput/mouse macros, record per-shot lossless intermediates (`libx264 -preset ultrafast -qp 0 -pix_fmt yuv444p` → `captures/raw/S*.mkv`), extract frames for visual verification, then edit/export with ffmpeg. (`OBS` window capture is optional fallback; `gdigrab` only reached ~31 fps.) Release x64 build:
   (`cmake -S . -B build_x64 -A x64`, `cmake --build build_x64 --config Release --target Gravity-Simulator`).
   Fresh builds copy `sansation.ttf` + `resources/shaders` next to the exe automatically.
 - **Before capture:** back up/reset `%APPDATA%/Gravity-Simulator/options.json` and `settings.txt`. Options persist across
