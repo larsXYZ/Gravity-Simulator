@@ -154,7 +154,7 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 		lbl->getRenderer()->setTextColor(sf::Color::Black);
 	};
 
-	// --- Row 1: search, type filter, life filter, quick checkboxes ----------
+	// --- Single control row: search, type filter, life filter, count -------
 	searchBox = tgui::EditBox::create();
 	searchBox->setPosition(10, 8);
 	searchBox->setSize(168, 24);
@@ -195,35 +195,18 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 	});
 	panel->add(lifeFilter);
 
-	// --- Row 2: result count, actions ---------------------------------------
+	// Result count sits at the top right, right-aligned so it follows panel resizes.
 	countLabel = tgui::Label::create();
-	styleLabel(countLabel, "Showing 0 / 0", 10, 41, 11);
+	styleLabel(countLabel, "Showing 0 / 0", 446, 12, 11);
+	countLabel->setSize("100% - 456", 16);
+	countLabel->setHorizontalAlignment(tgui::HorizontalAlignment::Right);
+	countLabel->setVerticalAlignment(tgui::VerticalAlignment::Center);
 	panel->add(countLabel);
-
-	focusButton = tgui::Button::create("Focus");
-	focusButton->setPosition(468, 37);
-	focusButton->setSize(60, 24);
-	focusButton->setTextSize(12);
-	focusButton->onPress([this]() {
-		if (selected_id >= 0)
-			pendingFocusId = selected_id;
-	});
-	panel->add(focusButton);
-
-	infoButton = tgui::Button::create("Info");
-	infoButton->setPosition(532, 37);
-	infoButton->setSize(68, 24);
-	infoButton->setTextSize(12);
-	infoButton->onPress([this]() {
-		if (selected_id >= 0)
-			pendingInfoId = selected_id;
-	});
-	panel->add(infoButton);
 
 	// --- Table ---------------------------------------------------------------
 	listView = tgui::ListView::create();
-	listView->setPosition(10, 68);
-	listView->setSize("100% - 20", "100% - 78");
+	listView->setPosition(10, 40);
+	listView->setSize("100% - 20", "100% - 50");
 	listView->setAutoScroll(false);
 	listView->setTextSize(11);
 	listView->setHeaderTextSize(11);

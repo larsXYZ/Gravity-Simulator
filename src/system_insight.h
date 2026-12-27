@@ -14,7 +14,7 @@ class CelestialBody;
 
 // "System Insight" panel: a live, sortable, filterable table of every body in
 // the simulation. Double-clicking a row pans the view to that body and opens
-// the existing Object Info panel; Focus pans the view and Info opens the panel.
+// the existing Object Info panel.
 class SystemInsight
 {
 public:
@@ -91,8 +91,6 @@ private:
 	tgui::ComboBox::Ptr typeFilter;
 	tgui::ComboBox::Ptr lifeFilter;
 	tgui::Label::Ptr countLabel;
-	tgui::Button::Ptr focusButton;
-	tgui::Button::Ptr infoButton;
 	tgui::ListView::Ptr listView;
 
 	SortKey sortKey{ SortKey::Mass };
