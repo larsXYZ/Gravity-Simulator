@@ -1,6 +1,7 @@
 # Gravity Simulator v1.4 — Release Trailer Plan
 
-Status: **IN PROGRESS — scene planning locked; first-pass footage collection started** (2026-12-27, branch `feature/v1.4-release`).
+Status: **LOOK REVIEW READY — storyboard presentation with scene screenshots; proper footage capture awaits approval** (2026-12-27, branch `feature/v1.4-release`).
+Review deck: `trailer/storyboard/Gravity-Simulator-v1.4-storyboard.pptx` (+ `.pdf`; built by `trailer/make_storyboard.py` from `trailer/captures/storyboard/*.png`). Includes new **ship landing on a moon** shot (Jove gas giant + Luna moon, `scenarios/trailer_moon_landing.json`).
 Reference: 2016 trailer <https://youtu.be/2ksVjpxY5mI> — same project, ten years later (same sansation font, black
 space, new glow/life). Full-HD capture target: **1920x1080 @ 60 fps** (primary monitor is 1920x1080).
 
@@ -37,8 +38,9 @@ space, new glow/life). Full-HD capture target: **1920x1080 @ 60 fps** (primary m
 7. **Physics & stellar evolution showcase** — collisions/heat/explosions with bloom, black holes, proto-systems,
    magnetar **10x magnetic Roche limit** tearing worlds apart from afar (purple ring), slow-cooling white dwarfs /
    pulsars whose habitable zone persists (shown via Habitability/Temperature layers, never rings).
-8. **Player ship** — glides down and **lands on a rocky world** when slow enough (rides the planet, Up to take off);
-   fast contacts keep the shield blast dynamic; tractor/grapple/energy-cannon/trajectory tools.
+8. **Player ship** — glides down and **lands on a moon/rocky world** when slow enough (new agreed shot: ship landing on
+   moon **Luna** beside gas giant **Jove**; HUD-off beauty look plus HUD-on alt with bottom-center tool text); rides
+   the surface, Up to take off; fast contacts keep the shield blast dynamic; tractor/grapple/energy-cannon/trajectory tools.
 9. **Warm worlds radiate** — large warm gas giants/terrestrials contribute to heat/habitability fields (habitable
    pockets around warm giants); layers reflect it continuously.
 10. **Save states + polish** — F5 "State saved"/F7 load beat, clean launcher/end card v1.4 violet, clear/reset icon,
@@ -57,7 +59,7 @@ scenarios (`scenarios/trailer_*.json`) created via gameplay + UDP `DUMP`/hand-tu
 | `trailer_colony.json` | Colony ship transfer: source Global civ level 5 launching a slow curved Lambert arc around the star to a target world; arrival lights up colony + civ links + ticker | Hand-author or reuse `scenarios/colonization_test.json` variant (Homeworld Global + Targetia/Primordia/Outpost/Farpoint); frame so arc + star + target world visible; run at timestep 10-50 with layer Trails optional; capture long arc take then cut/ramp | Scenario with known geometry; long-take recorder; optional trail layer |
 | `trailer_generate_live.json` | Generate System drag preview -> release -> system appears orbiting cleanly | Live UI: select `Generate system (H)` (click tool list or hotkey), drag from empty space to suitable radius, hold for preview (star mass/planets/habitable world labels), release; then zoom out slowly | SendInput mouse drag macro; fixed screen coords; camera zoom helper |
 | `trailer_remnant.json` / `trailer_magnetar.json` | Slow-cooling white dwarf/pulsar with Habitability/Temperature layer persisting around it; magnetar with huge purple magnetic Roche field shredding asteroids/rocky worlds into particles/explosion bloom | Author temp scenarios via UDP `ADD`/JSON: WD/NS + terrestrial at HZ distance; magnetar mass 600 + cluster of small rocky/asteroid bodies at 60-120u inside 10x zone; camera close on magnetar; capture slow-motion/shredding; enable Habitability/Temperature for remnant shot | Scenario builder via UDP/JSON; selection/preview ring screenshot if needed |
-| `trailer_landing.json` | Player ship slowly touches down on a rocky/terrestrial world, sits/rides surface, takes off; optional fast pass shield blast | Scenario with rocky world + moving/stationary ship; select Spawn ship (S) and click world/world vicinity; let gravity/slow approach land (relative speed <= 0.5), capture touchdown + Up takeoff; separate fast-pass take: stationary ship + fast rocky body sweeping shield radius -> planet explodes/shield glow; HUD minimal or off | Spawn ship click macro; slow/fast scenario pairs; `STEP`/tab timing; screenshot verification |
+| `trailer_landing.json` / `trailer_moon_landing.json` | Player ship slowly touches down on a moon/rocky world, sits/rides surface, takes off; optional fast pass shield blast | **New agreed shot:** moon landing on **Luna** (large terrestrial moon, mass 95) beside warm gas giant **Jove**; select Spawn ship (S), click left side of Luna, let landing snap, capture HUD-off beauty still/clip + HUD-on alt with bottom-center tool text. `trailer_landing.json` remains rocky-world lander; separate fast-pass take: stationary ship + fast rocky body sweeping shield radius -> shield blast/planet explosion | Spawn ship click macro; `trailer_moon_landing.json`; slow/fast scenario pairs; `STEP`/timing; screenshot verification |
 | `trailer_collision.json` | Collision/explosion/heat + bloom montage beat | Proto-system (G) or two bodies on collision course via UDP `ADD`/scenario; capture impact + explosion + dust bloom; 0.5x edit speed ramp planned | Scenario with timed impact; close camera |
 | `trailer_layers_*.mkv` | Layer rhythm: same system, hard-cut flashes of Gravity Potential, Temperature, Gravity Vectors, Habitability, Trails, Life, indicator line updates, density pop | Load hero/life system, fix camera; toggle each layer via `KEY F2/F3/F6/F10/F8/F4` or UDP `SET layer_*`; record 2-4 s per layer sequentially + combined; keep GUI on for layer indicator; maybe show density 25->100 pop on one layer | Layer toggle runner; camera fixed; restore options |
 | `trailer_insight.mkv` | System Insight + Object Info + save beat | Load evolved hero system; `F9` open Insight; click Type/Life filter or search; header click re-sort; single-click row connector; double-click world -> camera jump + Object Info (educational description, aligned rows, connector); `F5` save flash / `F7` load flash | Click/double-click macros on known rows/headers; window size 1920x1080 coordinates; save backup/restore |
@@ -68,7 +70,7 @@ scenarios (`scenarios/trailer_*.json`) created via gameplay + UDP `DUMP`/hand-tu
 | Time | Scene asset / shot | Action | Header |
 |---|---|---|---|
 | 0:00-0:05 | `trailer_hero_system` + Temperature layer | Cold open: lone habitable world in black; Temperature layer fades around it; life ring pulses softly | **Living Worlds** |
-| 0:05-0:12 | Physics montage: `trailer_collision`, `magnetar`, `trailer_remnant`, `trailer_landing` | Hard quick cuts on beats: proto/collision explosion + bloom; black-hole disc; magnetar purple field shredding a world; white dwarf/pulsar with habitable zone (Temperature/Habitability layer); ship touching down on a rocky world | **Physics & Stellar Evolution** |
+| 0:05-0:12 | Physics montage: `trailer_collision`, `magnetar`, `trailer_remnant`, `trailer_moon_landing` | Hard quick cuts on beats: proto/collision explosion + bloom; black-hole disc; magnetar purple field shredding a world; white dwarf/pulsar with habitable zone (Temperature/Habitability layer); player ship touching down on moon **Luna** beside gas giant Jove (HUD-off; HUD-on alt available) | **Physics & Stellar Evolution** |
 | 0:12-0:20 | `trailer_generate_live` | `H` drag preview circle/labels -> release -> star, habitable world, planets, moons, asteroid belt, dust appear; slow zoom-out | **Generate System** |
 | 0:20-0:31 | `trailer_early_life` -> `trailer_life_evolved` | Life timelapse: push-in on habitable world; life rings/cities/stations grow; ticker rows slide in; speed-ramped | **Life & Civilizations** |
 | 0:31-0:42 | `trailer_colony` | Colony ship leaves source world and follows a slow gravity-curved transfer arc around the star; arrives at target world; colony lights up + civ connection lines + ticker; optional 0.5x speed ramp | **Colony Ships** |
@@ -127,7 +129,8 @@ habitable world + Temperature -> Generate System -> life timelapse -> colony shi
 - [ ] Release x64 build ready; `options.json`/`settings.txt` backed up; fullscreen ddagrab + director tested
 - [ ] Scaffolding: `trailer/director.py` UDP/input/recorder, scene builders, manifest, end-card generator
 - [ ] Scenes saved: hero system, early/evolved life, colony, remnant, magnetar, landing, collision, layer takes
-- [ ] First-pass raw takes collected at 1920x1080@60: S01 cold open, S02 physics montage (collision/BH/magnetar/remnant HZ/landing), S03 Generate System drag, S04 life timelapse, S05 colony ship arc + colony, S06 six-layer rhythm + indicator, S07 System Insight + Object Info + connector + F5/F7, S08 climax wide
+- [ ] Review storyboard presentation with screenshots (`trailer/storyboard/Gravity-Simulator-v1.4-storyboard.pptx`/`.pdf`) — pending approval
+- [ ] First-pass raw takes collected at 1920x1080@60: S01 cold open, S02 physics montage (collision/BH/magnetar/remnant HZ/ship landing on moon), S03 Generate System drag, S04 life timelapse, S05 colony ship arc + colony, S06 six-layer rhythm + indicator, S07 System Insight + Object Info + connector + F5/F7, S08 climax wide
 - [ ] Review stills / retake weak shots
 - [ ] End card + simple feature headers + audio + edit; exports 1080p60 primary, 9:16 short, README loop, thumbnail, optional SRT
 - [ ] Release links/date/README trailer section
