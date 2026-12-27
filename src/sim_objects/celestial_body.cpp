@@ -173,6 +173,33 @@ bool CelestialBody::isCompactRemnant() const noexcept
 	}
 }
 
+void CelestialBody::setType(BodyType t) noexcept
+{
+	planetType = t;
+	// Keep density and radius consistent with the assigned type. Callers such as
+	// save loading and UDP type overrides set the type directly without going
+	// through updateRadiAndType(), and remnants need their compact-remnant
+	// density for cooling, luminosity and habitable-zone calculations.
+	updateVisualProperties();
+	updateRadius();
+}
+
+bool CelestialBody::hasGoldilocksZone() const noexcept
+{
+	// Thermal emitters with a meaningful habitable zone. Black holes are
+	// non-thermal and worlds are not heat sources, so they are excluded.
+	switch (planetType)
+	{
+	case STAR:
+	case BROWNDWARF:
+	case WHITEDWARF:
+	case NEUTRONSTAR:
+		return true;
+	default:
+		return false;
+	}
+}
+
 std::string CelestialBody::getFlavorTextLife() const
 {
 	std::string baseText = "";
@@ -273,7 +300,20 @@ double CelestialBody::thermalEnergy() const noexcept
 void CelestialBody::coolDown(int t) noexcept
 {
 	// Thermal radiation loss (Stefan-Boltzmann law)
-	tEnergy -= calculate_cooling(getTemp(), radius, t);
+	double cooling = calculate_cooling(getTemp(), radius, t);
+
+	// Compact remnants (white dwarfs and neutron stars, including pulsar and
+	// magnetar subtypes which share the NEUTRONSTAR type) have a much larger
+	// heat reservoir than the toy single-temperature capacity. Slow their
+	// radiative cooling by REMNANT_COOLING_SLOWDOWN so T(t) = T0 * exp(-t/tau)
+	// has an hours-long time constant (WD600 ~18.1 h, NS600 ~22.3 h at 1x)
+	// instead of freezing worlds within minutes. No artificial temperature
+	// floor is applied: the remnant keeps cooling and its habitable zone
+	// shrinks slowly with it. Stars, brown dwarfs and planets are unchanged.
+	if (planetType == WHITEDWARF || planetType == NEUTRONSTAR)
+		cooling /= REMNANT_COOLING_SLOWDOWN;
+
+	tEnergy -= cooling;
 	
 	// Add energy from fusion
 	tEnergy += t * fusionEnergy();
@@ -385,11 +425,15 @@ void CelestialBody::updateRadiAndType() noexcept
 	updateRadius();
 }
 
-void CelestialBody::initializeRemnantTemperature() noexcept
+void CelestialBody::initializeRemnantTemperature(bool force) noexcept
 {
-	if (planetType == WHITEDWARF && getTemp() < 1.0)
+	// force=true seeds remnants created via type overrides (e.g. UDP ADD with
+	// a mass that initially classified as STAR or BROWNDWARF, where getTemp()
+	// is already non-zero); force=false only fills uninitialised (near-zero)
+	// temperatures and preserves cooled states loaded from saves.
+	if (planetType == WHITEDWARF && (force || getTemp() < 1.0))
 		setTemp(INITIAL_TEMP_WHITEDWARF);
-	else if (planetType == NEUTRONSTAR && getTemp() < 1.0)
+	else if (planetType == NEUTRONSTAR && (force || getTemp() < 1.0))
 		setTemp(INITIAL_TEMP_NEUTRONSTAR);
 }
 
@@ -999,7 +1043,16 @@ std::string convertDoubleToString(double number)
 
 CelestialBody::GoldilockInfo CelestialBody::getGoldilockInfo() const noexcept
 {
-	const auto goldilock_inner_rad = (tempConstTwo * getRadius() * getRadius() * getTemp()) / inner_goldi_temp;
-	const auto goldilock_outer_rad = (tempConstTwo * getRadius() * getRadius() * getTemp()) / outer_goldi_temp;
+	const double radius = getRadius();
+	const double temp = getTemp();
+	if (!std::isfinite(radius) || !(radius > 0.0) ||
+		!std::isfinite(temp) || !(temp > 0.0))
+		return { 0.0, 0.0 };
+
+	const auto goldilock_inner_rad = (tempConstTwo * radius * radius * temp) / inner_goldi_temp;
+	const auto goldilock_outer_rad = (tempConstTwo * radius * radius * temp) / outer_goldi_temp;
+	if (!std::isfinite(goldilock_inner_rad) || !std::isfinite(goldilock_outer_rad) ||
+		!(goldilock_inner_rad > 0.0) || !(goldilock_outer_rad > goldilock_inner_rad))
+		return { 0.0, 0.0 };
 	return { goldilock_inner_rad, goldilock_outer_rad };
 }

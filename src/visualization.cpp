@@ -135,8 +135,10 @@ namespace
 
 	constexpr double kTempMinK = 20.0;
 	constexpr double kTempMaxK = 50000.0;
-	constexpr double kHabitableColdK = 273.15; // matches inner/outer goldilocks constants
-	constexpr double kHabitableWarmK = 323.15;
+	// Habitable band endpoints shared with the goldilocks zone / HZ rings:
+	// outer_goldi_temp = 223.15 K (cold edge), inner_goldi_temp = 323.15 K (warm edge).
+	constexpr double kHabitableColdK = outer_goldi_temp;
+	constexpr double kHabitableWarmK = inner_goldi_temp;
 
 	float temperatureToNormalized(double kelvin)
 	{
@@ -155,8 +157,8 @@ namespace
 				{ 45.0,             sf::Color(18, 36, 96) },     // cold blue
 				{ 90.0,             sf::Color(28, 86, 168) },    // blue
 				{ 160.0,            sf::Color(36, 150, 200) },   // cyan-blue
-				{ 230.0,            sf::Color(46, 205, 170) },   // cyan-green
-				{ kHabitableColdK,  sf::Color(70, 228, 100) },   // habitable edge
+				{ 195.0,            sf::Color(46, 205, 170) },   // cyan-green (below cold edge)
+				{ kHabitableColdK,  sf::Color(70, 228, 100) },   // habitable edge (223.15 K)
 				{ 298.0,            sf::Color(160, 255, 90) },   // habitable core (bright lime)
 				{ kHabitableWarmK,  sf::Color(245, 235, 90) },   // habitable edge (yellow)
 				{ 450.0,            sf::Color(255, 165, 50) },   // orange

@@ -56,6 +56,15 @@ const double MAGNETAR_GLOW_SIZE_MULT = 1.5;
 const double INITIAL_TEMP_WHITEDWARF = 25000.0;
 const double INITIAL_TEMP_NEUTRONSTAR = 500000.0;
 
+//COMPACT REMNANT COOLING SLOWDOWN
+// Radiative cooling is divided by this factor for WHITEDWARF and NEUTRONSTAR
+// (pulsar/magnetar subtypes share NEUTRONSTAR), modelling their large thermal
+// reservoir. There is no minimum-temperature floor: T(t) = T0 * exp(-t / tau)
+// with tau = slowdown * m / (SBconst * r^2) — about 18.1 h for WD600 and 22.3 h
+// for NS600 at 1x (timestep 10, 60 fps = 600 sim units/s). Stars, brown dwarfs
+// and worlds keep their original cooling rate.
+const double REMNANT_COOLING_SLOWDOWN = 400.0;
+
 //EVOLVED TYPE HEAT MULTIPLIERS
 const double HEAT_BROWNDWARF_MULT = 0.15;
 //EVOLVED TYPE DENSITIES

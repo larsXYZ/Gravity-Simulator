@@ -197,7 +197,10 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
                 return "ERR unknown type";
             p.setType(type);
             p.updateRadiAndType();
-            p.initializeRemnantTemperature();
+            // Force-seed remnant temperatures: masses that initially classify as
+            // STAR/BROWNDWARF already have a non-zero temperature, which the
+            // conditional (<1 K) initialization would leave unchanged.
+            p.initializeRemnantTemperature(true);
 
             // Optional subtype: ADD <x> <y> <xv> <yv> <mass> <TYPE> [SUBTYPE]
             std::string subTypeName;

@@ -14,7 +14,7 @@ private:
 	std::string name = generate_name();
 
 	//PHYSICAL
-	BodyType planetType;
+	BodyType planetType = ROCKY;
 
 		//ATMOSPHERE
 	double atmoCur = 0;
@@ -80,6 +80,7 @@ public:
 	[[nodiscard]] const Life& getLife() const noexcept { return life; }
 	[[nodiscard]] double getSupportedBiomass() const noexcept { return supportedBiomass; }
 	[[nodiscard]] GoldilockInfo getGoldilockInfo() const noexcept;
+	[[nodiscard]] bool hasGoldilocksZone() const noexcept;
 	[[nodiscard]] double getFuel() const noexcept { return fuel; }
 	[[nodiscard]] double maxFuel() const noexcept;
 	[[nodiscard]] double fuelFraction() const noexcept;
@@ -97,7 +98,7 @@ public:
 	void setLifeLevel(lType level) noexcept { life.setLifeLevel(level); }
 	void setFuel(double f) noexcept { fuel = f; }
 	void setSubType(StellarSubType st) noexcept { subType = st; }
-	void setType(BodyType t) noexcept { planetType = t; }
+	void setType(BodyType t) noexcept;
 
 	// Type classification helpers
 	[[nodiscard]] bool isMainSequenceStar() const noexcept { return planetType == STAR; }
@@ -119,7 +120,7 @@ public:
 	void clearIgnores() noexcept { ignore_ids.clear(); }
 	void becomeAbsorbedBy(CelestialBody& absorbing_planet);
 	void updateRadiAndType() noexcept;
-	void initializeRemnantTemperature() noexcept;
+	void initializeRemnantTemperature(bool force = false) noexcept;
 	void resetAttractorMeasure() noexcept { strongestAttractorStrength = 0; }
 	void incMass(double m) noexcept;
 	void collision(const CelestialBody& p);
