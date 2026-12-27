@@ -712,9 +712,11 @@ namespace
 	//
 	// Keeps a separate per-body world-space polyline for every body currently
 	// in the scene (the selected-object dotted trail in Space::trail is left
-	// untouched). One point is appended per simulation iteration while the sim
-	// advances; nothing is appended while paused. Histories are seeded from the
-	// body's current position, pruned when ids disappear, and discarded when
+	// untouched). Points are appended at a fixed angular step around each
+	// body's strongest attractor (~1 degree per segment), so long orbital
+	// histories stay smooth regardless of orbit size or timestep; nothing is
+	// appended while paused. Histories are seeded from the body's current
+	// position, pruned when ids disappear, and discarded when
 	// Space::getSimEpoch() changes (reset/load).
 	class TrailsLayer final : public IVisualizationLayer
 	{
@@ -810,8 +812,18 @@ namespace
 				const sf::Vector2f pos = p.getPosition();
 				const float dx = pos.x - t.lastPoint.x;
 				const float dy = pos.y - t.lastPoint.y;
-				// Skip duplicate/jitter points when the body is stationary.
-				if (dx * dx + dy * dy > kTrailMinStep * kTrailMinStep)
+
+				// Record a point once the body has swept ~1 degree around its
+				// attractor. This keeps segments smooth and lets trails span many
+				// orbits without exploding on fast inner orbits or tiny moons.
+				float stepThreshold = kTrailMinStep;
+				if (const Planet* attractor = ctx.space.findPlanetPtr(p.getStrongestAttractorId()))
+				{
+					const float orbitR = std::hypot(pos.x - attractor->getx(), pos.y - attractor->gety());
+					if (orbitR > 1.0f)
+						stepThreshold = std::max(stepThreshold, orbitR * kTrailAngleStep);
+				}
+				if (dx * dx + dy * dy > stepThreshold * stepThreshold)
 				{
 					t.points.push_back(pos);
 					t.lastPoint = pos;
@@ -839,7 +851,7 @@ namespace
 			(void)width;
 			drawText(window, font, "Trails", 12, sf::Color::White,
 				topLeft.x + 10.0f, topLeft.y + 6.0f);
-			drawText(window, font, "All bodies", 10, sf::Color(210, 210, 210),
+			drawText(window, font, "Long orbital trails, all bodies", 10, sf::Color(210, 210, 210),
 				topLeft.x + 10.0f, topLeft.y + 20.0f);
 		}
 
@@ -851,10 +863,12 @@ namespace
 			sf::Color color{ 220, 220, 225 };
 		};
 
-		static constexpr int kTrailPointBudget = 12000; // total points across all bodies
-		static constexpr size_t kTrailMinPoints = 64;
-		static constexpr size_t kTrailMaxPoints = 400;
+		static constexpr int kTrailPointBudget = 60000; // total points across all bodies
+		static constexpr size_t kTrailMinPoints = 128;
+		static constexpr size_t kTrailMaxPoints = 6000;
 		static constexpr float kTrailMinStep = 0.01f;
+		// ~1 degree of orbit per trail segment (2*pi/360).
+		static constexpr float kTrailAngleStep = 0.0174533f;
 
 		static sf::Color trailColorForBody(const Planet& p)
 		{
@@ -914,7 +928,7 @@ namespace
 				auto alphaAt = [denom](size_t i)
 				{
 					const float f = static_cast<float>(i) / denom;
-					return static_cast<sf::Uint8>(std::lround(200.0f * std::pow(f, 1.5f)));
+					return static_cast<sf::Uint8>(std::lround(200.0f * std::pow(f, 0.65f)));
 				};
 				for (size_t i = 0; i + 1 < n; ++i)
 				{
