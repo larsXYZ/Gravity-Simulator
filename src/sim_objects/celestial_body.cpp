@@ -197,7 +197,11 @@ bool CelestialBody::emitsHeat() const noexcept
 	case BLACKHOLE:
 		return true;
 	default:
-		return false;
+		// Warm/large worlds radiate too: luminosity scales with r^2 * T, so a
+		// warm gas giant or heated terrestrial world contributes to the shared
+		// heat field (and thus Temperature/Habitability layers and particle heat)
+		// while cold small worlds contribute negligibly. Zero-temp worlds emit nothing.
+		return getTemp() > 0.0 && getRadius() > 0.0;
 	}
 }
 
