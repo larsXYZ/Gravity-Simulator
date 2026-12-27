@@ -205,7 +205,6 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 	sortBox->setTextSize(12);
 	for (const char* name : { "Name", "Type", "Mass", "Radius", "Temperature", "Speed", "Life", "ID" })
 		sortBox->addItem(name);
-	sortBox->setSelectedItemByIndex(0);
 	sortBox->onItemSelect([this](int index) { onSortBoxSelected(index); });
 	panel->add(sortBox);
 
@@ -275,7 +274,8 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 	listView->onHeaderClick([this](int column) { onHeaderClicked(column); });
 	panel->add(listView);
 
-	updateHeaders();
+	// Reflect the default sort (Mass, descending) in the dropdown, order button and headers.
+	syncSortControls();
 }
 
 SystemInsight::SortKey SystemInsight::sortKeyForColumn(int column) const

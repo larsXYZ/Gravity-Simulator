@@ -94,8 +94,8 @@ private:
 	tgui::Button::Ptr infoButton;
 	tgui::ListView::Ptr listView;
 
-	SortKey sortKey{ SortKey::Name };
-	bool ascending{ true };
+	SortKey sortKey{ SortKey::Mass };
+	bool ascending{ false };
 	bool syncingControls{ false };
 	bool rebuilding{ false };
 	bool dirty{ true };

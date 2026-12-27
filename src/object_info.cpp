@@ -1,10 +1,21 @@
 #include "object_info.h"
 
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 #include "Space.h"
 #include "roche_limit.h"
 #include <iomanip>
+#include <limits>
 #include <sstream>
+
+namespace
+{
+	constexpr float kInfoTextPadding = 6.0f;
+	constexpr float kInfoMinContentWidth = 120.0f; // keeps the "Object Info" title bar readable
+	constexpr float kInfoMaxContentWidth = 420.0f; // long flavour text wraps instead of widening the window
+	constexpr float kInfoBottomMargin = 78.0f;     // clears the 3-row event ticker (top edge at 100% - 64)
+}
 
 // Helper for double to string with precision
 static std::string d2s(double d, int precision = 2) {
@@ -66,8 +77,8 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 	gui.add(m_infoWindow);
 
 	m_infoLabel = tgui::Label::create();
-	m_infoLabel->setPosition(5, 5);
-	m_infoLabel->setSize("100% - 10", "100% - 10");
+	m_infoLabel->setPosition(kInfoTextPadding, kInfoTextPadding);
+	m_infoLabel->setAutoSize(true); // label size follows the text so the window can hug it
 	m_infoLabel->setTextSize(13);
 	m_infoLabel->getRenderer()->setTextColor(sf::Color::Black);
 	m_infoWindow->add(m_infoLabel);
@@ -352,14 +363,33 @@ void ObjectInfo::update_info_text()
 		info += "\n" + target->getLife().getTypeString() + "\n" + target->getFlavorTextLife();
 	}
 
+	// Measure the natural (unwrapped) text size, then wrap long lines at the max width.
+	m_infoLabel->setMaximumTextWidth(0);
 	m_infoLabel->setText(info);
+	sf::Vector2f labelSize = m_infoLabel->getSize();
+	if (labelSize.x > kInfoMaxContentWidth)
+	{
+		m_infoLabel->setMaximumTextWidth(kInfoMaxContentWidth);
+		m_infoLabel->setText(info);
+		labelSize = m_infoLabel->getSize();
+	}
 
-	// Count newlines to determine height
-	int lines = 1;
-	for (char c : info) if (c == '\n') lines++;
-	float lineHeight = m_infoLabel->getTextSize() * 1.4f;
-	float contentHeight = std::max(32.0f, lines * lineHeight + 15.0f);
-	m_infoWindow->setSize(200, contentHeight + 50);
+	// Compact client area: hug the label with a small padding; min width keeps the title bar usable.
+	const float clientWidth = std::max(labelSize.x, kInfoMinContentWidth) + 2.0f * kInfoTextPadding;
+	const float clientHeight = labelSize.y + 2.0f * kInfoTextPadding;
+	const sf::Vector2f desiredClientSize(clientWidth, clientHeight);
+
+	// Only resize/re-anchor when the content size changes, so dragging the window stays possible.
+	const sf::Vector2f currentClientSize = m_infoWindow->getClientSize();
+	if (std::abs(currentClientSize.x - desiredClientSize.x) > 0.01f ||
+		std::abs(currentClientSize.y - desiredClientSize.y) > 0.01f)
+	{
+		m_infoWindow->setClientSize(tgui::Vector2f(desiredClientSize.x, desiredClientSize.y));
+		// Anchor bottom-left above the event ticker; layout expression keeps it pinned on window resize.
+		const int bottomOffset = static_cast<int>(std::lround(kInfoBottomMargin + m_infoWindow->getSize().y));
+		const std::string yExpr = "100% - " + std::to_string(bottomOffset);
+		m_infoWindow->setPosition(5.0f, tgui::Layout(tgui::String(yExpr)));
+	}
 	m_infoWindow->setVisible(true);
 }
 
@@ -440,5 +470,48 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 		middle.setPosition(target->getx() + dist * cos(angleb),
 			target->gety() + dist * sin(angleb));
 		window.draw(middle);
+	}
+
+	// Thin connector line from the closest corner of the Object Info window to
+	// the selected body. Drawn in pixel space under the TGUI window (gui.draw
+	// happens later), so the window itself naturally occludes the line if needed.
+	if (m_infoWindow && m_infoWindow->isVisible())
+	{
+		const sf::Vector2f winPos = m_infoWindow->getAbsolutePosition();
+		const sf::Vector2f winSize = m_infoWindow->getSize();
+		const sf::Vector2i objectPx = window.mapCoordsToPixel(sf::Vector2f(target->getx(), target->gety()), window.getView());
+		const sf::Vector2f objectScreen(static_cast<float>(objectPx.x), static_cast<float>(objectPx.y));
+
+		const sf::Vector2f corners[4] = {
+			winPos,
+			{ winPos.x + winSize.x, winPos.y },
+			{ winPos.x, winPos.y + winSize.y },
+			{ winPos.x + winSize.x, winPos.y + winSize.y }
+		};
+		sf::Vector2f closest = corners[0];
+		float bestDistSq = std::numeric_limits<float>::max();
+		for (const auto& corner : corners)
+		{
+			const sf::Vector2f d = corner - objectScreen;
+			const float distSq = d.x * d.x + d.y * d.y;
+			if (distSq < bestDistSq)
+			{
+				bestDistSq = distSq;
+				closest = corner;
+			}
+		}
+
+		const sf::Color lineColor(0, 255, 255, 105); // faint cyan, matches selection indicator
+		sf::VertexArray line(sf::PrimitiveType::Lines, 2);
+		line[0] = sf::Vertex(closest, lineColor);
+		line[1] = sf::Vertex(objectScreen, lineColor);
+
+		// Use an explicit pixel-space view sized to the current window so the line
+		// stays accurate after the window has been resized (default view can be stale).
+		const sf::View previousView = window.getView();
+		const sf::Vector2u windowSize = window.getSize();
+		window.setView(sf::View(sf::FloatRect(0.0f, 0.0f, static_cast<float>(windowSize.x), static_cast<float>(windowSize.y))));
+		window.draw(line);
+		window.setView(previousView);
 	}
 }
