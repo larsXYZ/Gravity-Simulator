@@ -1793,22 +1793,54 @@ void Space::removeSmoke(int ind)
 
 void Space::full_reset(sf::View& view, const sf::RenderWindow& window)
 {
+	// Full scene cleanup: bodies, effects/particles, all civilization state
+	// (colonies, ships, life events/ticker, defensive missiles), selection/trackers
+	// and transient spaceship tool state.
 	planets.clear();
 	pending_planets.clear();
 	explosions.clear();
 	starshine_fades.clear();
 	particles->clear();
 	trail.clear();
+	missiles.clear();
 	life_events.clear();
 	life_snapshots.clear();
 	life_event_cooldown.clear();
 	colony_ships.clear();
 	colony_launch_cooldown.clear();
+	hot_planets.clear();
+	accelerations.clear();
 	bound = Bound();
+	total_mass = 0.0;
+	hovered_event = -1;
+	for (int i = 0; i < 3; ++i)
+	{
+		event_shown[i].clear();
+		if (eventLabels[i])
+		{
+			eventLabels[i]->setText("");
+			eventLabels[i]->setVisible(false);
+		}
+	}
 
 	view.setCenter(0, 0);
 	view.setSize(window.getSize().x, window.getSize().y);
 	ship.destroy();
+	// SpaceShip::destroy clears alive/landing state; also clear transient tool/
+	// projectile/shield state so a fresh scene starts completely clean.
+	ship.projectiles.clear();
+	ship.tug_active = false;
+	ship.tug_target_id = -1;
+	ship.grapple.flying = false;
+	ship.charge_level = 0.0;
+	ship.is_charging = false;
+	ship.shoot_cooldown = 0;
+	ship.shield_active_timer = 0.0f;
+	ship.shield_energy = SHIELD_MAX_ENERGY;
+	ship.shield_recovery_pause_timer = 0;
+	object_info.deactivate();
+	object_tracker.deactivate();
+	system_insight.clear_selection();
 	iteration = 0;
 	curr_time = 0.0;
 	++sim_epoch;
@@ -3500,11 +3532,49 @@ void Space::initSetup()
 			irt.draw(bar);
 		}
 		setupBottomRightIconButton(insightButton, insightButtonTexture, irt);
-		insightButton->setPosition("100% - 101", "100% - 33");
+		// Edit button starts hidden, so default to the compact 3-icon layout
+		// (clear, insight, options); runsim regroups when the edit pencil appears.
+		insightButton->setPosition("100% - 68", "100% - 33");
 		insightButton->onPress([this]() {
 			config.system_insight = !config.system_insight;
 			syncConfigToWidgets();
 		});
+	}
+
+	// Procedurally generate a trash-can icon for the clear-scene/reset button.
+	// Same 32x32 canvas / ~24x24 centered ink box as the other bottom-right icons.
+	{
+		sf::RenderTexture crt;
+		crt.create(32, 32);
+		crt.clear(sf::Color::Transparent);
+		const sf::Color iconCol(200, 200, 200);
+
+		sf::RectangleShape handle(sf::Vector2f(6.0f, 2.5f));
+		handle.setPosition(13.0f, 4.5f);
+		handle.setFillColor(iconCol);
+		crt.draw(handle);
+
+		sf::RectangleShape lid(sf::Vector2f(20.0f, 3.0f));
+		lid.setPosition(6.0f, 7.0f);
+		lid.setFillColor(iconCol);
+		crt.draw(lid);
+
+		sf::RectangleShape body(sf::Vector2f(14.0f, 16.5f));
+		body.setPosition(9.0f, 11.5f);
+		body.setFillColor(iconCol);
+		crt.draw(body);
+
+		for (int i = 0; i < 3; ++i)
+		{
+			sf::RectangleShape slot(sf::Vector2f(2.0f, 11.0f));
+			slot.setPosition(11.5f + i * 3.5f, 14.0f);
+			slot.setFillColor(sf::Color::Transparent);
+			crt.draw(slot, sf::BlendNone);
+		}
+
+		setupBottomRightIconButton(clearButton, clearButtonTexture, crt);
+		clearButton->setPosition("100% - 101", "100% - 33");
+		clearButton->onPress([this]() { resetRequested = true; });
 	}
 
 	// Two-column options menu: simulation settings on the left, overlay layers,

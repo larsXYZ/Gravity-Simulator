@@ -95,6 +95,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	optionsMenu->setPosition("50% - 190", "50% - 180");
 	gui.add(optionsButton);
 	gui.add(insightButton);
+	gui.add(clearButton);
 	gui.add(quitDialog);
 
 	// Diagnostics overlay (toast/badge/log window) added after everything else
@@ -120,7 +121,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 	sf::Event event;
 	bool ticker_click_consumed = false;
-	bool editButtonWasVisible = true;
+	bool editButtonWasVisible = false;
 	while (window.isOpen())
 	{
 		timestep = config.paused ? 0.0 : timeStepSlider->getValue();
@@ -234,6 +235,13 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 		flushPlanets();
 
+		if (resetRequested)
+		{
+			resetRequested = false;
+			full_reset(mainView, window);
+			window.setView(mainView);
+		}
+
 		if (udpServer && udpServer->processCommands(*this, mainView, window))
 			syncConfigToWidgets();
 
@@ -249,6 +257,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		{
 			// Group the bottom-right icons together when the middle (edit) button is absent.
 			insightButton->setPosition(editButtonVisible ? "100% - 101" : "100% - 68", "100% - 33");
+			clearButton->setPosition(editButtonVisible ? "100% - 134" : "100% - 101", "100% - 33");
 			editButtonWasVisible = editButtonVisible;
 		}
 		if (diagnostics_ui)
@@ -276,7 +285,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		{
 			const sf::Vector2f optionsPos = optionsButton->getAbsolutePosition();
 			const sf::Vector2f insightPos = insightButton->getAbsolutePosition();
-			float leftmostIconX = std::min(optionsPos.x, insightPos.x);
+			const sf::Vector2f clearPos = clearButton->getAbsolutePosition();
+			float leftmostIconX = std::min({ optionsPos.x, insightPos.x, clearPos.x });
 			if (editButtonVisible)
 				leftmostIconX = std::min(leftmostIconX, editObjectButton->getAbsolutePosition().x);
 			const float iconBottom = optionsPos.y + optionsButton->getSize().y;

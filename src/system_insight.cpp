@@ -129,6 +129,15 @@ void SystemInsight::toggle(Space& space)
 	space.syncConfigToWidgets();
 }
 
+void SystemInsight::clear_selection()
+{
+	selected_id = -1;
+	pendingFocusId = -1;
+	pendingInfoId = -1;
+	if (listView)
+		listView->deselectItems();
+}
+
 void SystemInsight::setup(Space& space, tgui::Gui& gui)
 {
 	m_space = &space;

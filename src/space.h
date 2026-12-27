@@ -145,6 +145,9 @@ private:
 	sf::Texture optionsButtonTexture;
 	tgui::BitmapButton::Ptr insightButton = tgui::BitmapButton::create();
 	sf::Texture insightButtonTexture;
+	tgui::BitmapButton::Ptr clearButton = tgui::BitmapButton::create();
+	sf::Texture clearButtonTexture;
+	bool resetRequested{ false };
 	tgui::CheckBox::Ptr gravityCheckBox = tgui::CheckBox::create("Gravity Enabled");
 	tgui::CheckBox::Ptr heatCheckBox = tgui::CheckBox::create("Heat Enabled");
 	tgui::CheckBox::Ptr gravityLayerCheckBox = tgui::CheckBox::create("Gravity Potential");

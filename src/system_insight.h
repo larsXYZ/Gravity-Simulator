@@ -44,6 +44,9 @@ public:
 
 	int get_selected_id() const { return selected_id; }
 
+	// Clears the selected row/connector line (used when the scene is cleared).
+	void clear_selection();
+
 	// True while the search box has keyboard focus (so hotkeys don't fire while typing).
 	bool is_focused() const;
 
