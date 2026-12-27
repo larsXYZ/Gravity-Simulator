@@ -531,7 +531,7 @@ sf::Color CelestialBody::getShineColor() const noexcept
 void CelestialBody::draw_thermal_shine(sf::RenderTarget& window) const
 {
 	double temp = getTemp();
-	if (temp < 700.0) return;
+	if (!std::isfinite(temp) || temp < 700.0) return;
 
 	sf::Color col = getShineColor();
 
