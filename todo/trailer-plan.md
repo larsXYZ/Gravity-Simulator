@@ -27,7 +27,7 @@ space, new glow/life).
 6. **Save states** — quick F5 “State saved” / F7 restore beat.
 7. **Physics showcase (context)** — collisions, heat/explosions with bloom, black holes, proto-systems, **player ship
    landing on a rocky world** (with shield impact on a fast pass), and **slow-cooling white dwarfs/pulsars whose
-   visible green habitable zone slowly shrinks**.
+   habitable zone persists and slowly shrinks** (shown via the Habitability/Temperature layers, not rings).
 8. **v1.4 end card** — recreated launcher look: dark `#141414`, underlined “ GRAVITY SIMULATOR ”, violet **v1.4**, logo,
    links/QR placeholders.
 
@@ -36,7 +36,7 @@ space, new glow/life).
 | Time | Shot / action | Caption | Why it's here |
 |---|---|---|---|
 | 0:00–0:05 | **Cold open:** lone habitable world in black; Temperature layer fades in around it, life ring pulses | “Every world starts empty.” | Quiet hook + new look |
-| 0:05–0:11 | **Physics montage:** quick cuts — proto-system orbits, collision/explosion + bloom, black-hole disc, slow-cooling white dwarf/pulsar with green HZ ring, player ship touching down on a rocky world | “A universe that runs on real physics.” | Credibility, visual punch |
+| 0:05–0:11 | **Physics montage:** quick cuts — proto-system orbits, collision/explosion + bloom, black-hole disc, slow-cooling white dwarf/pulsar with its habitable zone (Habitability/Temperature layer), player ship touching down on a rocky world | “A universe that runs on real physics.” | Credibility, visual punch |
 | 0:11–0:19 | **Generate System (H):** drag preview → release → star, planets, moons, asteroid belt and dust appear orbiting cleanly; zoom out | “One drag. A whole system.” | Headline toy feature |
 | 0:19–0:30 | **Life timelapse:** push-in on the habitable world; rings/cities grow, ticker rows slide in | “Life emerges. Evolves. Builds cities.” | Emotional core |
 | 0:30–0:41 | **Colony ship:** slow transfer arc curves around the star and reliably reaches its target world; new colony lights up + links appear | “Civilizations cross space under real gravity.” | Most novel simulation payoff |
@@ -68,7 +68,7 @@ space, new glow/life).
 
 - [ ] Release x64 ready; `options.json`/`settings.txt` backed up & reset; OBS + UDP runner tested
 - [ ] Seeds/scenes chosen (`scenarios/colonization_test.json` + dumped generated system snapshots)
-- [ ] S01 cold open, S02 physics montage (incl. slow-cooling remnant HZ + ship landing/shield), S03 Generate System drag, S04 life timelapse, S05 colony ship transfer arc + colony
+- [ ] S01 cold open, S02 physics montage (incl. slow-cooling remnant habitable zone via layer + ship landing/shield), S03 Generate System drag, S04 life timelapse, S05 colony ship transfer arc + colony
 - [ ] S06 layer rhythm (all six layers + indicator line), S07 single-row System Insight + Object Info corner line + F5/F7, S08 climax wide
 - [ ] Music + SFX + captions; S09 end card; exports (60 s, 25 s short, README loop, thumbnail)
 
