@@ -5,10 +5,49 @@
 #include "physics_utils.h"
 #include <iostream>
 
+namespace
+{
+	// Landing tuning. Kept local to the spaceship so no extra global constants are needed.
+	constexpr double kLandingSnapOffset = 3.8;   // Ship centre sits this far above the surface
+	constexpr int kLandingLockFrames = 60;       // Frames controls stay locked after touching down
+	constexpr double kTakeoffBoost = 0.45;       // Outward speed added on take-off (< maxCollisionSpeed 0.5)
+	constexpr double kSegmentEpsilon = 1e-6;
+
+	// Only solid worlds (rocky/terrestrial) under the terrestrial mass limit can be landed on.
+	bool isLandableBody(const Planet& planet)
+	{
+		if (planet.isMarkedForRemoval()) return false;
+		const BodyType type = planet.getType();
+		return (type == ROCKY || type == TERRESTRIAL) && planet.getMass() < TERRESTRIALLIMIT;
+	}
+
+	// Returns the first point where segment [a, b] enters the circle (center, radius).
+	// Used to catch slow approaches that would otherwise tunnel through a small world
+	// in a single large-timestep jump.
+	bool segmentCircleEntry(const sf::Vector2f& a, const sf::Vector2f& b,
+		const sf::Vector2f& center, double radius, sf::Vector2f& outEntry)
+	{
+		const sf::Vector2f d = b - a;
+		const sf::Vector2f f = a - center;
+		const double r2 = radius * radius;
+		const double cCoef = static_cast<double>(f.x) * f.x + static_cast<double>(f.y) * f.y - r2;
+		if (cCoef <= 0.0) return false; // Started on/inside and (if ending outside) is leaving
+		const double aCoef = static_cast<double>(d.x) * d.x + static_cast<double>(d.y) * d.y;
+		if (aCoef < kSegmentEpsilon) return false; // Did not move and is outside
+		const double bCoef = 2.0 * (static_cast<double>(f.x) * d.x + static_cast<double>(f.y) * d.y);
+		const double disc = bCoef * bCoef - 4.0 * aCoef * cCoef;
+		if (disc < 0.0) return false;
+		const double t = (-bCoef - std::sqrt(disc)) / (2.0 * aCoef);
+		if (t < 0.0 || t > 1.0) return false;
+		outEntry = a + d * static_cast<float>(t);
+		return true;
+	}
+}
 
 SpaceShip::SpaceShip(sf::Vector2f p)
 {
 	pos = p;
+	prevPos = p;
 	speed = {0,0};
 	angle = 0;
     angular_velocity = 0;
@@ -20,6 +59,7 @@ SpaceShip::SpaceShip(sf::Vector2f p)
 SpaceShip::SpaceShip()
 {
 	pos = {0,0};
+	prevPos = {0,0};
 	speed = {0,0};
 	angle = 0;
     angular_velocity = 0;
@@ -43,6 +83,41 @@ int SpaceShip::move(int timeStep)
 
 	if (exist)
 	{
+		// Remember where this frame started so pullofGravity() can sweep for surface contact.
+		prevPos = pos;
+
+		if (landed)
+		{
+			timeAtGround += 1;
+			angular_velocity = 0.0f;
+
+			const bool up = sf::Keyboard::isKeyPressed(sf::Keyboard::Up) &&
+				!sf::Keyboard::isKeyPressed(sf::Keyboard::Down);
+			if (up && timeAtGround > kLandingLockFrames)
+			{
+				// Lift off: push away from the surface along the stored outward normal.
+				// Speed already contains the planet's velocity from the landed state.
+				const double dirX = std::cos(landedSurfaceAngle);
+				const double dirY = std::sin(landedSurfaceAngle);
+				landed = false;
+				landedPlanetId = -1;
+				timeAtGround = 0;
+				angular_velocity = 0.0f;
+				acc = 0;
+				isFiring = 1;
+				speed.x += static_cast<float>(dirX * kTakeoffBoost);
+				speed.y += static_cast<float>(dirY * kTakeoffBoost);
+				pos.x += speed.x * timeStep;
+				pos.y += speed.y * timeStep;
+				return isFiring;
+			}
+
+			// Still parked: thrust, turning and movement are locked until take-off.
+			acc = 0;
+			isFiring = 0;
+			return isFiring;
+		}
+
 		// Thrust
 		if (sf::Keyboard::isKeyPressed(sf::Keyboard::Up) && !sf::Keyboard::isKeyPressed(sf::Keyboard::Down))
 		{
@@ -184,13 +259,107 @@ float SpaceShip::getAngle() const
 	return angle;
 }
 
+void SpaceShip::landOn(const Planet& planet, const sf::Vector2f& contactPoint)
+{
+	const sf::Vector2f planetPos = planet.getPosition();
+	double dx = contactPoint.x - planetPos.x;
+	double dy = contactPoint.y - planetPos.y;
+	if (std::hypot(dx, dy) < kSegmentEpsilon)
+	{
+		// Degenerate contact right at the centre: fall back to the ship position.
+		dx = pos.x - planetPos.x;
+		dy = pos.y - planetPos.y;
+	}
+	landedSurfaceAngle = (std::hypot(dx, dy) >= kSegmentEpsilon) ? std::atan2(dy, dx) : 0.0;
+
+	landed = true;
+	landedPlanetId = planet.getId();
+	timeAtGround = 0;
+	acc = 0;
+	isFiring = 0;
+	angular_velocity = 0.0f;
+	is_charging = false;
+	charge_level = 0.0;
+
+	const double nx = std::cos(landedSurfaceAngle);
+	const double ny = std::sin(landedSurfaceAngle);
+	const double snapDist = planet.getRadius() + kLandingSnapOffset;
+	pos.x = static_cast<float>(planetPos.x + snapDist * nx);
+	pos.y = static_cast<float>(planetPos.y + snapDist * ny);
+	prevPos = pos;
+	speed = planet.getVelocity();
+	// Nose points away from the surface (outward normal), matching take-off thrust.
+	angle = static_cast<float>(landedSurfaceAngle * 180.0 / PI);
+}
+
+void SpaceShip::clearLanding()
+{
+	landed = false;
+	landedPlanetId = -1;
+	landedSurfaceAngle = 0.0;
+	timeAtGround = 0;
+}
+
 bool SpaceShip::pullofGravity(Planet forcer, SpaceShip &ship, int timeStep, bool gravity_enabled)
 {
+	if (landed)
+	{
+		// Riding the landed body: ignore every other body's gravity/contact.
+		if (forcer.getId() != landedPlanetId)
+			return true;
+
+		if (!isLandableBody(forcer))
+		{
+			clearLanding();
+			return true;
+		}
+
+		// Position/velocity lock: stay attached at the same relative surface angle.
+		const sf::Vector2f planetPos = forcer.getPosition();
+		const double nx = std::cos(landedSurfaceAngle);
+		const double ny = std::sin(landedSurfaceAngle);
+		const double snapDist = forcer.getRadius() + kLandingSnapOffset;
+		pos.x = static_cast<float>(planetPos.x + snapDist * nx);
+		pos.y = static_cast<float>(planetPos.y + snapDist * ny);
+		speed = forcer.getVelocity();
+		angle = static_cast<float>(landedSurfaceAngle * 180.0 / PI);
+		angular_velocity = 0.0f;
+		acc = 0;
+		return true;
+	}
+
 	DistanceCalculationResult distRes = PhysicsUtils::calculateDistance(ship, forcer);
 
-    // Simple gravity + destruction check
-	if (distRes.dist < forcer.getRadius())
+	const sf::Vector2f planetPos = forcer.getPosition();
+	const double planetRadius = forcer.getRadius();
+	const double relSpeed = std::hypot(
+		static_cast<double>(speed.x) - static_cast<double>(forcer.getxv()),
+		static_cast<double>(speed.y) - static_cast<double>(forcer.getyv()));
+	const bool slowEnoughToLand = isLandableBody(forcer) && relSpeed <= maxCollisionSpeed;
+
+	bool contact = distRes.dist < planetRadius;
+	sf::Vector2f contactPoint = pos;
+	if (!contact && slowEnoughToLand)
 	{
+		// Swept check along this frame's travel so slow approaches cannot tunnel
+		// through small worlds at large timesteps; fast approaches keep the old
+		// instantaneous check so the shield collision path is preserved.
+		sf::Vector2f entryPoint;
+		if (segmentCircleEntry(prevPos, pos, planetPos, planetRadius, entryPoint))
+		{
+			contact = true;
+			contactPoint = entryPoint;
+		}
+	}
+
+    // Slow touch on a solid world lands; anything else destroys the ship as before.
+	if (contact)
+	{
+		if (slowEnoughToLand)
+		{
+			landOn(forcer, contactPoint);
+			return true;
+		}
 		destroy();
 		return false;
 	}
@@ -209,10 +378,12 @@ bool SpaceShip::pullofGravity(Planet forcer, SpaceShip &ship, int timeStep, bool
 void SpaceShip::reset(sf::Vector2f p)
 {
 	pos = p;
+	prevPos = p;
 	speed = {0,0};
     angle = 0;
     angular_velocity = 0;
 	exist = true;
+    clearLanding();
     projectiles.clear();
     tug_active = false;
     tug_target_id = -1;
@@ -230,6 +401,7 @@ void SpaceShip::destroy()
 {
 	exist = false;
 	isFiring = 0;
+	clearLanding();
 }
 
 bool SpaceShip::isExist() const
@@ -731,9 +903,19 @@ void SpaceShip::checkShield(Space& space, double dt)
 
     if (!exist) return;
 
+    // If the body we were landed on disappeared or is being removed, release the
+    // landing lock so the player can fly again instead of being stuck in place.
+    if (landed)
+    {
+        const Planet* landedPlanet = space.findPlanetPtr(landedPlanetId);
+        if (!landedPlanet || !isLandableBody(*landedPlanet))
+            clearLanding();
+    }
+
     for (auto& planet : space.planets)
     {
         if (planet.isMarkedForRemoval()) continue;
+        if (landed && planet.getId() == landedPlanetId) continue; // Parked on it; not a shield impact
         if (planet.getMass() >= TERRESTRIALLIMIT) continue; // Too big
 
         double dx = planet.getx() - pos.x;
@@ -743,6 +925,17 @@ void SpaceShip::checkShield(Space& space, double dt)
 
         if (distSq < minDist * minDist)
         {
+            // A slow approach to a solid world is a landing, not a shield impact:
+            // let the ship reach the surface and land in pullofGravity().
+            if (isLandableBody(planet))
+            {
+                const double relSpeed = std::hypot(
+                    static_cast<double>(speed.x) - static_cast<double>(planet.getxv()),
+                    static_cast<double>(speed.y) - static_cast<double>(planet.getyv()));
+                if (relSpeed <= maxCollisionSpeed)
+                    continue;
+            }
+
             if (shield_energy >= SHIELD_DRAIN_EXPLOSION)
             {
                 // Destroy!
@@ -786,6 +979,15 @@ void SpaceShip::handleInput(Space& space, double dt)
     if (!exist) return;
 
     bool space_pressed = sf::Keyboard::isKeyPressed(sf::Keyboard::Space) && !space.is_mouse_on_gui;
+
+    if (landed)
+    {
+        // No firing/charging while parked on a surface; release any held charge.
+        is_charging = false;
+        charge_level = 0.0;
+        space_key_prev = space_pressed;
+        return;
+    }
 
     if (current_tool == Tool::ENERGY_CANNON)
     {

@@ -30,6 +30,13 @@ class SpaceShip
 	bool exist;
 	double maxCollisionSpeed = 0.5;
 
+	// Landing
+	bool landed{ false };
+	int landedPlanetId{ -1 };
+	double landedSurfaceAngle{ 0.0 }; // Radians, outward normal from planet centre
+	int timeAtGround{ 0 };
+	sf::Vector2f prevPos{ 0.f, 0.f }; // Position before the last move() integration (swept contact)
+
 	sf::RectangleShape ship; // Will be replaced by custom drawing
 
     // Energy cannon
@@ -69,6 +76,9 @@ private:
     Tool current_tool{ Tool::ENERGY_CANNON };
     bool space_key_prev{ false };
 
+    void landOn(const Planet& planet, const sf::Vector2f& contactPoint);
+    void clearLanding();
+
 public:
 
 	SpaceShip();
@@ -87,9 +97,11 @@ public:
     double getMass() const { return mass; }
     double getRadius() const { return 0.0; }
 	void reset(sf::Vector2f p);
-    // Removed landing getters/setters
 	void destroy();
 	double getMaxCollisionSpeed() const;
+    bool isLanded() const { return landed; }
+    int getLandedPlanetId() const { return landedPlanetId; }
+    int getTimeAtGround() const { return timeAtGround; }
     double getShieldEnergy() const { return shield_energy; }
 	bool isExist() const;
 	float getAngle() const;
