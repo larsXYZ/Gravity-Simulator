@@ -25,3 +25,11 @@ build*
 trailer/captures/
 trailer/.backup/
 trailer/__pycache__/
+
+trailer2/captures/
+trailer2/.backup/
+trailer2/__pycache__/
+trailer2/edit/__pycache__/
+# licensed track, not redistributable
+trailer2/*.mp3
+trailer2/edit/music.png

@@ -73,8 +73,25 @@ taskkill //F //IM Gravity-Simulator.exe
 | COUNT | `COUNT` | `<N>` |
 | STATE | `STATE` | `<paused\|running> <timestep> <count> <iteration>` |
 | EVENTS | `EVENTS` | last life-sim events, newest first |
+| CAM | `CAM [action ...]` | camera state / `OK` — smooth pans and zooms, see below |
 | SET | `SET <key> <value>` | `OK` |
 | GET | `GET <key>` | `<value>` |
+
+### CAM smooth camera
+
+Implemented in `src/camera_director.h/.cpp`. Moves run on real time, so they are independent of the timestep and also work while paused. `width` is the visible width in world units (smaller = closer).
+
+| Syntax | Effect |
+|--------|--------|
+| `CAM` | `<cx> <cy> <width> <height> <moving\|following\|idle>` |
+| `CAM TO <x> <y> <width> [seconds] [ease]` | pan and zoom together |
+| `CAM PAN <x> <y> [seconds] [ease]` | pan, zoom unchanged |
+| `CAM ZOOM <width> [seconds] [ease]` | zoom about the anchor point; keeps following a followed body |
+| `CAM FOLLOW <id\|SHIP> [width] [seconds] [ease]` | glide to a body and stay locked on it (`width` 0 = keep zoom) |
+| `CAM ANCHOR <fx> <fy>` | screen position (0..1) where the target of later moves sits, e.g. `0.618 0.5`; default `0.5 0.5` |
+| `CAM STOP` | stop moving/following where it is |
+
+`seconds` defaults to 2, `0` cuts. `ease`: `SMOOTH` (default, soft start and stop), `LINEAR`, `IN`, `OUT`. A new move replaces the running one from the current view, but `ZOOM` during a pan/follow and `PAN` during a zoom run side by side. Dragging or wheel zooming, `RESET`, `LOAD` and the Follow tool cancel a move; `RESET` also resets the anchor. Poll `CAM` until it is no longer `moving` to chain moves. Test: `python trailer2/test_camera.py`.
 
 ### ADD type override
 
@@ -141,6 +158,10 @@ Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()
 - **Magnetar Roche limit**: `NEUTRONSTAR` + `MAGNETAR` subtype uses `RocheLimit::MAGNETAR_DIST_MULTIPLIER` (10× radiusSum) instead of normal 1.5× / compact remnant 3×; all Roche call sites (simulation, predictor, placement preview, Object Info parent ring) pass `isMagnetar()` and magnetar rings are purple.
 - **Warm worlds radiate**: `CelestialBody::emitsHeat()` is true for any world with positive temp/radius (luminosity `SBconst*r²*T`), so large warm gas giants/terrestrials contribute to the shared heat loop, particles, `thermalEnergyAtPosition`, and Temperature/Habitability layers (cold/small worlds negligible). Field sampling clamps emitter distance to `max(dist, bodyRadius, 1)` so a sample inside a body stays at its surface value (continuous, no transparent/hot blinking grid point).
 - **Runtime resources**: shaders/fonts are resolved via `diag::resolveResourcePath()` relative to the executable directory (plus cwd/install layouts), so launching from another working directory does not disable Bloom or break fonts.
+
+### Input focus
+
+`src/input.h/.cpp`: use `input::isMouseDown` / `input::isKeyDown` instead of `sf::Mouse::isButtonPressed` / `sf::Keyboard::isKeyPressed`, which report the whole desktop. While the game is not focused everything reads as released, a drag in progress is cancelled, and the click that focuses the window is not a tool click. Scripts sending real clicks/keys must focus the game first. Test: `python trailer2/test_focus.py`.
 
 ## Tips
 

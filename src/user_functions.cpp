@@ -2,6 +2,7 @@
 
 #include "space.h"
 #include "diagnostics.h"
+#include "input.h"
 #include "physics_utils.h"
 #include "roche_limit.h"
 #include <algorithm>
@@ -33,12 +34,12 @@ void fillFunctionGUIDropdown(tgui::ListBox::Ptr listbox)
 
 void setFunctionGUIFromHotkeys(tgui::ListBox::Ptr listbox)
 {
-	if (sf::Keyboard::isKeyPressed(sf::Keyboard::LControl) || sf::Keyboard::isKeyPressed(sf::Keyboard::RControl))
+	if (input::isKeyDown(sf::Keyboard::LControl) || input::isKeyDown(sf::Keyboard::RControl))
 		return;
 
 	for (const auto& function : function_info)
 	{
-		if (sf::Keyboard::isKeyPressed(function.hotkey))
+		if (input::isKeyDown(function.hotkey))
 			listbox->setSelectedItem(function.label);
 	}
 }
@@ -301,8 +302,8 @@ void updateGuiSize(tgui::TextArea::Ptr textbox, int = 0)
 
 class IUserFunction
 {
-	virtual void reset() {}
 public:
+	virtual void reset() {}
 	virtual ~IUserFunction() = default;
 	virtual void on_selection(FunctionContext& context)
 	{
@@ -325,6 +326,11 @@ class NewObjectFunction : public IUserFunction
 {
 	bool mouseToggle{ false };
 	sf::Vector2f start_pos;
+
+	void reset() override
+	{
+		mouseToggle = false;
+	}
 public:
 	void on_selection(FunctionContext& context) override
 	{
@@ -343,7 +349,7 @@ public:
 
 
 
-		if (sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+		if (input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 		{
 			if (!mouseToggle)
 			{
@@ -473,7 +479,7 @@ public:
 		{
 		case InOrbitFunctionState::INACTIVE:
 			{
-				if (!sf::Mouse::isButtonPressed(sf::Mouse::Left) || context.is_mouse_on_widgets)
+				if (!input::isMouseDown(sf::Mouse::Left) || context.is_mouse_on_widgets)
 					break;
 
 				for (const auto & planet : context.space.planets)
@@ -548,7 +554,7 @@ public:
 				bump.setPosition(context.mouse_pos_world);
 				context.window.draw(bump);
 
-				if (!sf::Mouse::isButtonPressed(sf::Mouse::Left))
+				if (!input::isMouseDown(sf::Mouse::Left))
 				{
 
 					const auto speed = sqrt(G * (target->getMass() + context.mass_slider->getValue()) / rad);
@@ -589,7 +595,7 @@ public:
 
 	void execute(FunctionContext& context) override
 	{
-		if (!sf::Mouse::isButtonPressed(sf::Mouse::Left) || context.is_mouse_on_widgets)
+		if (!input::isMouseDown(sf::Mouse::Left) || context.is_mouse_on_widgets)
 			return;
 
 		for (auto& planet : context.space.planets)
@@ -617,7 +623,7 @@ public:
 
 	void execute(FunctionContext& context) override
 	{
-		if (sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+		if (input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			context.spaceship.reset(context.mouse_pos_world);
 	}
 };
@@ -655,7 +661,7 @@ public:
 		{
 		case AddRingsFunctionState::INACTIVE:
 		{
-			if (!sf::Mouse::isButtonPressed(sf::Mouse::Left) || context.is_mouse_on_widgets)
+			if (!input::isMouseDown(sf::Mouse::Left) || context.is_mouse_on_widgets)
 				return;
 
 			for (const auto& planet : context.space.planets)
@@ -686,7 +692,7 @@ public:
 
 				if (rad < parent->getRadius())
 				{
-					if (!sf::Mouse::isButtonPressed(sf::Mouse::Left))
+					if (!input::isMouseDown(sf::Mouse::Left))
 						reset();
 					break;
 				}
@@ -699,7 +705,7 @@ public:
 				indicator.setOutlineThickness(context.zoom);
 				context.window.draw(indicator);
 
-				if (!sf::Mouse::isButtonPressed(sf::Mouse::Left))
+				if (!input::isMouseDown(sf::Mouse::Left))
 				{
 					state = AddRingsFunctionState::INNER_CREATED;
 					inner_rad = rad;
@@ -720,7 +726,7 @@ public:
 
 				if (rad < inner_rad)
 				{
-					if (sf::Mouse::isButtonPressed(sf::Mouse::Left))
+					if (input::isMouseDown(sf::Mouse::Left))
 						reset();
 					break;
 				}
@@ -737,7 +743,7 @@ public:
 				indicator.setOrigin(rad, rad);
 				context.window.draw(indicator);
 
-				if (sf::Mouse::isButtonPressed(sf::Mouse::Left))
+				if (input::isMouseDown(sf::Mouse::Left))
 				{
 					context.space.giveRings(*parent, inner_rad, rad);
 					reset();
@@ -784,7 +790,7 @@ public:
 		{
 		case RandomSystemState::INACTIVE:
 			{
-				if (sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+				if (input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 				{
 					location = context.mouse_pos_world;
 					state = RandomSystemState::LOCATION_FOUND;
@@ -830,7 +836,7 @@ public:
 			context.window.draw(t);
 			context.window.setView(worldView);
 
-			if (!sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+			if (!input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
 				context.space.randomPlanets(MASS_MULTIPLIER * cbrt(rad), NUMBER_OF_OBJECT_MULTIPLIER * rad, rad, location);
 				reset();
@@ -876,7 +882,7 @@ public:
 		switch (state)
 		{
 		case State::INACTIVE:
-			if (sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+			if (input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
 				location = context.mouse_pos_world;
 				state = State::LOCATION_FOUND;
@@ -928,7 +934,7 @@ public:
 			context.window.draw(t);
 			context.window.setView(worldView);
 
-			if (!sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+			if (!input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
 				context.space.generateStableSystem(starMassHint, requestedPlanets, rad, location);
 				reset();
@@ -1001,7 +1007,7 @@ public:
 
 	void execute(FunctionContext& context) override
 	{
-		if (sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+		if (input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 		{
 			for (const auto& planet : context.space.planets)
 			{
@@ -1057,7 +1063,7 @@ public:
 				}
 			}
 
-			if (sf::Keyboard::isKeyPressed(sf::Keyboard::LControl))
+			if (input::isKeyDown(sf::Keyboard::LControl))
 			{
 				const auto massCenterInfoVector(context.space.centerOfMass(object_ids));
 				const auto massCenterVelocity = context.space.centerOfMassVelocity(object_ids);
@@ -1119,14 +1125,14 @@ public:
 			context.window.draw(indicator);
 		}
 
-		if (sf::Keyboard::isKeyPressed(sf::Keyboard::LControl))
+		if (input::isKeyDown(sf::Keyboard::LControl))
 		{
 			const auto massCenterInfoVector(context.space.centerOfMass(object_ids));
 			const auto massCenterVelocity = context.space.centerOfMassVelocity(object_ids);
 			const auto rad = std::hypot(context.mouse_pos_world.x - massCenterInfoVector.x,
 				context.mouse_pos_world.y - massCenterInfoVector.y);
 			//DRAWING NEW PLANET AND ORBIT
-			if (sf::Mouse::isButtonPressed(sf::Mouse::Left))
+			if (input::isMouseDown(sf::Mouse::Left))
 			{
 				//DRAWING ORBIT
 				sf::CircleShape indicator(rad);
@@ -1198,7 +1204,7 @@ public:
 			return;
 		}
 
-		if (!sf::Mouse::isButtonPressed(sf::Mouse::Left))
+		if (!input::isMouseDown(sf::Mouse::Left))
 		{
 			if (has_center && context.bound.getRadius() > BOUND_MIN_RAD)
 			{
@@ -1279,6 +1285,12 @@ public:
 		prev_type = context.type;
 	}
 
+	void cancel()
+	{
+		if (auto current = prev_function.lock())
+			current->reset();
+	}
+
 	void handle_event(FunctionContext& context, sf::Event event)
 	{
 		auto match = executioners.find(context.type);
@@ -1295,6 +1307,11 @@ ExecutionerContainer executioners;
 void executeFunction(FunctionContext& context)
 {
 	executioners.execute(context);
+}
+
+void cancelFunction()
+{
+	executioners.cancel();
 }
 
 void giveFunctionEvent(FunctionContext& context, sf::Event event)

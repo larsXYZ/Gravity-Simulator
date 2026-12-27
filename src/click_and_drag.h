@@ -87,6 +87,11 @@ public:
 		last_mouse_pos_window = {};
 	}
 
+	void set_zoom(float new_zoom)
+	{
+		zoom = new_zoom;
+	}
+
 	float get_zoom() const
 	{
 		return zoom;

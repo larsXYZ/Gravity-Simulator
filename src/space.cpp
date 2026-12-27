@@ -16,6 +16,7 @@
 #include "StringConstants.h"
 #include "rng.h"
 #include "diagnostics.h"
+#include "input.h"
 #include "console.h"
 #include "diagnostics_ui.h"
 
@@ -634,6 +635,7 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 		config.timestep_slider_value = wasTimestep;
 	}
 
+	camera_director.stop();
 	if (view) {
 		const size_t camPos = json.find("\"camera\"");
 		if (camPos != std::string::npos) {
@@ -1364,15 +1366,15 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 		return;
 	}
 
-	if (sf::Keyboard::isKeyPressed(sf::Keyboard::LControl) || sf::Keyboard::isKeyPressed(sf::Keyboard::RControl))
+	if (input::isKeyDown(sf::Keyboard::LControl) || input::isKeyDown(sf::Keyboard::RControl))
 	{
 		return;
 	}
 
-	if (sf::Keyboard::isKeyPressed(sf::Keyboard::Comma) && timeStepSlider->getValue() > timeStepSlider->getMinimum())
+	if (input::isKeyDown(sf::Keyboard::Comma) && timeStepSlider->getValue() > timeStepSlider->getMinimum())
 		timeStepSlider->setValue(std::max(timeStepSlider->getValue() - 1, timeStepSlider->getMinimum()));
 
-	if (sf::Keyboard::isKeyPressed(sf::Keyboard::Period) && timeStepSlider->getValue() < timeStepSlider->getMaximum())
+	if (input::isKeyDown(sf::Keyboard::Period) && timeStepSlider->getValue() < timeStepSlider->getMaximum())
 		timeStepSlider->setValue(std::min(timeStepSlider->getValue() + 1, timeStepSlider->getMaximum()));
 
 	setFunctionGUIFromHotkeys(functions);
@@ -1845,6 +1847,7 @@ void Space::full_reset(sf::View& view, const sf::RenderWindow& window)
 	curr_time = 0.0;
 	++sim_epoch;
 	click_and_drag_handler.reset();
+	camera_director.reset();
 }
 
 std::vector<int> Space::disintegratePlanet(Planet planet)
@@ -3338,7 +3341,7 @@ void Space::initSetup()
 	toolInfo->getRenderer()->setTextColor(sf::Color::White);
 	toolInfo->setText("Tool: Energy cannon (R-Ctrl to switch)");
 
-	saveStateInfo->setPosition("100% - 140", "100% - 22");
+	saveStateInfo->setPosition("100% - 101", "100% - 56");
 	saveStateInfo->setSize(130, 18);
 	saveStateInfo->setTextSize(12);
 	saveStateInfo->getRenderer()->setTextColor(sf::Color::Red);

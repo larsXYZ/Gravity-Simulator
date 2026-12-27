@@ -5,6 +5,7 @@
 #include <iostream>
 #include "Space.h"
 #include "diagnostics.h"
+#include "input.h"
 #include "roche_limit.h"
 #include <iomanip>
 #include <limits>
@@ -318,7 +319,7 @@ bool ObjectInfo::is_focused(sf::RenderWindow& window) const
 {
 	if (!panel || !panel->isVisible()) return false;
 
-	if (sf::Mouse::isButtonPressed(sf::Mouse::Left))
+	if (input::isMouseDown(sf::Mouse::Left))
 		m_lastInteractionClock.restart();
 
 	if (nameBox && nameBox->isFocused()) return true;

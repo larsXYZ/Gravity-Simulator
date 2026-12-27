@@ -95,4 +95,6 @@ struct PredictionResult {
 PredictionResult predict_trajectory(const std::vector<class CelestialBody>& planets_orig, const class CelestialBody& subject, int steps = 200, int maxBodies = 30, double massRatio = 0.05, double corridorFactor = 3.0);
 
 void executeFunction(FunctionContext& context);
+// Drops an unfinished drag without applying it.
+void cancelFunction();
 void giveFunctionEvent(FunctionContext& context, sf::Event event);

@@ -18,6 +18,7 @@
 #include "CONSTANTS.h"
 #include "Bound.h"
 #include "click_and_drag.h"
+#include "camera_director.h"
 #include "object_info.h"
 #include "object_tracker.h"
 #include "system_insight.h"
@@ -260,6 +261,7 @@ public:
 	int get_iteration() const;
 	int getSimEpoch() const { return sim_epoch; }
 	bool auto_bound_active() const;
+	bool shipExists() const { return ship.isExist(); }
 	const std::vector<Planet>& getPlanets() const { return planets; }
 	void syncConfigToWidgets();
 	void refreshOptionLabels();
@@ -268,6 +270,9 @@ public:
 	void saveOptions();
 
 	SimConfig config;
+
+	// Smooth scripted camera moves (UDP CAM command).
+	CameraDirector camera_director;
 
 	void set_ambient_temperature(Planet& planet);
 	
@@ -297,5 +302,6 @@ public:
 	friend class ExplodeObjectFunction;
 	friend class SpaceShip;
 	friend class ObjectTracker;
+	friend class CameraDirector;
 	friend class SystemInsight;
 };

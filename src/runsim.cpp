@@ -4,6 +4,7 @@
 #include "udp_server.h"
 #include "visualization.h"
 #include "diagnostics.h"
+#include "input.h"
 #include "diagnostics_ui.h"
 #include "console.h"
 #include <memory>
@@ -27,7 +28,7 @@ bool is_mouse_on_widgets(const sf::RenderWindow & window, const tgui::Gui & gui)
         }
 	}
 
-    bool mouse_pressed = sf::Mouse::isButtonPressed(sf::Mouse::Left) || sf::Mouse::isButtonPressed(sf::Mouse::Right);
+    bool mouse_pressed = input::isMouseDown(sf::Mouse::Left) || input::isMouseDown(sf::Mouse::Right);
     
     if (mouse_pressed && !mouse_was_pressed)
     {
@@ -124,6 +125,15 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	bool editButtonWasVisible = false;
 	while (window.isOpen())
 	{
+		// Focus lost mid-drag: cancel it instead of treating it as a release.
+		if (input::update(window))
+			cancelFunction();
+		if (!input::isFocused())
+		{
+			ship.is_charging = false;
+			ship.charge_level = 0.0;
+		}
+
 		timestep = config.paused ? 0.0 : timeStepSlider->getValue();
 
 		// Check if mouse is inside the window bounds
@@ -185,6 +195,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 		while(window.pollEvent(event))
 		{
+			input::handleEvent(event);
+
 			if (event.type == sf::Event::Closed)
 				window.close();
 
@@ -228,8 +240,12 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 			gui.handleEvent(event);
 
-			giveFunctionEvent(context, event);
+			const bool is_mouse_button = event.type == sf::Event::MouseButtonPressed
+				|| event.type == sf::Event::MouseButtonReleased;
+			if (!is_mouse_button || !input::isFocusClick())
+				giveFunctionEvent(context, event);
 		}
+		input::endEvents();
 
 		window.setView(mainView);
 
@@ -244,6 +260,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 		if (udpServer && udpServer->processCommands(*this, mainView, window))
 			syncConfigToWidgets();
+
+		camera_director.update(*this, mainView);
 
 		if (object_tracker.is_active())
 			object_tracker.update(*this, mainView);

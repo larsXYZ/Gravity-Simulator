@@ -1,6 +1,7 @@
 #include "Spaceship.h"
 #include "space.h"
 #include "CONSTANTS.h"
+#include "input.h"
 #include "HeatSim.h"
 #include "physics_utils.h"
 #include <iostream>
@@ -91,8 +92,8 @@ int SpaceShip::move(int timeStep)
 			timeAtGround += 1;
 			angular_velocity = 0.0f;
 
-			const bool up = sf::Keyboard::isKeyPressed(sf::Keyboard::Up) &&
-				!sf::Keyboard::isKeyPressed(sf::Keyboard::Down);
+			const bool up = input::isKeyDown(sf::Keyboard::Up) &&
+				!input::isKeyDown(sf::Keyboard::Down);
 			if (up && timeAtGround > kLandingLockFrames)
 			{
 				// Lift off: push away from the surface along the stored outward normal.
@@ -119,12 +120,12 @@ int SpaceShip::move(int timeStep)
 		}
 
 		// Thrust
-		if (sf::Keyboard::isKeyPressed(sf::Keyboard::Up) && !sf::Keyboard::isKeyPressed(sf::Keyboard::Down))
+		if (input::isKeyDown(sf::Keyboard::Up) && !input::isKeyDown(sf::Keyboard::Down))
 		{
 			acc = 0.005;
 			isFiring = 1;
 		}
-		else if (sf::Keyboard::isKeyPressed(sf::Keyboard::Down) && !sf::Keyboard::isKeyPressed(sf::Keyboard::Up))
+		else if (input::isKeyDown(sf::Keyboard::Down) && !input::isKeyDown(sf::Keyboard::Up))
 		{
 			acc = -0.002; // Weaker reverse thrust
 			isFiring = -1;
@@ -140,9 +141,9 @@ int SpaceShip::move(int timeStep)
         const float max_turn_speed = 0.3f;
         const float damping = 0.55f;
 
-		if (sf::Keyboard::isKeyPressed(sf::Keyboard::Left)) 
+		if (input::isKeyDown(sf::Keyboard::Left)) 
             angular_velocity -= turn_acc * timeStep;
-		else if (sf::Keyboard::isKeyPressed(sf::Keyboard::Right)) 
+		else if (input::isKeyDown(sf::Keyboard::Right)) 
             angular_velocity += turn_acc * timeStep;
         else
             angular_velocity *= damping; // Dampen when not turning
@@ -978,7 +979,7 @@ void SpaceShip::handleInput(Space& space, double dt)
 {
     if (!exist) return;
 
-    bool space_pressed = sf::Keyboard::isKeyPressed(sf::Keyboard::Space) && !space.is_mouse_on_gui;
+    bool space_pressed = input::isKeyDown(sf::Keyboard::Space) && !space.is_mouse_on_gui;
 
     if (landed)
     {

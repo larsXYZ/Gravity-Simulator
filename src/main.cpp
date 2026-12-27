@@ -329,7 +329,8 @@ void runLauncher()
 		{
 			settingGUI.handleEvent(event);
 
-			if (event.type == sf::Event::Closed || sf::Keyboard::isKeyPressed(sf::Keyboard::Escape))
+			if (event.type == sf::Event::Closed ||
+				(settingScreen.hasFocus() && sf::Keyboard::isKeyPressed(sf::Keyboard::Escape)))
 			{
 				settingScreen.close();
 				diag::flush();
@@ -346,7 +347,7 @@ void runLauncher()
 		settingGUI.draw();
 		settingScreen.display();
 
-		if (startButton->isVisible() && sf::Keyboard::isKeyPressed(sf::Keyboard::Return))
+		if (startButton->isVisible() && settingScreen.hasFocus() && sf::Keyboard::isKeyPressed(sf::Keyboard::Return))
 			start(settingScreen, resSetup, modeSetup, customResX, customResY);
 	}
 }

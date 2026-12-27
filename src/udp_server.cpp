@@ -5,6 +5,8 @@
 #include <sstream>
 #include <iostream>
 #include <fstream>
+#include <cmath>
+#include <optional>
 
 UdpCommandServer::UdpCommandServer(unsigned short port) : port(port) {}
 
@@ -170,6 +172,116 @@ static sf::Keyboard::Key parseKeyName(const std::string& name)
     return sf::Keyboard::Unknown;
 }
 
+// Trailing "[seconds] [ease]" arguments of the CAM moves.
+static bool parseCameraTiming(std::istringstream& iss, double& seconds, CameraEase& ease)
+{
+    seconds = 2.0;
+    ease = CameraEase::SMOOTH;
+
+    std::string token;
+    if (!(iss >> token)) return true;
+    std::istringstream number(token);
+    if (!(number >> seconds) || !number.eof() || !std::isfinite(seconds) || seconds < 0.0 || seconds > 3600.0)
+        return false;
+
+    if (!(iss >> token)) return true;
+    if (token == "SMOOTH") ease = CameraEase::SMOOTH;
+    else if (token == "LINEAR") ease = CameraEase::LINEAR;
+    else if (token == "IN") ease = CameraEase::IN;
+    else if (token == "OUT") ease = CameraEase::OUT;
+    else return false;
+    return !(iss >> token);
+}
+
+static std::string handleCameraCommand(std::istringstream& iss, Space& space, const sf::View& view)
+{
+    const std::string timingError = "ERR expected [seconds 0..3600] [SMOOTH|LINEAR|IN|OUT]";
+    const auto validWidth = [](double w) { return std::isfinite(w) && w >= 1.0 && w <= 1e7; };
+    const auto validCoord = [](double v) { return std::isfinite(v) && std::abs(v) <= 1e9; };
+
+    CameraDirector& camera = space.camera_director;
+    double seconds;
+    CameraEase ease;
+    std::string action;
+
+    if (!(iss >> action))
+    {
+        std::ostringstream out;
+        out.precision(9);
+        out << view.getCenter().x << " " << view.getCenter().y << " "
+            << view.getSize().x << " " << view.getSize().y << " " << camera.status();
+        return out.str();
+    }
+    if (action == "PAN" || action == "TO")
+    {
+        double x, y, w = 0.0;
+        if (!(iss >> x >> y) || !validCoord(x) || !validCoord(y)) return "ERR invalid position";
+        std::optional<double> width;
+        if (action == "TO")
+        {
+            if (!(iss >> w) || !validWidth(w)) return "ERR width range 1..1e7";
+            width = w;
+        }
+        if (!parseCameraTiming(iss, seconds, ease)) return timingError;
+        CameraDirector::Target target;
+        target.point = { static_cast<float>(x), static_cast<float>(y) };
+        camera.moveTo(space, view, target, width, seconds, ease);
+        return "OK";
+    }
+    if (action == "ZOOM")
+    {
+        double w;
+        if (!(iss >> w) || !validWidth(w)) return "ERR width range 1..1e7";
+        if (!parseCameraTiming(iss, seconds, ease)) return timingError;
+        camera.zoomTo(space, view, w, seconds, ease);
+        return "OK";
+    }
+    if (action == "FOLLOW")
+    {
+        // FOLLOW <id|SHIP> [width, 0 = keep] [seconds] [ease]
+        std::string who;
+        if (!(iss >> who)) return "ERR missing id";
+        CameraDirector::Target target;
+        if (who == "SHIP")
+        {
+            target.kind = CameraDirector::Target::SHIP;
+            if (!space.shipExists()) return "ERR not found";
+        }
+        else
+        {
+            std::istringstream number(who);
+            if (!(number >> target.id) || !number.eof()) return "ERR invalid id";
+            target.kind = CameraDirector::Target::BODY;
+            if (!space.findPlanetPtr(target.id)) return "ERR not found";
+        }
+        std::optional<double> width;
+        std::string token;
+        if (iss >> token)
+        {
+            double w;
+            std::istringstream number(token);
+            if (!(number >> w) || !number.eof() || (w != 0.0 && !validWidth(w))) return "ERR width range 1..1e7, or 0 to keep";
+            if (w != 0.0) width = w;
+        }
+        if (!parseCameraTiming(iss, seconds, ease)) return timingError;
+        camera.moveTo(space, view, target, width, seconds, ease);
+        return "OK";
+    }
+    if (action == "ANCHOR")
+    {
+        float fx, fy;
+        if (!(iss >> fx >> fy) || !(fx >= 0.f && fx <= 1.f && fy >= 0.f && fy <= 1.f)) return "ERR range 0..1";
+        camera.setAnchor({ fx, fy });
+        return "OK";
+    }
+    if (action == "STOP")
+    {
+        camera.stop();
+        return "OK";
+    }
+    return "ERR unknown camera action";
+}
+
 std::string UdpCommandServer::handleCommand(const std::string& line, Space& space, sf::View& view, sf::RenderWindow& window)
 {
     std::istringstream iss(line);
@@ -329,6 +441,10 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
             return "ERR " + err;
         }
         return "OK " + std::to_string(space.getPlanets().size());
+    }
+    else if (cmd == "CAM")
+    {
+        return handleCameraCommand(iss, space, view);
     }
     else if (cmd == "EVENTS")
     {
