@@ -267,11 +267,15 @@ namespace
 
 	// --- shared spatial heat sampling ---------------------------------------
 
-	struct HeatSource { double x, y, energy; };
+	struct HeatSource { double x, y, energy, radius; };
 
 	// Collect heat-emitting bodies with their per-second thermal output. Shared
 	// by the temperature and habitability field layers so both see the same
-	// emitters and energies.
+	// emitters and energies. The radius is kept so field sampling can clamp the
+	// distance to the emitter's surface: inside a body the field stays at the
+	// surface value instead of spiking at d=1, keeping the field continuous
+	// across the body's silhouette (no single-sample transparent/hot blink when
+	// a grid point crosses a small world).
 	std::vector<HeatSource> gatherHeatSources(const Space& space)
 	{
 		std::vector<HeatSource> sources;
@@ -283,7 +287,7 @@ namespace
 			const double e = p.giveThermalEnergy(1);
 			if (!(e > 0.0)) continue;
 			const sf::Vector2f pos = p.getPosition();
-			sources.push_back({ pos.x, pos.y, e });
+			sources.push_back({ pos.x, pos.y, e, std::max(p.getRadius(), 1.0) });
 		}
 		return sources;
 	}
@@ -309,7 +313,9 @@ namespace
 			// Sim heat transport: absorbed flux at distance d is
 			// tempConstTwo * E / max(d, 1); linear cooling is SBconst * T,
 			// so the steady-state ambient temperature is
-			// T_eq(x) = (tempConstTwo / SBconst) * sum_j E_j / max(dist(x, j), 1).
+			// T_eq(x) = (tempConstTwo / SBconst) * sum_j E_j / max(dist(x, j), r_j, 1).
+			// Clamping the distance to the emitter radius keeps the field continuous
+			// at its surface (no d=1 hot spike for sample points inside a body).
 			// (Atmosphere greenhouse and body self-heating are per-body terms and
 			// intentionally not part of this ambient spatial field.)
 			const double fluxToTemp = tempConstTwo / SBconst;
@@ -325,7 +331,7 @@ namespace
 					{
 						const double dx = wx - s.x;
 						const double dy = wy - s.y;
-						const double d = std::max(std::sqrt(dx * dx + dy * dy), 1.0);
+						const double d = std::max(std::max(std::sqrt(dx * dx + dy * dy), s.radius), 1.0);
 						flux += s.energy / d;
 					}
 					const double kelvin = fluxToTemp * flux;
@@ -432,7 +438,10 @@ namespace
 					{
 						const double dx = wx - s.x;
 						const double dy = wy - s.y;
-						const double d = std::max(std::sqrt(dx * dx + dy * dy), 1.0);
+						// Same surface-clamped distance as the Temperature layer: inside a
+						// body the ambient field stays at its surface value instead of
+						// jumping at d=1 and making a grid point blink transparent/habitable.
+						const double d = std::max(std::max(std::sqrt(dx * dx + dy * dy), s.radius), 1.0);
 						flux += s.energy / d;
 					}
 					const double tEq = fluxToTemp * flux;
