@@ -43,4 +43,7 @@ struct SimConfig
     double predictor_mass_ratio{ 0.05 };
     double predictor_corridor_factor{ 3.0 };
     int max_particles{ MAX_PARTICLES_DEFAULT };
+    // Options menu "Show console output": opens/hides a console window in
+    // Release builds (Debug inherits the terminal console, left untouched).
+    bool show_console{ false };
 };

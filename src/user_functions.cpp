@@ -1,6 +1,7 @@
 #include "user_functions.h"
 
 #include "space.h"
+#include "diagnostics.h"
 #include "physics_utils.h"
 #include "roche_limit.h"
 #include <algorithm>
@@ -761,7 +762,7 @@ class ProtoSystemFunction : public IUserFunction
 public:
 	ProtoSystemFunction()
 	{
-		font.loadFromFile("sansation.ttf");
+		diag::loadAppFont(font);
 	}
 
     void on_selection(FunctionContext& context) override
@@ -854,7 +855,7 @@ class GenerateSystemFunction : public IUserFunction
 public:
 	GenerateSystemFunction()
 	{
-		font.loadFromFile("sansation.ttf");
+		diag::loadAppFont(font);
 	}
 
 	void on_selection(FunctionContext& context) override

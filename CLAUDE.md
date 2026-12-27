@@ -84,7 +84,7 @@ Example: `ADD 0 0 0 0 100 WHITEDWARF`
 
 ### SET/GET keys
 
-`gravity`, `heat`, `bloom`, `gui`, `system_insight`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `layer_habitability`, `viz_density`, `temperature_unit`, `max_particles`
+`gravity`, `heat`, `bloom`, `gui`, `system_insight`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `layer_habitability`, `viz_density`, `temperature_unit`, `max_particles`, `show_console`
 
 Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
@@ -96,9 +96,18 @@ Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
 ### Persistent Options menu settings
 
-Options-menu choices are saved automatically whenever changed (widget callbacks, F2/F3/F4/F6/F8/F10 layer hotkeys, and UDP `SET` for option keys) to `%APPDATA%/Gravity-Simulator/options.json` and loaded on startup before the widgets are initialized. Persisted fields: `gravity_enabled`, `heat_enabled`, `bloom_enabled`, `autobound`, `fuel_burn_rate`, `temperature_unit`, `layer_gravity`, `layer_temperature`, `layer_gravity_vectors`, `layer_life`, `layer_trails`, `layer_habitability`, `viz_density`, `predictor_max_bodies`, `predictor_mass_ratio`, `predictor_corridor_factor`, `max_particles`. Session state (`paused`, `timestep`, `seed`, `gui`, `system_insight`, camera) is not persisted. Missing/corrupt/partial files fall back to defaults and out-of-range values are clamped; delete `options.json` to reset to defaults. Loading a save state (F7/`LOAD`) applies that scene's config for the session without rewriting `options.json`.
+Options-menu choices are saved automatically whenever changed (widget callbacks, F2/F3/F4/F6/F8/F10 layer hotkeys, and UDP `SET` for option keys) to `%APPDATA%/Gravity-Simulator/options.json` and loaded on startup before the widgets are initialized. Persisted fields: `gravity_enabled`, `heat_enabled`, `bloom_enabled`, `autobound`, `fuel_burn_rate`, `temperature_unit`, `layer_gravity`, `layer_temperature`, `layer_gravity_vectors`, `layer_life`, `layer_trails`, `layer_habitability`, `viz_density`, `predictor_max_bodies`, `predictor_mass_ratio`, `predictor_corridor_factor`, `max_particles`, `show_console`. Session state (`paused`, `timestep`, `seed`, `gui`, `system_insight`, camera) is not persisted. Missing/corrupt/partial files fall back to defaults and out-of-range values are clamped; delete `options.json` to reset to defaults. Loading a save state (F7/`LOAD`) applies that scene's config for the session without rewriting `options.json`.
 
 Launcher window mode/resolution are remembered separately in `%APPDATA%/Gravity-Simulator/settings.txt` (written only by the launcher START button). `--skip-launcher` runs only read this file as a fallback for unspecified `--width`/`--height`/window-mode flags and never overwrite it.
+
+### Diagnostics & console
+
+In-game error/warning reporting (`src/diagnostics.h/.cpp` core, `src/diagnostics_ui.h/.cpp` TGUI overlay, `src/console.h/.cpp` Windows console toggle):
+
+- Log file: `%APPDATA%/Gravity-Simulator/last.log` (rotated to `last.old.log` on each launch; fallback `./last.log`). Each line has `[HH:MM:SS.mmm] [LEVEL] [Source] message | detail`. The logger is thread-safe, keeps a ~200-entry in-memory ring buffer with dedup/cooldown (`xN` counts), and tees SFML's `sf::err()` output as `[SFML]` entries (logged only, no toast).
+- Warnings/Errors appear as a top-center toast (amber warning ~4 s, red error ~8 s, click to dismiss, hover pauses timer). Unseen warnings/errors collect on a small badge above the Options cog (red if any error, amber otherwise); clicking opens the white `Diagnostics` ChildWindow (also via Options > `Diagnostics...`) with newest-first entries, `Copy` (clipboard) and `Clear`. With the HUD hidden (F1) a minimal SFML alert strip still shows the active toast. Info entries are log/window only.
+- Routed failure sites include Bloom shader/render-texture failures, font loads, UDP bind/listener errors, F5/F7 save/load failures (full `err` detail; `saveStateInfo` label and UDP `ERR ...` strings unchanged), `options.json` read/save failures, launcher `settings.txt` read/save failures and startup fatal exceptions (`MessageBoxA` + log + exit code 1).
+- Options menu `Show console output` checkbox (`show_console`, default 0; also UDP `SET show_console 0|1` / `GET show_console`): in Release builds enabling it calls `AllocConsole()` (title `Gravity Simulator Console`, stdout/stderr redirected via `freopen_s`) and unchecking hides only the console the app allocated; later re-enabling shows it again. Debug builds inherit the terminal/IDE console, which is never hidden or freed, so toggling is a no-op there. Applied at startup in `Space::runSim` and on change/`syncConfigToWidgets`.
 
 ### Visualization layers
 
@@ -121,8 +130,8 @@ The Options menu also has a `Max particles` slider (left column, under Temperatu
 
 Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()` in a live multi-column `ListView` (Name, Type, Mass, Radius, Temp, Speed, Life/civ). Toggle with `F9`, the table-icon button left of the Options cog, the panel close button, or UDP `SET system_insight 0|1` / `GET system_insight`.
 
-- Controls: search box (name / civilization name, case-insensitive), Type dropdown, Life dropdown (Any / Lifeless / Living / Civilization), Sort dropdown (Name, Type, Mass, Radius, Temperature, Speed, Life, ID), Asc/Desc button, clickable table headers with `^`/`v` indicator, `Focus` (one-shot camera pan to the body), `Info` (opens Object Info), double-click a row to pan the camera to the body and open Object Info, and `Showing N / total`.
-- Selecting a row draws no world marker; double-clicking a row jumps the camera to the body (into the largest unobstructed area if the panel covers screen centre) and opens the Object Info panel. Selection is preserved across sorts/filters/reloads and cleared when the body is removed. The table refreshes ~2 Hz (only changed cells are patched) and while paused.
+- Controls: search box (name / civilization name, case-insensitive), Type dropdown, Life dropdown (Any / Lifeless / Living / Civilization), clickable column headers to sort/toggle ascending/descending (`^`/`v` indicator; default Mass descending), `Focus` (one-shot camera pan to the body), `Info` (opens Object Info), double-click a row to pan the camera to the body and open Object Info, and `Showing N / total`.
+- Selecting a row draws no world marker; double-clicking a row jumps the camera to the body (into the largest unobstructed area if the panel covers screen centre) and opens the Object Info panel. Selection is preserved across sorts/filters/reloads and cleared when the body is removed. The table takes a periodic snapshot (~0.5 Hz) and patches only changed cells in small per-frame batches; it also refreshes immediately on sort/filter/structure changes and while paused.
 
 ## Tips
 

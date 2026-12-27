@@ -1,6 +1,7 @@
 #include "udp_server.h"
 #include "space.h"
 #include "rng.h"
+#include "diagnostics.h"
 #include <sstream>
 #include <iostream>
 #include <fstream>
@@ -17,13 +18,13 @@ bool UdpCommandServer::start()
     recvSocket.setBlocking(false);
     if (recvSocket.bind(port) != sf::Socket::Done)
     {
-        std::cerr << "UDP server: failed to bind port " << port << std::endl;
+        diag::error("UDP", "Failed to bind UDP port " + std::to_string(port), "Port may already be in use");
         return false;
     }
 
     running = true;
     listenerThread = std::thread(&UdpCommandServer::listenerLoop, this);
-    std::cout << "UDP server listening on port " << port << std::endl;
+    diag::info("UDP", "Listening on port " + std::to_string(port));
     return true;
 }
 
@@ -70,7 +71,10 @@ void UdpCommandServer::listenerLoop()
         }
         else
         {
-            // Error or disconnected — exit loop
+            // Error or disconnected — exit loop. Only warn if this was not an
+            // intentional stop() (which sets running=false and unbinds).
+            if (running)
+                diag::warn("UDP", "UDP listener stopped", "Socket error");
             break;
         }
     }
@@ -296,7 +300,11 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         std::string json = space.dumpState(&view);
         if (path.empty()) return json;
         std::ofstream out(path, std::ios::trunc);
-        if (!out) return "ERR cannot write " + path;
+        if (!out)
+        {
+            diag::info("UDP", "DUMP failed: cannot write " + path);
+            return "ERR cannot write " + path;
+        }
         out << json;
         return "OK " + path + " " + std::to_string(json.size()) + " " + std::to_string(space.getPlanets().size());
     }
@@ -305,10 +313,18 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         std::string path;
         if (!(iss >> path)) return "ERR missing path";
         std::ifstream in(path);
-        if (!in) return "ERR cannot read " + path;
+        if (!in)
+        {
+            diag::info("UDP", "LOAD failed: cannot read " + path);
+            return "ERR cannot read " + path;
+        }
         std::string json((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         std::string err;
-        if (!space.loadState(json, &view, err)) return "ERR " + err;
+        if (!space.loadState(json, &view, err))
+        {
+            diag::info("UDP", "LOAD failed: " + err, path);
+            return "ERR " + err;
+        }
         return "OK " + std::to_string(space.getPlanets().size());
     }
     else if (cmd == "EVENTS")
@@ -388,6 +404,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "pred_bodies") { int v; if (!(iss >> v) || v < 1 || v > 200) return "ERR range 1..200"; c.predictor_max_bodies = v; space.saveOptions(); return "OK"; }
         if (key == "pred_mass_ratio") { double v; if (!(iss >> v) || v < 0.0 || v > 0.5) return "ERR range 0..0.5"; c.predictor_mass_ratio = v; space.saveOptions(); return "OK"; }
         if (key == "pred_corridor") { double v; if (!(iss >> v) || v < 0.0 || v > 10.0) return "ERR range 0..10"; c.predictor_corridor_factor = v; space.saveOptions(); return "OK"; }
+        if (key == "show_console") { int v; if (!(iss >> v)) return "ERR missing value"; c.show_console = (v != 0); space.saveOptions(); return "OK"; }
 
         return "ERR unknown setting";
     }
@@ -420,6 +437,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "pred_bodies") return std::to_string(c.predictor_max_bodies);
         if (key == "pred_mass_ratio") { std::ostringstream out; out << c.predictor_mass_ratio; return out.str(); }
         if (key == "pred_corridor") { std::ostringstream out; out << c.predictor_corridor_factor; return out.str(); }
+        if (key == "show_console") return std::to_string(c.show_console ? 1 : 0);
 
         return "ERR unknown setting";
     }

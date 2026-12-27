@@ -1,5 +1,6 @@
 #include "visualization.h"
 #include "space.h"
+#include "diagnostics.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1164,7 +1165,7 @@ void HeatmapFieldLayer::drawScene(const LayerContext& ctx)
 
 VisualizationManager::VisualizationManager()
 {
-	legendFontLoaded_ = legendFont_.loadFromFile("sansation.ttf");
+	legendFontLoaded_ = diag::loadAppFont(legendFont_);
 
 	addLayer(std::make_unique<GravityPotentialLayer>());
 	addLayer(std::make_unique<TemperatureLayer>());

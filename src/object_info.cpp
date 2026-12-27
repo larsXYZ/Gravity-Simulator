@@ -4,6 +4,7 @@
 #include <cmath>
 #include <iostream>
 #include "Space.h"
+#include "diagnostics.h"
 #include "roche_limit.h"
 #include <iomanip>
 #include <limits>
@@ -26,12 +27,7 @@ static std::string d2s(double d, int precision = 2) {
 
 ObjectInfo::ObjectInfo()
 {
-    std::cout << "ObjectInfo: Loading font..." << std::endl;
-	if (!font.loadFromFile("sansation.ttf")) {
-        std::cerr << "ObjectInfo: Failed to load sansation.ttf" << std::endl;
-    } else {
-        std::cout << "ObjectInfo: Font loaded successfully" << std::endl;
-    }
+	diag::loadAppFont(font);
 	text.setFont(font);
 }
 
@@ -130,7 +126,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 				try {
 					p->setMass(std::stod(val.toStdString()));
 					p->updateRadiAndType(); // Update radius and type based on mass
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Mass"); }
 			}
 		}
 	});
@@ -141,7 +137,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
 				try {
 					p->setTemp(std::stod(val.toStdString()));
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Temp"); }
 			}
 		}
 	});
@@ -154,7 +150,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 					sf::Vector2f pos = p->getPosition();
 					pos.x = std::stod(val.toStdString());
 					p->setPosition(pos);
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Pos X"); }
 			}
 		}
 	});
@@ -167,7 +163,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 					sf::Vector2f pos = p->getPosition();
 					pos.y = std::stod(val.toStdString());
 					p->setPosition(pos);
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Pos Y"); }
 			}
 		}
 	});
@@ -180,7 +176,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 					sf::Vector2f vel = p->getVelocity();
 					vel.x = std::stod(val.toStdString());
 					p->setVelocity(vel);
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Vel X"); }
 			}
 		}
 	});
@@ -193,7 +189,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 					sf::Vector2f vel = p->getVelocity();
 					vel.y = std::stod(val.toStdString());
 					p->setVelocity(vel);
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Vel Y"); }
 			}
 		}
 	});
@@ -204,7 +200,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
 				try {
 					p->setAtmosphere(std::stod(val.toStdString()));
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Atmo"); }
 			}
 		}
 	});
@@ -215,7 +211,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
 				try {
 					p->setAtmospherePotensial(std::stod(val.toStdString()));
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Atmo Pot"); }
 			}
 		}
 	});

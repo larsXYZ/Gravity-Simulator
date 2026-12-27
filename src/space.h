@@ -40,8 +40,14 @@ struct Missile {
 	sf::Color color;
 };
 
+class DiagnosticsUi;
+
 class Space
 {
+public:
+	~Space();
+
+private:
 	double total_mass{0.0};
 	int next_id{0};
 	float timestep{ TIMESTEP_VALUE_START };
@@ -153,6 +159,11 @@ class Space
 	tgui::Label::Ptr predCorridorLabel = tgui::Label::create();
 	tgui::Slider::Ptr maxParticlesSlider = tgui::Slider::create();
 	tgui::Label::Ptr maxParticlesLabel = tgui::Label::create();
+	tgui::CheckBox::Ptr showConsoleCheckBox = tgui::CheckBox::create("Show console output");
+	tgui::Button::Ptr diagnosticsButton = tgui::Button::create("Diagnostics...");
+
+	// Created in runSim once the real GUI exists; drives toasts/badge/log window.
+	std::unique_ptr<DiagnosticsUi> diagnostics_ui;
 
 	// While true, option widget callbacks update config but do not rewrite
 	// options.json (used for programmatic widget <-> config synchronization).

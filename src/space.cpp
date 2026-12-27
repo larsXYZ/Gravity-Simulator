@@ -15,6 +15,11 @@
 #include "roche_limit.h"
 #include "StringConstants.h"
 #include "rng.h"
+#include "diagnostics.h"
+#include "console.h"
+#include "diagnostics_ui.h"
+
+Space::~Space() = default;
 
 namespace {
 StellarSubType rollNeutronStarSubType()
@@ -33,6 +38,8 @@ std::filesystem::path saveStatePath()
 		auto dir = std::filesystem::path(appData) / "Gravity-Simulator";
 		std::error_code ec;
 		std::filesystem::create_directories(dir, ec);
+		if (ec)
+			diag::warn("Config", "Could not create configuration directory", dir.string() + ": " + ec.message());
 		return dir / "savestate.json";
 	}
 	return "savestate.json";
@@ -45,6 +52,8 @@ std::filesystem::path optionsPath()
 		auto dir = std::filesystem::path(appData) / "Gravity-Simulator";
 		std::error_code ec;
 		std::filesystem::create_directories(dir, ec);
+		if (ec)
+			diag::warn("Config", "Could not create configuration directory", dir.string() + ": " + ec.message());
 		return dir / "options.json";
 	}
 	return "options.json";
@@ -319,13 +328,39 @@ static bool jsonStringAt(const std::string& s, const std::string& key, size_t st
 
 void Space::loadOptions()
 {
-	std::ifstream in(optionsPath());
-	if (!in) return;
+	const std::filesystem::path path = optionsPath();
+	std::error_code existsEc;
+	const bool existed = std::filesystem::exists(path, existsEc);
+	std::ifstream in(path);
+	if (!in)
+	{
+		// Missing file is the normal first run; unreadable existing file warns.
+		if (existed && !existsEc)
+			diag::warn("Options", "options.json could not be read; using defaults", path.string());
+		return;
+	}
 	const std::string json((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-	if (json.empty()) return;
+	if (json.empty())
+	{
+		diag::warn("Options", "options.json is empty; using defaults", path.string());
+		return;
+	}
 
 	// Missing, partial or corrupt files simply keep the defaults for fields
-	// that cannot be read; out-of-range values are clamped.
+	// that cannot be read; out-of-range values are clamped. Warn once on
+	// obviously corrupt content (not an object / no key-value separator).
+	{
+		size_t first = json.find_first_not_of(" \t\r\n");
+		bool looksLikeObject = first != std::string::npos && json[first] == '{';
+		bool hasColon = json.find(':') != std::string::npos;
+		bool emptyObject = json.find_first_not_of(" \t\r\n{}") == std::string::npos;
+		if (!looksLikeObject || (!hasColon && !emptyObject))
+		{
+			diag::warn("Options", "options.json could not be read; using defaults", path.string());
+			return;
+		}
+	}
+
 	double v = 0.0;
 	auto readBool = [&](const char* key, bool& out) {
 		if (jsonNumberAt(json, key, 0, v) && std::isfinite(v)) out = (v != 0.0);
@@ -354,13 +389,19 @@ void Space::loadOptions()
 		config.predictor_corridor_factor = std::clamp(v, 0.0, 10.0);
 	if (jsonNumberAt(json, "max_particles", 0, v) && std::isfinite(v))
 		config.max_particles = std::clamp(static_cast<int>(std::lround(v)), MAX_PARTICLES_MIN, MAX_PARTICLES_MAX);
+	readBool("show_console", config.show_console);
 }
 
 void Space::saveOptions()
 {
 	if (suppress_option_save) return;
-	std::ofstream out(optionsPath(), std::ios::trunc);
-	if (!out) return;
+	const std::filesystem::path path = optionsPath();
+	std::ofstream out(path, std::ios::trunc);
+	if (!out)
+	{
+		diag::error("Options", "Could not save options", path.string());
+		return;
+	}
 	out << "{\n";
 	out << "  \"gravity_enabled\": " << (config.gravity_enabled ? 1 : 0) << ",\n";
 	out << "  \"heat_enabled\": " << (config.heat_enabled ? 1 : 0) << ",\n";
@@ -378,8 +419,12 @@ void Space::saveOptions()
 	out << "  \"predictor_max_bodies\": " << config.predictor_max_bodies << ",\n";
 	out << "  \"predictor_mass_ratio\": " << jsonNum(config.predictor_mass_ratio) << ",\n";
 	out << "  \"predictor_corridor_factor\": " << jsonNum(config.predictor_corridor_factor) << ",\n";
-	out << "  \"max_particles\": " << config.max_particles << "\n";
+	out << "  \"max_particles\": " << config.max_particles << ",\n";
+	out << "  \"show_console\": " << (config.show_console ? 1 : 0) << "\n";
 	out << "}\n";
+	out.flush();
+	if (!out)
+		diag::error("Options", "Could not save options", path.string());
 }
 
 static bool parseSaveType(const std::string& name, BodyType& out)
@@ -666,10 +711,14 @@ void Space::syncConfigToWidgets()
 	predMassRatioSlider->setValue(static_cast<float>(config.predictor_mass_ratio * 100.0));
 	predCorridorSlider->setValue(static_cast<float>(config.predictor_corridor_factor * 10.0));
 	maxParticlesSlider->setValue(static_cast<float>(config.max_particles));
+	showConsoleCheckBox->setChecked(config.show_console);
 	temperatureUnitSelector->select(static_cast<size_t>(std::clamp(config.temperature_unit, 0, 2)));
 	refreshOptionLabels();
 	system_insight.set_open(config.system_insight);
 	suppress_option_save = prev_suppress;
+	// Apply the console preference immediately (covers startup, checkbox,
+	// UDP SET show_console and loadState sync).
+	console::apply(config.show_console);
 }
 
 sf::Vector2f Space::centerOfMassAll()
@@ -1313,8 +1362,10 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 			config.paused = !config.paused;
 			break;
 		case sf::Keyboard::Escape:
-			if (quitDialog->isVisible())
+			if (quitDialog->isVisible()) {
+				diag::flush();
 				exit(0);
+			}
 			else
 				quitDialog->setVisible(true);
 			break;
@@ -1360,15 +1411,25 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 			break;
 		case sf::Keyboard::F5:
 		{
-			const bool ok = saveStateToFile(saveStatePath().string(), &view);
+			const std::string path = saveStatePath().string();
+			const bool ok = saveStateToFile(path, &view);
 			saveStateInfo->setText(ok ? "State saved" : "Save failed");
+			if (ok)
+				diag::info("Save", "State saved", path);
+			else
+				diag::error("Save", "Could not save state", path);
 			break;
 		}
 		case sf::Keyboard::F7:
 		{
 			std::string err;
-			const bool ok = loadStateFromFile(saveStatePath().string(), &view, err);
+			const std::string path = saveStatePath().string();
+			const bool ok = loadStateFromFile(path, &view, err);
 			saveStateInfo->setText(ok ? "State loaded" : "Load failed");
+			if (ok)
+				diag::info("Load", "State loaded", path);
+			else
+				diag::error("Load", "Could not load state", err.empty() ? path : err);
 			break;
 		}
 		}
@@ -2717,6 +2778,27 @@ void Space::initSetup()
 	});
 	optionsMenu->add(maxParticlesSlider);
 
+	// Diagnostics / console: checkbox toggles the Windows console output window
+	// (persisted in options.json); button opens the Diagnostics log window.
+	showConsoleCheckBox->setPosition(kLeftX, 252);
+	showConsoleCheckBox->setChecked(config.show_console);
+	showConsoleCheckBox->onChange([this](bool checked) {
+		config.show_console = checked;
+		console::apply(config.show_console);
+		saveOptions();
+	});
+	showConsoleCheckBox->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(showConsoleCheckBox);
+
+	diagnosticsButton->setPosition(kLeftX, 282);
+	diagnosticsButton->setSize(kControlW, 24);
+	diagnosticsButton->setTextSize(12);
+	diagnosticsButton->onPress([this]() {
+		if (diagnostics_ui)
+			diagnostics_ui->openWindow();
+	});
+	optionsMenu->add(diagnosticsButton);
+
 	// Visualization layers (see visualization.h). F2/F3/F4/F6/F8/F10 toggle them too.
 	gravityLayerCheckBox->setPosition(kRightX, 8);
 	gravityLayerCheckBox->setChecked(config.layer_gravity);
@@ -2839,7 +2921,7 @@ void Space::initSetup()
 	auto quitButton = tgui::Button::create("Quit");
 	quitButton->setPosition(15, 10);
 	quitButton->setSize(75, 30);
-	quitButton->onPress([]() { exit(0); });
+	quitButton->onPress([]() { diag::flush(); exit(0); });
 	quitDialog->add(quitButton);
 
 	auto cancelButton = tgui::Button::create("Cancel");

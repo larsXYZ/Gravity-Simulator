@@ -3,6 +3,9 @@
 #include "user_functions.h"
 #include "udp_server.h"
 #include "visualization.h"
+#include "diagnostics.h"
+#include "diagnostics_ui.h"
+#include "console.h"
 #include <memory>
 
 bool is_mouse_on_widgets(const sf::RenderWindow & window, const tgui::Gui & gui)
@@ -47,6 +50,19 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 	window.create(sf::VideoMode(window_size.x, window_size.y), "Gravity Simulator",
 		fullscreen ? sf::Style::Fullscreen : sf::Style::Default);
+	if (!window.isOpen())
+	{
+		const std::string detail = std::to_string(window_size.x) + "x" + std::to_string(window_size.y);
+		diag::error("Window", "Failed to create window", detail);
+		diag::flush();
+		diag::fatalMessageBox("Gravity Simulator - Error",
+			"Could not create the game window (" + detail + ").\n\nDetails were written to:\n" + diag::logPath());
+		return;
+	}
+
+	// Apply persisted "Show console output" preference early (no-op in Debug
+	// where the process already has a terminal console).
+	console::apply(config.show_console);
 
 	sf::View mainView;
 	window.setFramerateLimit(FRAMERATE);
@@ -80,6 +96,11 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	gui.add(optionsButton);
 	gui.add(insightButton);
 	gui.add(quitDialog);
+
+	// Diagnostics overlay (toast/badge/log window) added after everything else
+	// so it draws on top and is covered by is_mouse_on_widgets automatically.
+	diagnostics_ui = std::make_unique<DiagnosticsUi>(gui, window);
+	diagnostics_ui->init();
 
 
 	// Initialize bloom effect
@@ -222,6 +243,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 		updateInfoBox();
 		editObjectButton->setVisible(object_info.is_active());
+		if (diagnostics_ui)
+			diagnostics_ui->update();
 
 		// Draw scene to bloom render target or directly to window
 		bool useBloom = bloom.isAvailable() && config.bloom_enabled;
@@ -285,6 +308,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 		if (config.show_gui)
 			gui.draw();
+		else if (diagnostics_ui)
+			diagnostics_ui->drawFallback(window);
 
 		window.display();
 
@@ -298,4 +323,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 		clock.restart().asSeconds();
 	}
+
+	// Release TGUI diagnostic widgets before gui/window are destroyed.
+	diagnostics_ui.reset();
 }
