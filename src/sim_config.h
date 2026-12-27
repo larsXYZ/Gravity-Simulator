@@ -15,6 +15,7 @@ struct SimConfig
     bool gravity_enabled{ true };
     bool heat_enabled{ true };
     bool show_gui{ true };
+    bool system_insight{ false }; // "System Insight" body table window (F9)
     bool bloom_enabled{ false };
     bool autobound{ false };
     // Visualization layer toggles (see visualization.h). Defaults preserve the

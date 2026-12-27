@@ -60,6 +60,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	gui.setFont("sansation.ttf");
 	initSetup();
 	object_info.setup(*this, gui);
+	system_insight.setup(*this, gui);
 	gui.add(simInfo);
 	gui.add(toolInfo);
 	gui.add(saveStateInfo);
@@ -77,6 +78,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	// Same centered placement as Space::initSetup() (menu is 380x350).
 	optionsMenu->setPosition("50% - 190", "50% - 175");
 	gui.add(optionsButton);
+	gui.add(insightButton);
 	gui.add(quitDialog);
 
 
@@ -187,7 +189,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			if (event.type == sf::Event::Resized)
 				bloom.resize(event.size.width, event.size.height);
 
-			if (!object_info.is_focused(window))
+			if (!object_info.is_focused(window) && !system_insight.is_focused())
 				hotkeys(event, mainView, window);
 
 			if (event.type == sf::Event::MouseWheelScrolled || !object_tracker.is_active())
@@ -207,6 +209,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 		if (object_tracker.is_active())
 			object_tracker.update(*this, mainView);
+
+		system_insight.update(*this, mainView, window);
 
 		updateInfoBox();
 		editObjectButton->setVisible(object_info.is_active());
@@ -264,6 +268,9 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 		if (object_info.is_active())
 			object_info.render(*this, window);
+
+		if (config.show_gui)
+			system_insight.render(*this, window, mainView);
 
 		if (config.show_gui)
 			drawEventLink(window, mainView);

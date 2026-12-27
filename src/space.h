@@ -20,6 +20,7 @@
 #include "click_and_drag.h"
 #include "object_info.h"
 #include "object_tracker.h"
+#include "system_insight.h"
 #include "particles/particle_container.h"
 #include "BloomEffect.h"
 
@@ -129,6 +130,8 @@ class Space
 	tgui::ChildWindow::Ptr optionsMenu = tgui::ChildWindow::create("Options Menu");
 	tgui::BitmapButton::Ptr optionsButton = tgui::BitmapButton::create();
 	sf::Texture optionsButtonTexture;
+	tgui::BitmapButton::Ptr insightButton = tgui::BitmapButton::create();
+	sf::Texture insightButtonTexture;
 	tgui::CheckBox::Ptr gravityCheckBox = tgui::CheckBox::create("Gravity Enabled");
 	tgui::CheckBox::Ptr heatCheckBox = tgui::CheckBox::create("Heat Enabled");
 	tgui::CheckBox::Ptr gravityLayerCheckBox = tgui::CheckBox::create("Gravity Potential");
@@ -153,6 +156,7 @@ class Space
 	ClickAndDragHandler click_and_drag_handler;
 	ObjectTracker object_tracker;
 	ObjectInfo object_info;
+	SystemInsight system_insight;
 
 	void renderMST(sf::RenderTarget& window, const std::vector<size_t>& members);
 
@@ -262,4 +266,5 @@ public:
 	friend class ExplodeObjectFunction;
 	friend class SpaceShip;
 	friend class ObjectTracker;
+	friend class SystemInsight;
 };

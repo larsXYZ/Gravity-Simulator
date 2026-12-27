@@ -84,7 +84,7 @@ Example: `ADD 0 0 0 0 100 WHITEDWARF`
 
 ### SET/GET keys
 
-`gravity`, `heat`, `bloom`, `gui`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `viz_density`
+`gravity`, `heat`, `bloom`, `gui`, `system_insight`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `viz_density`
 
 Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
@@ -92,7 +92,14 @@ Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
 ### KEY names
 
-`P` (pause), `R` (reset), `N`, `O`, `A`, `D`, `C`, `G`, `S`, `Q`, `I`, `F`, `B`, `COMMA`, `PERIOD`, `F1` (toggle GUI), `F2` (gravity potential layer), `F3` (steady-state temp layer), `F4` (life drawing layer), `F5` (save state), `F6` (gravity vectors layer), `F7` (load state), `F8` (trails layer)
+`P` (pause), `R` (reset), `N`, `O`, `A`, `D`, `C`, `G`, `S`, `Q`, `I`, `F`, `B`, `COMMA`, `PERIOD`, `F1` (toggle GUI), `F2` (gravity potential layer), `F3` (steady-state temp layer), `F4` (life drawing layer), `F5` (save state), `F6` (gravity vectors layer), `F7` (load state), `F8` (trails layer), `F9` (toggle System Insight panel)
+
+### System Insight panel
+
+Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()` in a live multi-column `ListView` (Name, Type, Mass, Radius, Temp, Speed, Parent, Dist, Life/civ). Toggle with `F9`, the table-icon button left of the Options cog, the panel close button, or UDP `SET system_insight 0|1` / `GET system_insight`.
+
+- Controls: search box (name / civilization name, case-insensitive), Type dropdown, Life dropdown (Any / Lifeless / Living / Civilization), `Moons only` (a planet-sized body whose strongest attractor is another planet-sized body), `Habitable` (`supportedBiomass > 0`), Sort dropdown (Name, Type, Mass, Radius, Temperature, Speed, Parent, Distance, Life, ID), Asc/Desc button, clickable table headers with `^`/`v` indicator, `Focus` (one-shot camera pan to the body), `Info` (opens Object Info), double-click a row to focus, and `Showing N / total`.
+- Selecting a row highlights the body in the world with a pulsing ring/brackets + name label; if the body is outside the view, an edge-clamped arrow/indicator shows its name and distance. Selection is preserved across sorts/filters/reloads and cleared when the body is removed. The table refreshes ~5 Hz and while paused.
 
 ## Tips
 

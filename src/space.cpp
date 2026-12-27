@@ -547,6 +547,7 @@ void Space::syncConfigToWidgets()
 	predBodiesSlider->setValue(static_cast<float>(config.predictor_max_bodies));
 	predMassRatioSlider->setValue(static_cast<float>(config.predictor_mass_ratio * 100.0));
 	predCorridorSlider->setValue(static_cast<float>(config.predictor_corridor_factor * 10.0));
+	system_insight.set_open(config.system_insight);
 }
 
 sf::Vector2f Space::centerOfMassAll()
@@ -1239,6 +1240,10 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 			break;
 		case sf::Keyboard::F8:
 			config.layer_trails = !config.layer_trails;
+			syncConfigToWidgets();
+			break;
+		case sf::Keyboard::F9:
+			config.system_insight = !config.system_insight;
 			syncConfigToWidgets();
 			break;
 		case sf::Keyboard::F5:
@@ -2476,6 +2481,41 @@ void Space::initSetup()
 	optionsButton->getRenderer()->setBorderColor(sf::Color::Transparent);
 	optionsButton->getRenderer()->setBackgroundColorHover(sf::Color(255, 255, 255, 50));
 	optionsButton->onPress([this]() { optionsMenu->setVisible(!optionsMenu->isVisible()); });
+
+	// Procedurally generate a small table/list icon for the System Insight toggle.
+	{
+		sf::RenderTexture irt;
+		irt.create(32, 32);
+		irt.clear(sf::Color::Transparent);
+		for (int row = 0; row < 3; ++row)
+		{
+			const float y = 7.0f + row * 7.0f;
+			sf::RectangleShape dot(sf::Vector2f(4, 4));
+			dot.setPosition(5, y);
+			dot.setFillColor(sf::Color(200, 200, 200));
+			irt.draw(dot);
+
+			sf::RectangleShape bar(sf::Vector2f(17, 4));
+			bar.setPosition(12, y);
+			bar.setFillColor(sf::Color(200, 200, 200));
+			irt.draw(bar);
+		}
+		irt.display();
+		insightButtonTexture = irt.getTexture();
+
+		tgui::Texture it;
+		it.loadFromPixelData(insightButtonTexture.getSize(), insightButtonTexture.copyToImage().getPixelsPtr());
+		insightButton->setImage(it);
+		insightButton->setSize(21, 21);
+		insightButton->setPosition("100% - 88", "100% - 30");
+		insightButton->getRenderer()->setBackgroundColor(sf::Color::Transparent);
+		insightButton->getRenderer()->setBorderColor(sf::Color::Transparent);
+		insightButton->getRenderer()->setBackgroundColorHover(sf::Color(255, 255, 255, 50));
+		insightButton->onPress([this]() {
+			config.system_insight = !config.system_insight;
+			syncConfigToWidgets();
+		});
+	}
 
 	// Two-column options menu: simulation settings on the left, overlay layers,
 	// visualization density and predictor tuning on the right.

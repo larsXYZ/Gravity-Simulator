@@ -161,6 +161,7 @@ static sf::Keyboard::Key parseKeyName(const std::string& name)
     if (name == "F6") return sf::Keyboard::F6;
     if (name == "F7") return sf::Keyboard::F7;
     if (name == "F8") return sf::Keyboard::F8;
+    if (name == "F9") return sf::Keyboard::F9;
     return sf::Keyboard::Unknown;
 }
 
@@ -367,6 +368,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "heat") { int v; if (!(iss >> v)) return "ERR missing value"; c.heat_enabled = (v != 0); return "OK"; }
         if (key == "bloom") { int v; if (!(iss >> v)) return "ERR missing value"; c.bloom_enabled = (v != 0); return "OK"; }
         if (key == "gui") { int v; if (!(iss >> v)) return "ERR missing value"; c.show_gui = (v != 0); return "OK"; }
+        if (key == "system_insight") { int v; if (!(iss >> v)) return "ERR missing value"; c.system_insight = (v != 0); return "OK"; }
         if (key == "autobound") { int v; if (!(iss >> v)) return "ERR missing value"; c.autobound = (v != 0); return "OK"; }
         if (key == "fuel_burn") { double v; if (!(iss >> v)) return "ERR missing value"; c.fuel_burn_rate = v; return "OK"; }
         if (key == "layer_gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity = (v != 0); return "OK"; }
@@ -396,6 +398,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "heat") return std::to_string(c.heat_enabled ? 1 : 0);
         if (key == "bloom") return std::to_string(c.bloom_enabled ? 1 : 0);
         if (key == "gui") return std::to_string(c.show_gui ? 1 : 0);
+        if (key == "system_insight") return std::to_string(c.system_insight ? 1 : 0);
         if (key == "autobound") return std::to_string(c.autobound ? 1 : 0);
         if (key == "fuel_burn") { std::ostringstream out; out << c.fuel_burn_rate; return out.str(); }
         if (key == "layer_gravity") return std::to_string(c.layer_gravity ? 1 : 0);
