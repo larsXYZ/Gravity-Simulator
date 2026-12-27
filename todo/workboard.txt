@@ -1,0 +1,25 @@
+GRAVITY SIMULATOR - WORKBOARD (local Azure DevOps-style backlog)
+Branch: feature/v1.4        Last updated: 2026-12-27
+States: IN_PROGRESS | READY_NEXT | PLANNED | REQUESTED | DESIGN | DONE | BLOCKED
+Each line links to a detailed PBI file in this folder.
+Order: current v1.4 polish -> trailer -> split space.cpp -> backlog.
+
+=== CURRENT / ACTIVE ============================================================
+[IN_PROGRESS] v1.4-rel    1.4 release checklist (includes active polish fixes: colony-ship trajectory/energy, remnant cooling/HZ, ship landing, tool-info box heights) -> release-1.4.md
+[IN_PROGRESS] remnant-hz  Slow remnant cooling + habitable zones for white dwarfs/neutron stars/pulsars -> remnant-habitable-zones.md
+
+=== NEXT ========================================================================
+[READY_NEXT]  trailer-v14 Release trailer v1.4 (capture prep next; open questions inside) -> trailer-plan.md
+
+=== AFTER TRAILER ===============================================================
+[PLANNED]     space-split Split up space.cpp (first extraction: colony.h / colony.cpp, then UI/persistence/generation/render) -> space-split.md
+
+=== BACKLOG =====================================================================
+[REQUESTED]   object-info Object Info polish: stable width, brief educational kind descriptions, layout inspired by Object Editor -> object-info.md
+[DESIGN]      temp-model  Holistic layered temperature model (core/surface/climate, no floor; companion to remnant-hz) -> temperature-model.md
+
+=== DONE ========================================================================
+[DONE]        diagnostics In-app error/warning reporting + console toggle (in-memory only, NO log file) -> error-reporting.md
+[DONE]        sysgen      Improved "Generate system" tool (habitable world, stability, moons, asteroid belt) -> system-generation.md
+[DONE]        viz-layers  Visualization layer system (6 layers + compact indicator) -> visualization-layers.md
+[DONE]        insight     System Visualizer implemented as System Insight panel -> system-visualizer.md
