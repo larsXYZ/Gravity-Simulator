@@ -20,8 +20,10 @@ Status last updated: **2026-12-27** (branch `feature/v1.4`)
 - When starting a PBI: move its line to `IN_PROGRESS` on the board (or add the new PBI file + board line). When finished/verified/committed: move it to `DONE` (or `READY_NEXT`/`PLANNED` as appropriate).
 - Keep detailed research/design notes inside the PBI `.md` (context, user request, findings, implementation/verification notes, caveats), and keep the board lines one per PBI.
 
-## Recent commits on `feature/v1.4` (as of 2026-12-27)
+## Recent commits on `feature/v1.4-release` (as of 2026-12-27)
 
+- `4cc2690` Warm worlds radiate into the heat simulation and habitability fields
+- `5f125b5` Resolve runtime resources (shaders/fonts) relative to executable directory
 - `afc67ee` Magnetars have a 10x magnetic Roche limit that tears bodies apart from afar
 - `b25d163` Workboard/backlog: Object Info rework done (35b0026); magnetar Roche in progress
 - `35b0026` Rework Object Info panel: stable width, aligned rows, educational object descriptions
