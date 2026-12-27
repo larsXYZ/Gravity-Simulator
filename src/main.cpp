@@ -1,5 +1,6 @@
 #include "space.h"
 #include "StringConstants.h"
+#include "rng.h"
 #include <fstream>
 #include <filesystem>
 #include <cstdlib>
@@ -26,8 +27,8 @@ namespace LauncherConfig
     {
         const sf::Vector2f Position = {247, 33};
         const int CharacterSize = 25;
-        const std::string Text = "v1.3";
-        const sf::Color Color = sf::Color(175, 27, 63);
+        const std::string Text = "v1.4";
+        const sf::Color Color = sf::Color(160, 90, 255);
     }
 
     namespace Resolution
@@ -232,13 +233,9 @@ void evaluateCustomResolutionInputsVisibility(tgui::ListBox::Ptr resSetup,
 	tgui::EditBox::Ptr customResX,
 	tgui::EditBox::Ptr customResY)
 {
-	customResX->setVisible(true);
-	customResY->setVisible(true);
-	if (resSetup->getSelectedItem() != StringConstants::RES_CUSTOM)
-	{
-		customResX->setVisible(false);
-		customResY->setVisible(false);
-	}
+	const bool isCustom = resSetup->getSelectedItem() == StringConstants::RES_CUSTOM;
+	customResX->setVisible(isCustom);
+	customResY->setVisible(isCustom);
 }
 
 void evaluateStartButtonVisibility(tgui::ListBox::Ptr resSetup,
@@ -246,9 +243,10 @@ void evaluateStartButtonVisibility(tgui::ListBox::Ptr resSetup,
 	tgui::EditBox::Ptr customResY,
 	tgui::Button::Ptr startButton)
 {
-	startButton->setVisible(true);
-	if (resSetup->getSelectedItem() == "" || (resSetup->getSelectedItem() == StringConstants::RES_CUSTOM && (customResX->getText() == "" || customResY->getText() == "")))
-		startButton->setVisible(false);
+	const bool canStart = resSetup->getSelectedItem() != "" &&
+		!(resSetup->getSelectedItem() == StringConstants::RES_CUSTOM &&
+			(customResX->getText() == "" || customResY->getText() == ""));
+	startButton->setVisible(canStart);
 }
 
 
@@ -274,7 +272,6 @@ void runLauncher()
 	{
 		while (settingScreen.pollEvent(event))
 		{
-			settingScreen.clear(LauncherConfig::BackgroundColor);
 			settingGUI.handleEvent(event);
 
 			if (event.type == sf::Event::Closed || sf::Keyboard::isKeyPressed(sf::Keyboard::Escape))
@@ -287,6 +284,7 @@ void runLauncher()
 		evaluateCustomResolutionInputsVisibility(resSetup, customResX, customResY);
 		evaluateStartButtonVisibility(resSetup, customResX, customResY, startButton);
 
+		settingScreen.clear(LauncherConfig::BackgroundColor);
 		settingScreen.draw(title);
 		settingScreen.draw(version);
 		settingGUI.draw();
@@ -297,7 +295,7 @@ void runLauncher()
 	}
 }
 
-void runDirect(int width, int height, bool fullscreen, int udp_port = 0)
+void runDirect(int width, int height, bool fullscreen, int udp_port = 0, int seed = -1)
 {
     saveSettings(width, height, fullscreen);
 
@@ -307,17 +305,23 @@ void runDirect(int width, int height, bool fullscreen, int udp_port = 0)
     tgui::Gui tempGui{tempWin};
 
     Space space;
+    if (seed >= 0)
+    {
+        simrng::seed(static_cast<uint32_t>(seed));
+        space.config.rng_seed = static_cast<uint32_t>(seed);
+    }
     tempWin.close();
     space.runSim({width, height}, fullscreen, udp_port);
 }
 
 void runWithArgs(int argc, char** argv)
 {
-    // Usage: Gravity-Simulator [--skip-launcher] [--width W] [--height H] [--fullscreen|--windowed] [--udp-server PORT]
+    // Usage: Gravity-Simulator [--skip-launcher] [--width W] [--height H] [--fullscreen|--windowed] [--udp-server PORT] [--seed N]
     int width = 0, height = 0;
     bool fullscreen = false;
     bool skip = false;
     int udp_port = 0;
+    int seed = -1;
 
     for (int i = 1; i < argc; i++)
     {
@@ -328,6 +332,7 @@ void runWithArgs(int argc, char** argv)
         else if (arg == "--width" && i + 1 < argc) width = std::atoi(argv[++i]);
         else if (arg == "--height" && i + 1 < argc) height = std::atoi(argv[++i]);
         else if (arg == "--udp-server" && i + 1 < argc) udp_port = std::atoi(argv[++i]);
+        else if (arg == "--seed" && i + 1 < argc) seed = std::atoi(argv[++i]);
     }
 
     if (skip)
@@ -347,7 +352,7 @@ void runWithArgs(int argc, char** argv)
         }
         if (width <= 0) width = 1366;
         if (height <= 0) height = 768;
-        runDirect(width, height, fullscreen, udp_port);
+        runDirect(width, height, fullscreen, udp_port, seed);
     }
     else
     {
@@ -384,6 +389,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         width = parseValue("--width");
         height = parseValue("--height");
         udp_port = parseValue("--udp-server");
+        int seed = (cmdLine.find("--seed") != std::string::npos) ? parseValue("--seed") : -1;
 
         if (width <= 0 || height <= 0)
         {
@@ -399,7 +405,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         }
         if (width <= 0) width = 1366;
         if (height <= 0) height = 768;
-        runDirect(width, height, fullscreen, udp_port);
+        runDirect(width, height, fullscreen, udp_port, seed);
     }
     else
     {

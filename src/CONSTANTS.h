@@ -120,7 +120,15 @@ const float MAX_TIMESTEP = 50.0;
 
 //TRAIL
 const double TRAILRAD = 1.2;
-const int TRAILLIFE = 10000;
+// Minimum on-screen trail dot radius in pixels (~4px diameter), scaled by
+// zoom in Trail::render so dots stay visible when zoomed out. The world-unit
+// radius is still never smaller than TRAILRAD (see Effect.h).
+const float TRAIL_MIN_SCREEN_RADIUS = 2.0f;
+// Trail age advances by 1 per frame in Space::drawEffects (the same `inc`
+// explosions/starshine use, 0 while paused), not by timestep. 1200 frames
+// is ~20s at 60fps, i.e. ~120 dots at TRAILFREQ=10 spawns. The old 10000
+// would have lasted ~167s with ~1000 live dots under this aging.
+const int TRAILLIFE = 1200;
 const int TRAILFREQ = 10;
 
 //ADV IN ORBIT ADDER
@@ -131,14 +139,18 @@ const double ADV_ORBIT_ADDER_CENTER_MARKER_RAD = 3;
 //LIFE
 const double colony_growth_rate = 0.00001;
 const double interstellar_growth_rate = 0.0003;
-const int colony_expand_rate = 50000;
-const int interstellar_expand_rate = 20000;
+// Colonization cadence (roughly 20% of the original rate: intervals 5x longer).
+const int colony_expand_rate = 30000;
+const int interstellar_expand_rate = 12500;
+const double global_civ_colony_cooldown = 5000.0;
+const double global_civ_colony_success_cooldown = 15000.0;
 const int interstellar_min_size = 1000;
 const double civilization_compact_constant = 500;
 const int LIFE_PREFERRED_TEMP = 298;                  //KELVIN
 const int LIFE_PREFERRED_ATMO = 300;                  //KILOPASCAL
 const double LIFE_PREFERRED_TEMP_MULTIPLIER = 0.003;  //HOW MUCH THE TEMPERATURE DIFFERENCE FROM THE IDEAL IMPACTS LIFE
 const double LIFE_PREFERRED_ATMO_MULTIPLIER = 0.0002; //HOW MUCH THE ATMO DIFFERENCE FROM THE IDEAL IMPACTS LIFE
+const double TECH_COLONY_SUPPORT_FLOOR = 2000.0;      //TECH CIVS/COLONIES CAN PERSIST ON WORLDS THAT CANNOT NATURALLY SUPPORT LIFE
 
 //GOLDI LOCK ZONE
 const double inner_goldi_temp = 323.15;

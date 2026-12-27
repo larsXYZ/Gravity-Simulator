@@ -4,6 +4,7 @@
 #include <random>
 #include <string>
 #include <map>
+#include <unordered_map>
 #include <limits>
 #include <SFML/Graphics.hpp>
 #include <SFML/Window.hpp>
@@ -46,6 +47,30 @@ class Space
 	double curr_time{ 0.0 };
 	int iteration{0};
 	int fps{ 0 };
+	// Incremented whenever the whole simulation state is replaced (reset/load)
+	// so visualization layers can discard stale per-body history.
+	int sim_epoch{0};
+
+	struct LifeEvent { std::string text; sf::Color color; int frames{0}; int target_id{-1}; };
+	struct LifeSnapshot { int level{0}; int maxLevel{0}; std::string planetName; std::string civName; };
+	struct ColonyShip {
+		sf::Vector2f pos;
+		sf::Vector2f vel;
+		int civId{-1};
+		int sourceId{-1};
+		int targetId{-1};
+		std::string civName;
+		std::string civDesc;
+		sf::Color color;
+		double launchedAt{0};
+	};
+	std::vector<ColonyShip> colony_ships;
+	std::unordered_map<int, double> colony_launch_cooldown;
+	std::vector<LifeEvent> life_events;
+	std::unordered_map<int, LifeSnapshot> life_snapshots;
+	std::unordered_map<int, double> life_event_cooldown;
+	std::string event_shown[3];
+	int hovered_event{ -1 };
     bool is_mouse_on_gui{ false };
 	
 	SpaceShip ship;
@@ -89,7 +114,11 @@ class Space
 	tgui::TextArea::Ptr newPlanetInfo = std::make_shared<tgui::TextArea>();
 	tgui::ListBox::Ptr functions = std::make_shared<tgui::ListBox>();
 	tgui::Tabs::Ptr temperatureUnitSelector = std::make_shared<tgui::Tabs>();
+	tgui::Label::Ptr temperatureUnitLabel = tgui::Label::create();
 	tgui::Label::Ptr timeStepLabel = std::make_shared<tgui::Label>();
+	tgui::Label::Ptr saveStateInfo = std::make_shared<tgui::Label>();
+	tgui::Label::Ptr pausedInfo = std::make_shared<tgui::Label>();
+	tgui::Label::Ptr eventLabels[3] = { tgui::Label::create(), tgui::Label::create(), tgui::Label::create() };
 	tgui::ComboBox::Ptr objectTypeSelector = std::make_shared<tgui::ComboBox>();
 	tgui::Slider::Ptr massSlider = std::make_shared<tgui::Slider>();
 	tgui::Slider::Ptr timeStepSlider = std::make_shared<tgui::Slider>();
@@ -102,10 +131,22 @@ class Space
 	sf::Texture optionsButtonTexture;
 	tgui::CheckBox::Ptr gravityCheckBox = tgui::CheckBox::create("Gravity Enabled");
 	tgui::CheckBox::Ptr heatCheckBox = tgui::CheckBox::create("Heat Enabled");
-	tgui::CheckBox::Ptr renderLifeAlwaysCheckBox = tgui::CheckBox::create("Always Render Life");
+	tgui::CheckBox::Ptr gravityLayerCheckBox = tgui::CheckBox::create("Gravity Potential");
+	tgui::CheckBox::Ptr temperatureLayerCheckBox = tgui::CheckBox::create("Steady-State Temp");
+	tgui::CheckBox::Ptr gravityVectorsLayerCheckBox = tgui::CheckBox::create("Gravity Vectors");
+	tgui::CheckBox::Ptr lifeLayerCheckBox = tgui::CheckBox::create("Life Drawing");
+	tgui::CheckBox::Ptr trailsLayerCheckBox = tgui::CheckBox::create("Trails");
 	tgui::CheckBox::Ptr bloomCheckBox = tgui::CheckBox::create("Bloom");
+	tgui::Slider::Ptr vizDensitySlider = tgui::Slider::create();
+	tgui::Label::Ptr vizDensityLabel = tgui::Label::create();
 	tgui::Slider::Ptr fuelBurnSlider = tgui::Slider::create();
 	tgui::Label::Ptr fuelBurnLabel = tgui::Label::create();
+	tgui::Slider::Ptr predBodiesSlider = tgui::Slider::create();
+	tgui::Label::Ptr predBodiesLabel = tgui::Label::create();
+	tgui::Slider::Ptr predMassRatioSlider = tgui::Slider::create();
+	tgui::Label::Ptr predMassRatioLabel = tgui::Label::create();
+	tgui::Slider::Ptr predCorridorSlider = tgui::Slider::create();
+	tgui::Label::Ptr predCorridorLabel = tgui::Label::create();
 
 	BloomEffect bloom;
 
@@ -132,16 +173,41 @@ public:
 	std::vector<int> explodePlanet(Planet planet, CelestialBody* remnant = nullptr);	/* No reference due to addition of new planets possibly invalidating references */
 	void checkChandrasekharLimit();
 
+	struct StableSystemPlan
+	{
+		double starMass{ 0.0 };
+		double starRadius{ 0.0 };
+		double habitableOrbit{ 0.0 };
+		double habitableMassMax{ 0.0 };
+		double otherMassMax{ 0.0 };
+		double thermalCoeff{ 0.0 };
+		std::vector<double> orbits;
+		int planetCount{ 0 };
+		bool hasMoon{ false };
+		bool hasAsteroidBelt{ false };
+	};
+
 	void randomPlanets(int totmass, int antall, double radius, sf::Vector2f pos);
+	static StableSystemPlan planStableSystem(double starMassHint, int requestedPlanets, double systemRadius);
 	void generateStableSystem(double starMass, int numPlanets, double systemRadius, sf::Vector2f pos);
 	void addExplosion(sf::Vector2f p, double s, sf::Vector2f v, int l);
 	void addStarshineFade(sf::Vector2f p, sf::Vector2f v, sf::Color col, double lr_lum, double sr_lum, int l);
 	void addParticle(sf::Vector2f p, sf::Vector2f v, double s, double lifespan, double initial_temp = 2000.0);
 	void addTrail(sf::Vector2f p, int l);
+	bool launchColonyShip(Planet& source);
+	void updateColonyShips();
+	void drawColonyShips(sf::RenderTarget& window);
+	void drawEventLink(sf::RenderWindow& window, const sf::View& worldView);
 	void giveRings(const Planet & planet, int inner, int outer);
 	
 	//SIMULATION FUNCTIONS
 	void update();
+	void step(int n, float dt);
+	std::string dumpState(const sf::View* view = nullptr) const;
+	bool loadState(const std::string& json, sf::View* view, std::string& err);
+	bool saveStateToFile(const std::string& path, const sf::View* view) const;
+	bool loadStateFromFile(const std::string& path, sf::View* view, std::string& err);
+	std::string lifeEventsText() const;
 	void runSim(sf::Vector2i window_size, bool fullscreen, int udp_port = 0);
 	void drawPlanets(sf::RenderTarget &window);
 	void drawBlackHoleDiscs(sf::RenderTarget &window);
@@ -154,12 +220,14 @@ public:
 	Planet findPlanet(int id);
 	Planet* findPlanetPtr(int id);
 	int findBestPlanetByRef(const Planet& query_planet);
+	int findBestPlanetByPosition(sf::Vector2f queryPos, int queryId);
 	void update_spaceship();
 	double thermalEnergyAtPosition(sf::Vector2f pos);
 	sf::Vector3f centerOfMass(const std::vector<int> & object_ids);
 	sf::Vector2f centerOfMassVelocity(const std::vector<int> & object_ids);
 	sf::Vector2f centerOfMassAll();
 	int get_iteration() const;
+	int getSimEpoch() const { return sim_epoch; }
 	bool auto_bound_active() const;
 	const std::vector<Planet>& getPlanets() const { return planets; }
 	void syncConfigToWidgets();

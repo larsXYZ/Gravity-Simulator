@@ -1,4 +1,5 @@
 #include "Life.h"
+#include "rng.h"
 
 Life::Life() : 
     biomass(0),
@@ -93,15 +94,12 @@ void Life::update(double supportedBM, int t, double rad) {
             biomass += t * 0.01 * (supportedBM - biomass);
         }
 
-        // EVOLVE
-        if (modernRandomWithLimits(0, 3500000 * lifeLevel) < (biomass - 900 * lifeLevel) && lifeLevel < 6) {
+        // EVOLVE (capped at 5: level 6 requires a successful colony ship)
+        if (modernRandomWithLimits(0, 3500000 * lifeLevel) < (biomass - 900 * lifeLevel) && lifeLevel < 5) {
             lifeLevel++;
             if (lifeLevel == 4) {
                 genDesc();
                 genCivName();
-            }
-            if (lifeLevel == 6) {
-                expand = true;
             }
         }
 
@@ -258,8 +256,6 @@ const std::string& Life::getCivName() const {
 }
 
 int Life::modernRandomWithLimits(int min, int max) {
-    static std::random_device seeder;
-    static std::default_random_engine generator(seeder());
     std::uniform_int_distribution<int> uniform(min, max);
-    return uniform(generator);
+    return uniform(simrng::engine());
 } 

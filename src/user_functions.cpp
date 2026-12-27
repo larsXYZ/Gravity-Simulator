@@ -55,165 +55,241 @@ namespace PredictionConfig
 
 using PhysicsBody = PhysicsUtils::PhysicsBody;
 
-PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, const Planet& subject, int steps)
+PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, const Planet& subject, int steps, int maxBodies, double massRatio, double corridorFactor)
 {
-	const double opt_strength = std::min(1.0, static_cast<double>(planets_orig.size()) / 30.0);
-	const double mass_threshold = opt_strength * 5.0;
-	const double ratio_threshold = opt_strength * 0.05;
+	// Selection: simulate the most relevant bodies (cap from settings).
+	// Relevance = strongest gravitational pull on the subject sampled along
+	// its straight-line forecast (catches distant giants that bend the whole
+	// flight and bodies that only become influential later), plus flight-
+	// corridor bodies, plus the scene's most massive body as an anchor.
+	// The rest exert no gravity. Selected bodies are fully integrated.
+	struct Candidate {
+		size_t index;
+		double accel;
+		bool inCorridor;
+	};
+	const sf::Vector2f subjPos0 = subject.getPosition();
+	const sf::Vector2f subjVel0 = subject.getVelocity();
+	const double subjSpeed = std::hypot(subjVel0.x, subjVel0.y);
+	const float dt = PredictionConfig::PREDICTION_STEP_SIZE;
+	const double pathLength = subjSpeed * steps * dt;
 
-	std::vector<PhysicsBody> planets;
-	planets.reserve(planets_orig.size() + 1);
-	for (const auto& p : planets_orig)
-		planets.push_back({ p.getPosition(), p.getVelocity(), p.getMass(), p.getRadius(), p.getType() });
-	planets.push_back({ subject.getPosition(), subject.getVelocity(), subject.getMass(), subject.getRadius(), subject.getType() });
+	std::vector<Candidate> candidates;
+	candidates.reserve(planets_orig.size());
+	const sf::Vector2f dir = subjSpeed > 1e-6
+		? sf::Vector2f(subjVel0.x / (float)subjSpeed, subjVel0.y / (float)subjSpeed)
+		: sf::Vector2f(0, 0);
+	for (size_t i = 0; i < planets_orig.size(); ++i) {
+		const auto& p = planets_orig[i];
+		if (p.getMass() <= 0) continue;
+		const double dx = static_cast<double>(p.getPosition().x) - subjPos0.x;
+		const double dy = static_cast<double>(p.getPosition().y) - subjPos0.y;
+		// Strongest pull along the ballistic forecast (5 samples).
+		double accel = 0.0;
+		for (double frac : { 0.0, 0.25, 0.5, 0.75, 1.0 }) {
+			const double sx = subjPos0.x + subjVel0.x * (frac * pathLength / std::max(subjSpeed, 1e-9)) * (subjSpeed > 1e-6 ? 1.0 : 0.0);
+			const double sy = subjPos0.y + subjVel0.y * (frac * pathLength / std::max(subjSpeed, 1e-9)) * (subjSpeed > 1e-6 ? 1.0 : 0.0);
+			const double sdx = static_cast<double>(p.getPosition().x) - sx;
+			const double sdy = static_cast<double>(p.getPosition().y) - sy;
+			const double sd2 = std::max(sdx * sdx + sdy * sdy, 0.01);
+			accel = std::max(accel, G * p.getMass() / sd2);
+		}
+		bool corridor = false;
+		if (subjSpeed > 1e-6) {
+			const double t = dx * dir.x + dy * dir.y;
+			if (t >= 0 && t <= pathLength) {
+				const double perp = std::abs(dx * (-dir.y) + dy * dir.x);
+				const double width = corridorFactor * (p.getRadius() + subject.getRadius());
+				corridor = perp < width;
+			}
+		}
+		candidates.push_back({ i, accel, corridor });
+	}
+	std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) { return a.accel > b.accel; });
 
-	const size_t subject_index = planets.size() - 1;
-	const double subject_mass = subject.getMass();
+	std::vector<char> isSelected(planets_orig.size(), 0);
+	size_t selectedCount = 0;
+	for (const auto& c : candidates) {
+		if (selectedCount >= (size_t)std::max(0, maxBodies)) break;
+		isSelected[c.index] = 1;
+		++selectedCount;
+	}
+	// Ensure corridor bodies and the most massive body (anchor) are in,
+	// displacing the weakest non-corridor picks.
+	auto ensureIncluded = [&](size_t idx) {
+		if (isSelected[idx]) return;
+		for (auto it = candidates.rbegin(); it != candidates.rend(); ++it) {
+			if (isSelected[it->index] && !it->inCorridor) {
+				isSelected[it->index] = 0;
+				isSelected[idx] = 1;
+				break;
+			}
+		}
+	};
+	for (const auto& c : candidates) {
+		if (c.inCorridor) ensureIncluded(c.index);
+	}
+	size_t anchorIdx = planets_orig.size();
+	double anchorMass = 0.0;
+	for (size_t i = 0; i < planets_orig.size(); ++i) {
+		if (planets_orig[i].getMass() > anchorMass) {
+			anchorMass = planets_orig[i].getMass();
+			anchorIdx = i;
+		}
+	}
+	if (anchorIdx < planets_orig.size()) ensureIncluded(anchorIdx);
+
+	struct SimBody {
+		sf::Vector2f position;
+		sf::Vector2f velocity;
+		double mass;
+		double radius;
+		BodyType type;
+	};
+	std::vector<SimBody> bodies;
+	for (size_t i = 0; i < planets_orig.size(); ++i) {
+		if (!isSelected[i]) continue;
+		const auto& p = planets_orig[i];
+		bodies.push_back({ p.getPosition(), p.getVelocity(), p.getMass(), p.getRadius(), p.getType() });
+	}
+
+	sf::Vector2f pos = subjPos0;
+	sf::Vector2f vel = subjVel0;
+	double subj_mass = subject.getMass();
+	double subj_radius = subject.getRadius();
+
 	PredictionResult result;
 	result.path.reserve(steps);
+	for (const auto& b : bodies)
+		result.simulatedMarkers.push_back({ b.position, (float)b.radius });
 
-	const float dt = PredictionConfig::PREDICTION_STEP_SIZE;
+	auto accelFromBodies = [&](const sf::Vector2f& at, int skipIndex, double extraMass, const sf::Vector2f& extraPos, double targetMass) {
+		Acceleration2D acc{ 0, 0 };
+		auto addPull = [&](double dx, double dy, double m) {
+			const double dist2 = std::max(dx * dx + dy * dy, 0.01);
+			const double dist = std::sqrt(dist2);
+			const double factor = G * m / (dist2 * dist);
+			acc.x += static_cast<float>(dx * factor);
+			acc.y += static_cast<float>(dy * factor);
+		};
+		for (int j = 0; j < (int)bodies.size(); ++j) {
+			if (j == skipIndex || bodies[j].mass <= 0) continue;
+			// A much smaller body barely accelerates a much larger target.
+			if (bodies[j].mass < targetMass * massRatio) continue;
+			addPull((double)bodies[j].position.x - at.x, (double)bodies[j].position.y - at.y, bodies[j].mass);
+		}
+		if (extraMass > 0 && extraMass >= targetMass * massRatio)
+			addPull((double)extraPos.x - at.x, (double)extraPos.y - at.y, extraMass);
+		return acc;
+	};
 
-	std::vector<Acceleration2D> acc_1(planets.size());
-	std::vector<Acceleration2D> acc_2(planets.size());
+	const int nb = (int)bodies.size();
+	std::vector<Acceleration2D> accB1(nb), accB2(nb);
 
 	for (int i = 0; i < steps; i++)
 	{
-		std::fill(acc_1.begin(), acc_1.end(), Acceleration2D{ 0,0 });
+		const Acceleration2D acc1 = accelFromBodies(pos, -1, 0.0, pos, subj_mass);
+		for (int j = 0; j < nb; ++j)
+			accB1[j] = accelFromBodies(bodies[j].position, j, subj_mass, pos, bodies[j].mass);
 
-		// 1. Calculate first acceleration
-		for (size_t j = 0; j < planets.size(); j++)
-		{
-			if (planets[j].mass <= 0) continue;
-			for (size_t k = 0; k < planets.size(); k++)
-			{
-				if (j == k || planets[k].mass <= 0) continue;
-
-				// OPTIMIZATIONS: Ignore small attractors or attractors much smaller than subject
-				if (planets[k].mass < mass_threshold) continue;
-				if (planets[k].mass < subject_mass * ratio_threshold) continue;
-
-				auto dist = PhysicsUtils::calculateDistance(planets[j], planets[k]);
-				PhysicsUtils::accumulate_acceleration_body(dist, acc_1[j], planets[k].mass);
-			}
-		}
-
-		// 2. First integration step (Position)
-		for (size_t j = 0; j < planets.size(); j++)
-		{
-			planets[j].position.x += planets[j].velocity.x * dt + 0.5f * acc_1[j].x * dt * dt;
-			planets[j].position.y += planets[j].velocity.y * dt + 0.5f * acc_1[j].y * dt * dt;
+		pos.x += vel.x * dt + 0.5f * acc1.x * dt * dt;
+		pos.y += vel.y * dt + 0.5f * acc1.y * dt * dt;
+		for (int j = 0; j < nb; ++j) {
+			bodies[j].position.x += bodies[j].velocity.x * dt + 0.5f * accB1[j].x * dt * dt;
+			bodies[j].position.y += bodies[j].velocity.y * dt + 0.5f * accB1[j].y * dt * dt;
 		}
 
 		// CHECK COLLISIONS / ROCHE HERE (using new positions)
-		PhysicsBody& pSub = planets.back();
 		bool absorbed = false;
 		bool disintegration = false;
 
-		for (size_t k = 0; k < planets.size() - 1; ++k) // Check against all others
+		for (auto& a : bodies)
 		{
-			if (planets[k].mass <= 0) continue; // Skip already absorbed planets
+			if (a.mass <= 0) continue;
 
-			auto distRes = PhysicsUtils::calculateDistance(pSub, planets[k]); 
+			const double dx = static_cast<double>(a.position.x) - pos.x;
+			const double dy = static_cast<double>(a.position.y) - pos.y;
+			const double dist = std::sqrt(dx * dx + dy * dy);
+			const double rad_dist = subj_radius + a.radius;
 
-			// Roche
-			if (RocheLimit::hasMinimumBreakupSize(pSub.mass) &&
-				RocheLimit::isBreached(distRes.dist, distRes.rad_dist, pSub.mass, planets[k].mass, planets[k].type == BLACKHOLE || planets[k].type == NEUTRONSTAR || planets[k].type == WHITEDWARF))
+			if (RocheLimit::hasMinimumBreakupSize(subj_mass) &&
+				RocheLimit::isBreached(dist, rad_dist, subj_mass, a.mass, a.type == BLACKHOLE || a.type == NEUTRONSTAR || a.type == WHITEDWARF))
 			{
 				disintegration = true;
 				break;
 			}
 
-			// Collision
-			if (distRes.dist < distRes.rad_dist)
+			if (dist < rad_dist)
 			{
-				if (pSub.mass < planets[k].mass)
+				if (subj_mass < a.mass)
 				{
-					// Subject is absorbed
 					absorbed = true;
-					result.collisionMarkers.push_back({ pSub.position, (float)pSub.radius * 2.0f });
+					result.collisionMarkers.push_back({ pos, (float)subj_radius * 2.0f });
 					break;
 				}
 				else
 				{
-					// Other planet is absorbed by subject
-					result.collisionMarkers.push_back({ pSub.position, (float)planets[k].radius * 1.5f });
+					result.collisionMarkers.push_back({ pos, (float)a.radius * 1.5f });
 
-					// Conservation of momentum
-					pSub.velocity.x = (pSub.mass * pSub.velocity.x + planets[k].mass * planets[k].velocity.x) / (pSub.mass + planets[k].mass);
-					pSub.velocity.y = (pSub.mass * pSub.velocity.y + planets[k].mass * planets[k].velocity.y) / (pSub.mass + planets[k].mass);
-					
-					// Mass and radius update
-					pSub.mass += planets[k].mass;
-					pSub.radius = std::cbrt(pSub.mass) / 0.5; // Using 0.5 as typical density for Rocky/Terrestrial (approx)
-					
-					planets[k].mass = 0; // Mark as absorbed for the rest of prediction
+					vel.x = static_cast<float>((subj_mass * vel.x + a.mass * a.velocity.x) / (subj_mass + a.mass));
+					vel.y = static_cast<float>((subj_mass * vel.y + a.mass * a.velocity.y) / (subj_mass + a.mass));
+
+					subj_mass += a.mass;
+					subj_radius = std::cbrt(subj_mass) / 0.5;
+
+					a.mass = 0;
 				}
 			}
 		}
 
-		result.path.emplace_back(pSub.position, sf::Color::Red);
+		result.path.emplace_back(pos, sf::Color::Red);
 
 		if (absorbed) {
 			result.reason = PredictionEndReason::Collision;
-			result.endPoint = pSub.position;
+			result.endPoint = pos;
 			break;
 		}
 		if (disintegration) {
 			result.reason = PredictionEndReason::Disintegration;
-			result.endPoint = pSub.position;
-			result.endVelocity = pSub.velocity;
+			result.endPoint = pos;
+			result.endVelocity = vel;
 			break;
 		}
 
-		std::fill(acc_2.begin(), acc_2.end(), Acceleration2D{ 0,0 });
+		const Acceleration2D acc2 = accelFromBodies(pos, -1, 0.0, pos, subj_mass);
+		for (int j = 0; j < nb; ++j)
+			accB2[j] = accelFromBodies(bodies[j].position, j, subj_mass, pos, bodies[j].mass);
 
-		// 3. Calculate second acceleration (at new position)
-		for (size_t j = 0; j < planets.size(); j++)
-		{
-			if (planets[j].mass <= 0) continue;
-			for (size_t k = 0; k < planets.size(); k++)
-			{
-				if (j == k || planets[k].mass <= 0) continue;
-
-				// OPTIMIZATIONS
-				if (planets[k].mass < mass_threshold) continue;
-				if (planets[k].mass < subject_mass * ratio_threshold) continue;
-
-				auto dist = PhysicsUtils::calculateDistance(planets[j], planets[k]);
-				PhysicsUtils::accumulate_acceleration_body(dist, acc_2[j], planets[k].mass);
-			}
-		}
-
-		// 4. Second integration step (Velocity)
-		for (size_t j = 0; j < planets.size(); j++)
-		{
-			planets[j].velocity.x += 0.5f * (acc_1[j].x + acc_2[j].x) * dt;
-			planets[j].velocity.y += 0.5f * (acc_1[j].y + acc_2[j].y) * dt;
+		vel.x += 0.5f * (acc1.x + acc2.x) * dt;
+		vel.y += 0.5f * (acc1.y + acc2.y) * dt;
+		for (int j = 0; j < nb; ++j) {
+			bodies[j].velocity.x += 0.5f * (accB1[j].x + accB2[j].x) * dt;
+			bodies[j].velocity.y += 0.5f * (accB1[j].y + accB2[j].y) * dt;
 		}
 	}
-	
+
 	if (result.reason == PredictionEndReason::MaxSteps && !result.path.empty())
 	{
-		int fadeLen = std::min((int)result.path.size(), steps); 
+		int fadeLen = std::min((int)result.path.size(), steps);
 		for (int k = 0; k < fadeLen; ++k) {
-			int idx = result.path.size() - 1 - k;
+			int idx = (int)result.path.size() - 1 - k;
 			sf::Color c = result.path[idx].color;
 			c.a = static_cast<sf::Uint8>(255.0f * ((float)k / fadeLen));
 			result.path[idx].color = c;
 		}
 	}
-	
+
 	return result;
 }
 
 void updateGuiSize(tgui::TextArea::Ptr textbox, int = 0)
 {
-    auto text = textbox->getText().toStdString();
-    int lines = 1;
-    for (char c : text) if (c == '\n') lines++;
-    float lineHeight = textbox->getTextSize() * 1.4f;
-    textbox->setSize(textbox->getSize().x, std::max(32.0f, lines * lineHeight + 12.0f));
+    // Use TGUI's wrapped line count so long single-line hints don't get clipped.
+    const float lineHeight = textbox->getTextSize() * 1.4f;
+    const float lines = static_cast<float>(std::max<std::size_t>(1, textbox->getLinesCount()));
+    const float newHeight = std::max(32.0f, lines * lineHeight + 12.0f);
+    if (textbox->getSize().y != newHeight)
+        textbox->setSize(textbox->getSize().x, newHeight);
 }
 
 class IUserFunction
@@ -286,10 +362,31 @@ public:
 					static_cast<float>(-speed_multiplier * to_now.y)
 				});
 				
-				auto result = predict_trajectory(context.space.planets, R);
+				auto result = predict_trajectory(context.space.planets, R, PredictionConfig::PREDICTION_LENGTH,
+					context.space.config.predictor_max_bodies, context.space.config.predictor_mass_ratio, context.space.config.predictor_corridor_factor);
 				if (!result.path.empty())
 				{
 					context.window.draw(&result.path[0], result.path.size(), sf::PrimitiveType::LineStrip);
+
+					// Mark simulated bodies with cyan corner brackets
+					for (const auto& m : result.simulatedMarkers)
+					{
+						const float half = std::max(m.size * 1.35f, 10.0f * context.zoom);
+						const float len = half * 0.45f;
+						const sf::Color mc(0, 255, 255);
+						sf::Vertex brackets[] = {
+							sf::Vertex(m.position + sf::Vector2f(-half, -half), mc), sf::Vertex(m.position + sf::Vector2f(-half + len, -half), mc),
+							sf::Vertex(m.position + sf::Vector2f(-half, -half), mc), sf::Vertex(m.position + sf::Vector2f(-half, -half + len), mc),
+							sf::Vertex(m.position + sf::Vector2f(half, -half), mc), sf::Vertex(m.position + sf::Vector2f(half - len, -half), mc),
+							sf::Vertex(m.position + sf::Vector2f(half, -half), mc), sf::Vertex(m.position + sf::Vector2f(half, -half + len), mc),
+							sf::Vertex(m.position + sf::Vector2f(-half, half), mc), sf::Vertex(m.position + sf::Vector2f(-half + len, half), mc),
+							sf::Vertex(m.position + sf::Vector2f(-half, half), mc), sf::Vertex(m.position + sf::Vector2f(-half, half - len), mc),
+							sf::Vertex(m.position + sf::Vector2f(half, half), mc), sf::Vertex(m.position + sf::Vector2f(half - len, half), mc),
+							sf::Vertex(m.position + sf::Vector2f(half, half), mc), sf::Vertex(m.position + sf::Vector2f(half, half - len), mc)
+						};
+						context.window.draw(brackets, 16, sf::PrimitiveType::Lines);
+					}
+					context.new_object_info->setText(context.new_object_info->getText().toStdString() + "\nSimulating: " + std::to_string(result.simulatedMarkers.size()) + " bodies");
 					
 					// Render collision markers
 					for (const auto& marker : result.collisionMarkers)
@@ -777,7 +874,7 @@ public:
 	void on_selection(FunctionContext& context) override
 	{
 		IUserFunction::on_selection(context);
-		context.new_object_info->setText("Click and drag to generate a stable star system.");
+		context.new_object_info->setText("Click and drag to generate a stable star system with a habitable world, moons and an asteroid belt.");
 		updateGuiSize(context.new_object_info, 1);
 	}
 
@@ -798,9 +895,10 @@ public:
 			const auto rad = std::hypot(context.mouse_pos_world.x - location.x,
 				context.mouse_pos_world.y - location.y);
 
-			// Star mass hint (generateStableSystem will fit it to the goldilocks zone)
-			const double starMass = std::clamp(MASS_MULTIPLIER * std::cbrt(rad), GASGIANTLIMIT, STARLIMIT * 0.9);
-			const int numPlanets = std::clamp(static_cast<int>(std::log2(std::max(rad, 1.0f)) * 0.4), 1, 6);
+			// Preview matches exactly what generateStableSystem will build.
+			const double starMassHint = std::clamp(MASS_MULTIPLIER * std::cbrt(rad), GASGIANTLIMIT, STARLIMIT * 0.9);
+			const int requestedPlanets = std::clamp(static_cast<int>(std::log2(std::max(rad, 1.0f)) * 0.4), 1, 6);
+			const auto plan = Space::planStableSystem(starMassHint, requestedPlanets, rad);
 
 			sf::CircleShape indicator(rad);
 			indicator.setPosition(location);
@@ -825,8 +923,9 @@ public:
 			context.window.setView(context.window.getDefaultView());
 
 			sf::Text t;
-			t.setString("Star mass: " + std::to_string(static_cast<int>(starMass))
-				+ "\nPlanets: " + std::to_string(numPlanets)
+			t.setString("Star mass: " + std::to_string(static_cast<int>(plan.starMass))
+				+ "\nPlanets: " + std::to_string(plan.planetCount)
+				+ "\nHabitable world, moons, asteroids"
 				+ "\nRadius: " + std::to_string(static_cast<int>(rad)));
 			t.setPosition(static_cast<float>(screenPos.x + 10), static_cast<float>(screenPos.y));
 			t.setFillColor(sf::Color(100, 200, 255));
@@ -838,7 +937,7 @@ public:
 
 			if (!sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
-				context.space.generateStableSystem(starMass, numPlanets, rad, location);
+				context.space.generateStableSystem(starMassHint, requestedPlanets, rad, location);
 				reset();
 			}
 			break;

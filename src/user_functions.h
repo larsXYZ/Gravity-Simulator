@@ -67,8 +67,8 @@ struct FunctionContext
 	SpaceShip & spaceship;
 	sf::View & view;
 	sf::RenderWindow & window;
-	const sf::Vector2i & mouse_pos_window;
-	const sf::Vector2f & mouse_pos_world;
+	sf::Vector2i mouse_pos_window;
+	sf::Vector2f mouse_pos_world;
 	const bool is_mouse_on_widgets;
 	tgui::Slider::Ptr mass_slider;
 	tgui::ComboBox::Ptr object_type_selector;
@@ -89,9 +89,10 @@ struct PredictionResult {
 		float size;
 	};
 	std::vector<CollisionMarker> collisionMarkers;
+	std::vector<CollisionMarker> simulatedMarkers;
 };
 
-PredictionResult predict_trajectory(const std::vector<class CelestialBody>& planets_orig, const class CelestialBody& subject, int steps = 200);
+PredictionResult predict_trajectory(const std::vector<class CelestialBody>& planets_orig, const class CelestialBody& subject, int steps = 200, int maxBodies = 30, double massRatio = 0.05, double corridorFactor = 3.0);
 
 void executeFunction(FunctionContext& context);
 void giveFunctionEvent(FunctionContext& context, sf::Event event);

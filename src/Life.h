@@ -36,6 +36,7 @@ public:
 
 	// Setters
 	void setLifeLevel(lType level);
+	void setBiomass(double b) { biomass = b < 0 ? 0 : b; }
 
 	// Getters
 	[[nodiscard]] lType getTypeEnum() const;

@@ -1,6 +1,7 @@
 #include "celestial_body.h"
 #include "../HeatSim.h"
 #include "../roche_limit.h"
+#include "../rng.h"
 
 #include <sstream>
 
@@ -530,7 +531,7 @@ sf::Color CelestialBody::getShineColor() const noexcept
 void CelestialBody::draw_thermal_shine(sf::RenderTarget& window) const
 {
 	double temp = getTemp();
-	if (temp < 700.0) return;
+	if (!std::isfinite(temp) || temp < 700.0) return;
 
 	sf::Color col = getShineColor();
 
@@ -641,6 +642,122 @@ void CelestialBody::draw_magnetar_glow(sf::RenderTarget& window) const
 	render_shine(window, position, coreCol, radius * 2.0);
 }
 
+void CelestialBody::drawLifeSurface(sf::RenderTarget& window) const
+{
+	const int lvl = static_cast<int>(life.getTypeEnum());
+	if (lvl < 4) return;
+
+	const double biomass = life.getBmass();
+	const double density = supportedBiomass > 0
+		? std::clamp(biomass / supportedBiomass, 0.0, 1.0)
+		: (biomass > 0 ? 1.0 : 0.0);
+	if (density <= 0.0) return;
+
+	// Visual richness scales with absolute biomass (log), so a growing
+	// civilization keeps gaining lights/industry/stations indefinitely.
+	const double bioScale = std::log10(1.0 + biomass) / 4.5;
+	const double richScale = std::min(1.4, 0.3 + 0.9 * bioScale);
+
+	auto hash64 = [](uint64_t x) {
+		x += 0x9e3779b97f4a7c15ULL;
+		x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+		x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+		return x ^ (x >> 31);
+	};
+	auto frac = [](uint64_t h) { return (h >> 11) * (1.0 / 9007199254740992.0); };
+	const uint64_t seedBase = static_cast<uint64_t>(id + 1000) * 0x100000001b3ULL;
+
+	// Grey industrial surface patches (global civ and beyond), under the lights.
+	if (lvl >= 5)
+	{
+		const int baseSpots = (lvl == 5) ? 16 : (lvl == 6) ? 30 : 22;
+		const int spotCount = std::max(1, static_cast<int>(baseSpots * richScale * (0.5 + 0.5 * density)));
+		sf::VertexArray spots(sf::Quads);
+		spots.resize(spotCount * 4);
+		const float spotHalf = static_cast<float>(std::max(radius * 0.055, 0.4));
+		for (int i = 0; i < spotCount; ++i) {
+			const uint64_t h1 = hash64(seedBase + 555000ULL + static_cast<uint64_t>(i) * 3);
+			const uint64_t h2 = hash64(seedBase + 555001ULL + static_cast<uint64_t>(i) * 3);
+			const uint64_t h3 = hash64(seedBase + 555002ULL + static_cast<uint64_t>(i) * 3);
+			const double rFrac = std::sqrt(frac(h1)) * 0.85;
+			const double ang = frac(h2) * 6.2831853;
+			const sf::Vector2f p(
+				position.x + static_cast<float>(std::cos(ang) * rFrac * radius),
+				position.y + static_cast<float>(std::sin(ang) * rFrac * radius * 0.92));
+			const auto alpha = static_cast<sf::Uint8>(95 + frac(h3) * 45);
+			const sf::Color c(138, 140, 146, alpha);
+			spots[i * 4 + 0] = sf::Vertex(sf::Vector2f(p.x - spotHalf, p.y - spotHalf), c);
+			spots[i * 4 + 1] = sf::Vertex(sf::Vector2f(p.x + spotHalf, p.y - spotHalf), c);
+			spots[i * 4 + 2] = sf::Vertex(sf::Vector2f(p.x + spotHalf, p.y + spotHalf), c);
+			spots[i * 4 + 3] = sf::Vertex(sf::Vector2f(p.x - spotHalf, p.y + spotHalf), c);
+		}
+		window.draw(spots);
+	}
+
+	// City lights (global civ and beyond) / settlement dots (tribal).
+	const int baseCount = (lvl == 4) ? 12 : (lvl == 5) ? 44 : (lvl == 6) ? 84 : 60;
+	const int count = std::max(1, static_cast<int>(baseCount * richScale * (lvl == 4 ? (0.35 + 0.65 * density) : (0.5 + 0.5 * density))));
+	sf::VertexArray quads(sf::Quads);
+	quads.resize(count * 4);
+	const float cityHalf = static_cast<float>(std::max(radius * 0.018, 0.12));
+	for (int i = 0; i < count; ++i) {
+		const uint64_t h1 = hash64(seedBase + static_cast<uint64_t>(i) * 3);
+		const uint64_t h2 = hash64(seedBase + static_cast<uint64_t>(i) * 3 + 1);
+		const uint64_t h3 = hash64(seedBase + static_cast<uint64_t>(i) * 3 + 2);
+		const double rFrac = std::sqrt(frac(h1)) * 0.82;
+		const double ang = frac(h2) * 6.2831853;
+		const sf::Vector2f p(
+			position.x + static_cast<float>(std::cos(ang) * rFrac * radius),
+			position.y + static_cast<float>(std::sin(ang) * rFrac * radius * 0.92));
+		sf::Color c;
+		if (lvl == 4) {
+			c = sf::Color(240, 220, 180, 150);
+		} else {
+			const auto alpha = static_cast<sf::Uint8>(200 + frac(h3) * 55);
+			c = sf::Color(255, 222, 168, alpha);
+		}
+		quads[i * 4 + 0] = sf::Vertex(sf::Vector2f(p.x - cityHalf, p.y - cityHalf), c);
+		quads[i * 4 + 1] = sf::Vertex(sf::Vector2f(p.x + cityHalf, p.y - cityHalf), c);
+		quads[i * 4 + 2] = sf::Vertex(sf::Vector2f(p.x + cityHalf, p.y + cityHalf), c);
+		quads[i * 4 + 3] = sf::Vertex(sf::Vector2f(p.x - cityHalf, p.y + cityHalf), c);
+	}
+	window.draw(quads);
+
+	// Orbiting space stations for interplanetary civs and colonies.
+	if (lvl >= 6)
+	{
+		int stations = (lvl == 6) ? 1 : 2;
+		if (biomass > 3000) ++stations;
+		if (biomass > 30000) ++stations;
+		if (biomass > 300000) ++stations;
+		stations = std::min(stations, 5);
+		for (int s = 0; s < stations; ++s) {
+			const uint64_t h1 = hash64(seedBase + 7919ULL + static_cast<uint64_t>(s) * 3);
+			const uint64_t h2 = hash64(seedBase + 7920ULL + static_cast<uint64_t>(s) * 3);
+			const uint64_t h3 = hash64(seedBase + 7921ULL + static_cast<uint64_t>(s) * 3);
+			const double orbitR = radius * (1.7 + 0.35 * s + frac(h1) * 0.3);
+			const double speed = (0.0015 + frac(h2) * 0.002) * (s % 2 ? -1.0 : 1.0);
+			const double ang = frac(h3) * 6.2831853 + age * speed;
+			const sf::Vector2f sp(
+				position.x + static_cast<float>(std::cos(ang) * orbitR),
+				position.y + static_cast<float>(std::sin(ang) * orbitR * 0.82));
+			const float sz = std::max(static_cast<float>(radius * 0.07 * (0.8 + 0.3 * bioScale)), 0.8f);
+			// Solar panel truss (perpendicular to orbital motion), then grey hull.
+			sf::RectangleShape panel(sf::Vector2f(sz * 7.0f, sz * 1.3f));
+			panel.setOrigin(panel.getSize().x / 2.0f, panel.getSize().y / 2.0f);
+			panel.setPosition(sp);
+			panel.setRotation(static_cast<float>(ang * 57.29578) + (speed > 0 ? 90.0f : -90.0f));
+			panel.setFillColor(sf::Color(95, 115, 155, 220));
+			window.draw(panel);
+			sf::CircleShape station(sz);
+			station.setOrigin(sz, sz);
+			station.setPosition(sp);
+			station.setFillColor(sf::Color(178, 183, 192, 235));
+			window.draw(station);
+		}
+	}
+}
+
 void CelestialBody::render(sf::RenderTarget& window) const
 {
 	circle.setPosition(position);
@@ -651,6 +768,7 @@ void CelestialBody::render(sf::RenderTarget& window) const
 	case TERRESTRIAL:
 		draw_thermal_shine(window);
 		window.draw(circle);
+		drawLifeSurface(window);
 		break;
 
 	case GASGIANT:
@@ -706,12 +824,41 @@ void CelestialBody::setColor() noexcept
 	case TERRESTRIAL:
 		{
 		auto temp_effect = temperature_effect(getTemp());
-		const double r = 100.0 + randBrightness + temp_effect.r;
-		const double g = 100.0 + randBrightness + temp_effect.g + getLife().getBmass() / 20.0;
-		const double b = 100.0 + randBrightness + temp_effect.b;
-		circle.setFillColor(sf::Color(std::clamp(static_cast<int>(r), 0, 255),
-			std::clamp(static_cast<int>(g), 0, 255),
-			std::clamp(static_cast<int>(b), 0, 255)));
+		const double br = randBrightness;
+		auto clamp255 = [](double v) { return static_cast<sf::Uint8>(std::clamp(static_cast<int>(v), 0, 255)); };
+		sf::Color col = (getType() == ROCKY)
+			? sf::Color(clamp255(112 + br + temp_effect.r), clamp255(92 + br + temp_effect.g), clamp255(80 + br + temp_effect.b))
+			: sf::Color(clamp255(84 + br + temp_effect.r), clamp255(104 + br + temp_effect.g), clamp255(128 + br + temp_effect.b));
+		// Life tint: green biosphere, then civilization color for advanced stages.
+		const int lvl = static_cast<int>(life.getTypeEnum());
+		if (lvl >= 1)
+		{
+			const double density = supportedBiomass > 0
+				? std::clamp(life.getBmass() / supportedBiomass, 0.0, 1.0)
+				: (life.getBmass() > 0 ? 1.0 : 0.0);
+			auto blend = [&](sf::Color to, double f) {
+				col = sf::Color(
+					static_cast<sf::Uint8>(col.r + (to.r - col.r) * f),
+					static_cast<sf::Uint8>(col.g + (to.g - col.g) * f),
+					static_cast<sf::Uint8>(col.b + (to.b - col.b) * f));
+			};
+			if (lvl <= 3)
+			{
+				const double stageF = (lvl == 1) ? 0.4 : (lvl == 2) ? 0.7 : 1.0;
+				blend(sf::Color(70, 170, 85), 0.55 * density * stageF);
+			}
+			else
+			{
+				blend(sf::Color(70, 170, 85), 0.35 * density);
+				const sf::Color civ = life.getCol();
+				const sf::Color lightCiv(
+					static_cast<sf::Uint8>((civ.r + 255) / 2),
+					static_cast<sf::Uint8>((civ.g + 255) / 2),
+					static_cast<sf::Uint8>((civ.b + 255) / 2));
+				blend(lightCiv, 0.28 * density);
+			}
+		}
+		circle.setFillColor(col);
 		break;
 		}
 	case GASGIANT:
@@ -778,17 +925,30 @@ void CelestialBody::updateAtmosphere(int t) noexcept
 
 void CelestialBody::updateLife(int t)
 {
-	if (planetType == ROCKY || planetType == TERRESTRIAL)
+	const int level = static_cast<int>(life.getTypeEnum());
+	if (planetType == TERRESTRIAL)
 	{
 		supportedBiomass = 100000 / (1 + (LIFE_PREFERRED_TEMP_MULTIPLIER *
 			pow((getTemp() - LIFE_PREFERRED_TEMP), 2) + LIFE_PREFERRED_ATMO_MULTIPLIER * pow(
 				(atmoCur - LIFE_PREFERRED_ATMO), 2))) - 5000;
 		if (supportedBiomass < 0) supportedBiomass = 0;
 
-		life.update(supportedBiomass, t, radius);
+		// Technological civilizations and their colonies can sustain themselves
+		// even on worlds that cannot naturally support life.
+		const double lifeSupport =
+			(level >= INTELLIGENT_INTERPLANETARY && supportedBiomass < TECH_COLONY_SUPPORT_FLOOR)
+				? TECH_COLONY_SUPPORT_FLOOR : supportedBiomass;
+		life.update(lifeSupport, t, radius);
+	}
+	else if (planetType == ROCKY && level >= INTELLIGENT_INTERPLANETARY)
+	{
+		// Natural life cannot arise on rocky worlds, but tech colonies can persist there.
+		supportedBiomass = 0;
+		life.update(TECH_COLONY_SUPPORT_FLOOR, t, radius);
 	}
 	else
 	{
+		supportedBiomass = 0;
 		life.kill();
 	}
 }
@@ -803,10 +963,8 @@ void CelestialBody::colonize(int i, const sf::Color& c, std::string_view d, std:
 
 int CelestialBody::modernRandomWithLimits(int min, int max) const
 {
-	thread_local static std::random_device seeder;
-	thread_local static std::default_random_engine generator(seeder());
 	std::uniform_int_distribution<int> uniform(min, max);
-	return uniform(generator);
+	return uniform(simrng::engine());
 }
 
 std::string convertDoubleToString(double number)

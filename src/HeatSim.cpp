@@ -2,6 +2,7 @@
 
 sf::Color temperature_effect(double temp)
 {
+	if (!std::isfinite(temp)) return { 0, 0, 0 };
 	sf::Uint8 r = std::clamp(temp / 5.0, 0., 255.);
 	sf::Uint8 g = std::clamp(temp / 30.0, 0., 255.);
 	sf::Uint8 b = std::clamp(temp / 300.0, 0., 255.);
@@ -20,6 +21,7 @@ double calculate_heating(double radius, double source_emitted_energy, double dis
 
 void render_shine(sf::RenderTarget& window, sf::Vector2f position, const sf::Color& col, double luminosity)
 {
+	if (!std::isfinite(luminosity) || luminosity <= 0.0) return;
 	sf::VertexArray vertexArr(sf::TrianglesFan);
 	vertexArr.append(sf::Vertex(sf::Vector2f(position.x, position.y), col));
 	sf::Color local_col = col;
@@ -40,6 +42,7 @@ void render_shine(sf::RenderTarget& window, sf::Vector2f position, const sf::Col
 
 void draw_heat_glow(sf::RenderTarget& window, sf::Vector2f position, double temp, double radius)
 {
+	if (!std::isfinite(temp)) return;
 	sf::Color col{ sf::Color::White };
 	col.a = 70;
 
@@ -91,6 +94,10 @@ sf::Color StarColorInterpolator::interpolate(TempColorPair a, TempColorPair b, d
 
 sf::Color StarColorInterpolator::getStarColor(double temperature) const
 {
+	if (temperatures_and_colors.empty())
+		return sf::Color::White;
+	if (!std::isfinite(temperature))
+		return temperatures_and_colors[temperatures_and_colors.size() / 2].color;
 	if (temperature <= temperatures_and_colors.front().temperature)
 		return temperatures_and_colors.front().color;
 	if (temperature >= temperatures_and_colors.back().temperature)
@@ -111,6 +118,8 @@ sf::Color StarColorInterpolator::getStarColor(double temperature) const
 		else
 			break;
 	}
+	if (higher == temperatures_and_colors.end())
+		higher = lower;
 
 	return interpolate(*lower, *higher, temperature);
 }

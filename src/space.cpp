@@ -1,24 +1,72 @@
 #include "space.h"
 
+#include <algorithm>
 #include <sstream>
 #include <iomanip>
 #include <random>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <unordered_map>
+#include <unordered_set>
 #include "particles/particle_container.h"
 #include "user_functions.h"
 #include "physics_utils.h"
 #include "roche_limit.h"
 #include "StringConstants.h"
+#include "rng.h"
 
 namespace {
 StellarSubType rollNeutronStarSubType()
 {
-	static std::mt19937 rng(std::random_device{}());
 	std::uniform_real_distribution<double> dist(0.0, 1.0);
-	double roll = dist(rng);
+	double roll = dist(simrng::engine());
 	if (roll < 0.20) return MAGNETAR;     // 20%
 	if (roll < 0.55) return PULSAR;       // 35%
 	return SUBTYPE_NONE;                  // 45%
+}
+
+std::filesystem::path saveStatePath()
+{
+	const char* appData = std::getenv("APPDATA");
+	if (appData) {
+		auto dir = std::filesystem::path(appData) / "Gravity-Simulator";
+		std::filesystem::create_directories(dir);
+		return dir / "savestate.json";
+	}
+	return "savestate.json";
+}
+
+// Analytic mirror of the main-sequence star model in celestial_body.cpp, used to
+// plan a stable system (including in the drag preview) without spawning probes.
+struct GeneratedStarModel
+{
+	double radius;
+	double temp;
+	double minGoldi;
+	double maxGoldi;
+	double habitableOrbit;
+	double thermalCoeff;
+};
+
+GeneratedStarModel generatedStarModel(double mass)
+{
+	mass = std::clamp(mass, GASGIANTLIMIT, STARLIMIT * 0.9);
+	const double t = std::clamp((mass - GASGIANTLIMIT) / (STARLIMIT - GASGIANTLIMIT), 0.0, 1.0);
+	const double temp = TEMP_STAR_LOW + t * t * (TEMP_STAR_HIGH - TEMP_STAR_LOW);
+	const double density = 0.2 + (0.1 - 0.2) * t;
+	const double radius = std::cbrt(mass) / density;
+	const double thermalCoeff = tempConstTwo * radius * radius * temp;
+	const double habitableBaseTemp = static_cast<double>(LIFE_PREFERRED_TEMP) /
+		(1.0 + greenHouseEffectMult * static_cast<double>(LIFE_PREFERRED_ATMO));
+	return {
+		radius,
+		temp,
+		thermalCoeff / inner_goldi_temp,
+		thermalCoeff / outer_goldi_temp,
+		thermalCoeff / habitableBaseTemp,
+		thermalCoeff
+	};
 }
 }
 
@@ -97,6 +145,380 @@ sf::Vector2f Space::centerOfMassVelocity(const std::vector<int> & object_ids)
 	return sf::Vector2f(xCont / tMass, yCont / tMass);
 }
 
+void Space::step(int n, float dt)
+{
+	const float saved = timestep;
+	timestep = dt;
+	for (int i = 0; i < n; ++i)
+		update();
+	timestep = saved;
+}
+
+static std::string saveTypeName(BodyType t)
+{
+	switch (t) {
+	case ROCKY: return "ROCKY"; case TERRESTRIAL: return "TERRESTRIAL";
+	case GASGIANT: return "GASGIANT"; case BROWNDWARF: return "BROWNDWARF";
+	case STAR: return "STAR"; case WHITEDWARF: return "WHITEDWARF";
+	case NEUTRONSTAR: return "NEUTRONSTAR"; case BLACKHOLE: return "BLACKHOLE";
+	default: return "ROCKY";
+	}
+}
+
+static std::string saveSubTypeName(StellarSubType t)
+{
+	switch (t) {
+	case PULSAR: return "PULSAR"; case MAGNETAR: return "MAGNETAR";
+	default: return "NONE";
+	}
+}
+
+static std::string jsonEscape(const std::string& s)
+{
+	std::string out;
+	for (char c : s) {
+		if (c == '"' || c == '\\') out += '\\';
+		out += c;
+	}
+	return out;
+}
+
+static std::string jsonNum(double v)
+{
+	if (!std::isfinite(v)) v = 0.0;
+	std::ostringstream oss;
+	oss << std::setprecision(17) << v;
+	return oss.str();
+}
+
+std::string Space::dumpState(const sf::View* view) const
+{
+	std::ostringstream oss;
+	oss << "{\"format\":\"gravity-simulator-save\",\"version\":1";
+	oss << ",\"curr_time\":" << jsonNum(curr_time);
+	oss << ",\"iteration\":" << iteration;
+	oss << ",\"config\":{";
+	oss << "\"paused\":" << (config.paused ? 1 : 0);
+	oss << ",\"gravity_enabled\":" << (config.gravity_enabled ? 1 : 0);
+	oss << ",\"heat_enabled\":" << (config.heat_enabled ? 1 : 0);
+	oss << ",\"show_gui\":" << (config.show_gui ? 1 : 0);
+	oss << ",\"bloom_enabled\":" << (config.bloom_enabled ? 1 : 0);
+	oss << ",\"autobound\":" << (config.autobound ? 1 : 0);
+	oss << ",\"layer_gravity\":" << (config.layer_gravity ? 1 : 0);
+	oss << ",\"layer_temperature\":" << (config.layer_temperature ? 1 : 0);
+	oss << ",\"layer_gravity_vectors\":" << (config.layer_gravity_vectors ? 1 : 0);
+	oss << ",\"layer_life\":" << (config.layer_life ? 1 : 0);
+	oss << ",\"layer_trails\":" << (config.layer_trails ? 1 : 0);
+	// Legacy mirror of layer_life so older builds still load life visuals correctly.
+	oss << ",\"render_life_always\":" << (config.layer_life ? 1 : 0);
+	oss << ",\"viz_density\":" << config.viz_density;
+	oss << ",\"timestep\":" << jsonNum(config.timestep_slider_value);
+	oss << ",\"fuel_burn_rate\":" << jsonNum(config.fuel_burn_rate);
+	oss << ",\"rng_seed\":" << config.rng_seed;
+	oss << ",\"predictor_max_bodies\":" << config.predictor_max_bodies;
+	oss << ",\"predictor_mass_ratio\":" << jsonNum(config.predictor_mass_ratio);
+	oss << ",\"predictor_corridor\":" << jsonNum(config.predictor_corridor_factor);
+	oss << "}";
+	if (view) {
+		const auto c = view->getCenter();
+		const auto s = view->getSize();
+		oss << ",\"camera\":{\"cx\":" << jsonNum(c.x) << ",\"cy\":" << jsonNum(c.y)
+			<< ",\"w\":" << jsonNum(s.x) << ",\"h\":" << jsonNum(s.y) << "}";
+	}
+	oss << ",\"bodies\":[";
+	bool first = true;
+	for (const auto& p : planets) {
+		if (!first) oss << ",";
+		first = false;
+		oss << "{\"id\":" << p.getId()
+			<< ",\"name\":\"" << jsonEscape(p.getName()) << "\""
+			<< ",\"x\":" << jsonNum(p.getPosition().x)
+			<< ",\"y\":" << jsonNum(p.getPosition().y)
+			<< ",\"xv\":" << jsonNum(p.getVelocity().x)
+			<< ",\"yv\":" << jsonNum(p.getVelocity().y)
+			<< ",\"mass\":" << jsonNum(p.getMass())
+			<< ",\"type\":\"" << saveTypeName(p.getType()) << "\""
+			<< ",\"subtype\":\"" << saveSubTypeName(p.getSubType()) << "\""
+			<< ",\"temp\":" << jsonNum(p.getTemp())
+			<< ",\"fuel\":" << jsonNum(p.getFuel())
+			<< ",\"age\":" << jsonNum(p.getAge())
+			<< ",\"life_level\":" << static_cast<int>(p.getLife().getTypeEnum())
+			<< ",\"atmo_cur\":" << jsonNum(p.atmoCur)
+			<< ",\"atmo_pot\":" << jsonNum(p.atmoPot)
+			<< ",\"life_biomass\":" << jsonNum(p.getLife().getBmass())
+			<< ",\"civ_id\":" << p.getLife().getId()
+			<< ",\"civ_name\":\"" << jsonEscape(p.getLife().getCivName()) << "\""
+			<< ",\"civ_desc\":\"" << jsonEscape(p.getLife().getDesc()) << "\""
+			<< ",\"civ_r\":" << (int)p.getLife().getCol().r
+			<< ",\"civ_g\":" << (int)p.getLife().getCol().g
+			<< ",\"civ_b\":" << (int)p.getLife().getCol().b
+			<< "}";
+	}
+	oss << "],\"particles\":" << particles->dumpParticles() << "}";
+	return oss.str();
+}
+
+static bool jsonNumberAt(const std::string& s, const std::string& key, size_t start, double& out)
+{
+	const std::string pat = "\"" + key + "\"";
+	size_t pos = s.find(pat, start);
+	if (pos == std::string::npos) return false;
+	pos = s.find(':', pos + pat.size());
+	if (pos == std::string::npos) return false;
+	++pos;
+	while (pos < s.size() && (s[pos] == ' ' || s[pos] == '\t')) ++pos;
+	try {
+		size_t used = 0;
+		out = std::stod(s.substr(pos), &used);
+		return used > 0;
+	} catch (...) { return false; }
+}
+
+static bool jsonStringAt(const std::string& s, const std::string& key, size_t start, std::string& out)
+{
+	const std::string pat = "\"" + key + "\"";
+	size_t pos = s.find(pat, start);
+	if (pos == std::string::npos) return false;
+	pos = s.find(':', pos + pat.size());
+	if (pos == std::string::npos) return false;
+	pos = s.find('"', pos);
+	if (pos == std::string::npos) return false;
+	++pos;
+	out.clear();
+	while (pos < s.size()) {
+		char c = s[pos++];
+		if (c == '"') return true;
+		if (c == '\\' && pos < s.size()) {
+			char e = s[pos++];
+			if (e == 'n') out += '\n';
+			else if (e == 't') out += '\t';
+			else if (e == 'r') out += '\r';
+			else out += e;
+		} else out += c;
+	}
+	return false;
+}
+
+static bool parseSaveType(const std::string& name, BodyType& out)
+{
+	if (name == "ROCKY") { out = ROCKY; return true; }
+	if (name == "TERRESTRIAL") { out = TERRESTRIAL; return true; }
+	if (name == "GASGIANT") { out = GASGIANT; return true; }
+	if (name == "BROWNDWARF") { out = BROWNDWARF; return true; }
+	if (name == "STAR") { out = STAR; return true; }
+	if (name == "WHITEDWARF") { out = WHITEDWARF; return true; }
+	if (name == "NEUTRONSTAR") { out = NEUTRONSTAR; return true; }
+	if (name == "BLACKHOLE") { out = BLACKHOLE; return true; }
+	return false;
+}
+
+static bool parseSaveSubType(const std::string& name, StellarSubType& out)
+{
+	if (name == "PULSAR") { out = PULSAR; return true; }
+	if (name == "MAGNETAR") { out = MAGNETAR; return true; }
+	if (name == "NONE") { out = SUBTYPE_NONE; return true; }
+	return false;
+}
+
+bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
+{
+	const size_t bodiesPos = json.find("\"bodies\"");
+	if (bodiesPos == std::string::npos) { err = "no bodies array"; return false; }
+
+	const size_t bodiesEnd = json.find(']', bodiesPos);
+	if (bodiesEnd == std::string::npos) { err = "malformed bodies array"; return false; }
+
+	std::vector<Planet> loaded;
+	int maxId = -1;
+	size_t pos = bodiesPos;
+	while (true) {
+		size_t objStart = json.find('{', pos);
+		if (objStart == std::string::npos || objStart > bodiesEnd) break;
+		size_t objEnd = json.find('}', objStart);
+		if (objEnd == std::string::npos) break;
+		const std::string obj = json.substr(objStart, objEnd - objStart + 1);
+		pos = objEnd + 1;
+
+		double x, y, xv, yv, mass;
+		std::string typeName;
+		if (!jsonNumberAt(obj, "x", 0, x) || !jsonNumberAt(obj, "y", 0, y) ||
+			!jsonNumberAt(obj, "xv", 0, xv) || !jsonNumberAt(obj, "yv", 0, yv) ||
+			!jsonNumberAt(obj, "mass", 0, mass) || !jsonStringAt(obj, "type", 0, typeName)) {
+			err = "body missing required field"; return false;
+		}
+		if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(xv) || !std::isfinite(yv) ||
+			!std::isfinite(mass) || mass <= 0.0 || mass > 1e12) {
+			err = "body has invalid numeric field"; return false;
+		}
+		BodyType type;
+		if (!parseSaveType(typeName, type)) { err = "unknown body type: " + typeName; return false; }
+
+		Planet p(mass, x, y, xv, yv);
+		p.setType(type);
+		std::string subName = "NONE";
+		StellarSubType sub = SUBTYPE_NONE;
+		if (jsonStringAt(obj, "subtype", 0, subName)) {
+			if (!parseSaveSubType(subName, sub)) { err = "unknown subtype: " + subName; return false; }
+		}
+		p.setSubType(sub);
+		p.updateRadius();
+		double v;
+		if (jsonNumberAt(obj, "temp", 0, v) && std::isfinite(v)) p.setTemp(v);
+		if (jsonNumberAt(obj, "fuel", 0, v) && std::isfinite(v)) p.setFuel(v);
+		if (jsonNumberAt(obj, "age", 0, v) && std::isfinite(v)) p.age = v;
+		if (jsonNumberAt(obj, "atmo_cur", 0, v) && std::isfinite(v)) p.atmoCur = std::max(0.0, v);
+		if (jsonNumberAt(obj, "atmo_pot", 0, v) && std::isfinite(v)) p.atmoPot = std::max(0.0, v);
+		if (jsonNumberAt(obj, "life_level", 0, v) && std::isfinite(v)) {
+			const int lvl = std::clamp(static_cast<int>(v), 0, 7);
+			p.setLifeLevel(static_cast<lType>(lvl));
+			if (jsonNumberAt(obj, "life_biomass", 0, v) && std::isfinite(v)) p.life.setBiomass(v);
+			std::string civName, civDesc;
+			if (jsonStringAt(obj, "civ_name", 0, civName) && !civName.empty()) p.life.giveCivName(civName);
+			if (jsonStringAt(obj, "civ_desc", 0, civDesc) && !civDesc.empty()) p.life.giveDesc(civDesc);
+			double cr, cg, cb;
+			if (jsonNumberAt(obj, "civ_r", 0, cr) && jsonNumberAt(obj, "civ_g", 0, cg) &&
+				jsonNumberAt(obj, "civ_b", 0, cb) && std::isfinite(cr) && std::isfinite(cg) && std::isfinite(cb))
+				p.life.giveCol(sf::Color(
+					static_cast<sf::Uint8>(std::clamp(static_cast<int>(cr), 0, 255)),
+					static_cast<sf::Uint8>(std::clamp(static_cast<int>(cg), 0, 255)),
+					static_cast<sf::Uint8>(std::clamp(static_cast<int>(cb), 0, 255))));
+		}
+		std::string name;
+		if (jsonStringAt(obj, "name", 0, name) && !name.empty()) p.setName(name);
+		double idv;
+		if (jsonNumberAt(obj, "id", 0, idv) && std::isfinite(idv)) {
+			p.giveID(static_cast<int>(idv));
+			maxId = std::max(maxId, static_cast<int>(idv));
+		}
+		// Restore civilization membership after giveID() (which resets the life id
+		// to the planet id), so colonies keep their parent civilization link.
+		double civIdv;
+		if (jsonNumberAt(obj, "civ_id", 0, civIdv) && std::isfinite(civIdv))
+			p.life.giveId(static_cast<int>(civIdv));
+		p.setColor();
+		loaded.push_back(std::move(p));
+	}
+
+	// Parse particles into a scratch container first; only committed below.
+	std::unique_ptr<IParticleContainer> newParticles;
+	const size_t particlesPos = json.find("\"particles\"");
+	if (particlesPos != std::string::npos) {
+		const size_t arrStart = json.find('[', particlesPos);
+		const size_t arrEnd = arrStart == std::string::npos ? arrStart : json.find(']', arrStart);
+		if (arrStart == std::string::npos || arrEnd == std::string::npos) {
+			err = "malformed particles array"; return false;
+		}
+		newParticles = std::make_unique<DecimatedLegacyParticleContainer>();
+		if (!newParticles->loadParticles(json.substr(arrStart, arrEnd - arrStart + 1), err)) return false;
+	}
+
+	// Commit only after every body parsed and validated.
+	planets = std::move(loaded);
+	pending_planets.clear();
+	explosions.clear();
+	starshine_fades.clear();
+	trail.clear();
+	missiles.clear();
+	if (newParticles) particles = std::move(newParticles);
+	else particles->clear();
+	life_events.clear();
+	life_snapshots.clear();
+	life_event_cooldown.clear();
+	colony_ships.clear();
+	colony_launch_cooldown.clear();
+	bound.setActiveState(false);
+	++sim_epoch;
+	if (maxId + 1 > next_id) next_id = maxId + 1;
+
+	double v;
+	if (jsonNumberAt(json, "curr_time", 0, v) && std::isfinite(v)) curr_time = v;
+	iteration = 0;
+	if (jsonNumberAt(json, "iteration", 0, v) && std::isfinite(v)) iteration = static_cast<int>(v);
+
+	// Loading a savestate keeps the current transport settings:
+	// paused state and timestep are not overwritten by the file.
+	const bool wasPaused = config.paused;
+	float wasTimestep = timeStepSlider ? static_cast<float>(timeStepSlider->getValue()) : config.timestep_slider_value;
+	if (wasTimestep <= 0.0f) wasTimestep = config.timestep_slider_value;
+
+	const size_t cfgPos = json.find("\"config\"");
+	if (cfgPos != std::string::npos) {
+		if (jsonNumberAt(json, "paused", cfgPos, v)) config.paused = v != 0.0;
+		if (jsonNumberAt(json, "gravity_enabled", cfgPos, v)) config.gravity_enabled = v != 0.0;
+		if (jsonNumberAt(json, "heat_enabled", cfgPos, v)) config.heat_enabled = v != 0.0;
+		if (jsonNumberAt(json, "show_gui", cfgPos, v)) config.show_gui = v != 0.0;
+		if (jsonNumberAt(json, "bloom_enabled", cfgPos, v)) config.bloom_enabled = v != 0.0;
+		if (jsonNumberAt(json, "autobound", cfgPos, v)) config.autobound = v != 0.0;
+		if (jsonNumberAt(json, "layer_gravity", cfgPos, v)) config.layer_gravity = v != 0.0;
+		if (jsonNumberAt(json, "layer_temperature", cfgPos, v)) config.layer_temperature = v != 0.0;
+		// Legacy saves predate the vector layer: default it off when absent.
+		if (jsonNumberAt(json, "layer_gravity_vectors", cfgPos, v)) config.layer_gravity_vectors = v != 0.0;
+		else config.layer_gravity_vectors = false;
+		// "layer_life" is preferred; fall back to the legacy "render_life_always" field.
+		if (jsonNumberAt(json, "layer_life", cfgPos, v)) config.layer_life = v != 0.0;
+		else if (jsonNumberAt(json, "render_life_always", cfgPos, v)) config.layer_life = v != 0.0;
+		// Older saves lack "viz_density": keep the default/current value; clamp
+		// loaded values to the supported slider range.
+		if (jsonNumberAt(json, "viz_density", cfgPos, v) && std::isfinite(v))
+			config.viz_density = std::clamp(static_cast<int>(std::lround(v)), VIZ_DENSITY_MIN, VIZ_DENSITY_MAX);
+		// Trails default off in legacy saves that predate the layer.
+		config.layer_trails = false;
+		if (jsonNumberAt(json, "layer_trails", cfgPos, v)) config.layer_trails = v != 0.0;
+		if (jsonNumberAt(json, "timestep", cfgPos, v) && std::isfinite(v)) config.timestep_slider_value = static_cast<float>(v);
+		if (jsonNumberAt(json, "fuel_burn_rate", cfgPos, v) && std::isfinite(v)) config.fuel_burn_rate = v;
+		if (jsonNumberAt(json, "rng_seed", cfgPos, v) && std::isfinite(v)) {
+			config.rng_seed = static_cast<uint32_t>(v);
+			simrng::seed(static_cast<uint32_t>(v));
+		}
+		if (jsonNumberAt(json, "predictor_max_bodies", cfgPos, v) && std::isfinite(v)) config.predictor_max_bodies = static_cast<int>(v);
+		if (jsonNumberAt(json, "predictor_mass_ratio", cfgPos, v) && std::isfinite(v)) config.predictor_mass_ratio = v;
+		if (jsonNumberAt(json, "predictor_corridor", cfgPos, v) && std::isfinite(v)) config.predictor_corridor_factor = v;
+		config.paused = wasPaused;
+		config.timestep_slider_value = wasTimestep;
+	}
+
+	if (view) {
+		const size_t camPos = json.find("\"camera\"");
+		if (camPos != std::string::npos) {
+			double cx, cy, w, h;
+			if (jsonNumberAt(json, "cx", camPos, cx) && jsonNumberAt(json, "cy", camPos, cy) &&
+				jsonNumberAt(json, "w", camPos, w) && jsonNumberAt(json, "h", camPos, h) &&
+				std::isfinite(cx) && std::isfinite(cy) && w > 0 && h > 0) {
+				view->setCenter(static_cast<float>(cx), static_cast<float>(cy));
+				view->setSize(static_cast<float>(w), static_cast<float>(h));
+			}
+		}
+	}
+	syncConfigToWidgets();
+	return true;
+}
+
+std::string Space::lifeEventsText() const
+{
+	std::string out;
+	for (size_t i = 0; i < life_events.size() && i < 10; ++i) {
+		if (!out.empty()) out += " | ";
+		out += life_events[i].text;
+	}
+	return out.empty() ? "(none)" : out;
+}
+
+bool Space::saveStateToFile(const std::string& path, const sf::View* view) const
+{
+	std::ofstream out(path, std::ios::trunc);
+	if (!out) return false;
+	out << dumpState(view);
+	return out.good();
+}
+
+bool Space::loadStateFromFile(const std::string& path, sf::View* view, std::string& err)
+{
+	std::ifstream in(path);
+	if (!in) { err = "cannot read " + path; return false; }
+	const std::string json((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	return loadState(json, view, err);
+}
+
 int Space::get_iteration() const
 {
 	return iteration;
@@ -107,11 +529,24 @@ void Space::syncConfigToWidgets()
 	gravityCheckBox->setChecked(config.gravity_enabled);
 	heatCheckBox->setChecked(config.heat_enabled);
 	bloomCheckBox->setChecked(config.bloom_enabled);
-	renderLifeAlwaysCheckBox->setChecked(config.render_life_always);
+	gravityLayerCheckBox->setChecked(config.layer_gravity);
+	temperatureLayerCheckBox->setChecked(config.layer_temperature);
+	gravityVectorsLayerCheckBox->setChecked(config.layer_gravity_vectors);
+	lifeLayerCheckBox->setChecked(config.layer_life);
+	vizDensitySlider->setValue(static_cast<float>(config.viz_density));
+	{
+		std::stringstream ss;
+		ss << "Layer density: " << config.viz_density << "%";
+		vizDensityLabel->setText(ss.str());
+	}
+	trailsLayerCheckBox->setChecked(config.layer_trails);
 	autoBound->setChecked(config.autobound);
 	if (!config.autobound) bound.setActiveState(false);
 	timeStepSlider->setValue(config.timestep_slider_value);
 	fuelBurnSlider->setValue(static_cast<float>(config.fuel_burn_rate * 10.0));
+	predBodiesSlider->setValue(static_cast<float>(config.predictor_max_bodies));
+	predMassRatioSlider->setValue(static_cast<float>(config.predictor_mass_ratio * 100.0));
+	predCorridorSlider->setValue(static_cast<float>(config.predictor_corridor_factor * 10.0));
 }
 
 sf::Vector2f Space::centerOfMassAll()
@@ -155,6 +590,8 @@ void Space::update()
 		iteration += 1;
 
 	update_spaceship();
+
+	updateColonyShips();
 
 	particles->update(planets, bound, timestep, curr_time, config.gravity_enabled, config.heat_enabled);
 
@@ -436,6 +873,22 @@ void Space::update()
 		fuelBurnLabel->setText("Fuel burn: " + ss.str() + "x");
 	}
 
+	// Predictor settings from sliders (percent / tenths scales)
+	config.predictor_max_bodies = static_cast<int>(predBodiesSlider->getValue());
+	config.predictor_mass_ratio = predMassRatioSlider->getValue() / 100.0;
+	config.predictor_corridor_factor = predCorridorSlider->getValue() / 10.0;
+	{
+		std::stringstream ss;
+		ss << "Predictor bodies: " << config.predictor_max_bodies;
+		predBodiesLabel->setText(ss.str());
+		std::stringstream ss2;
+		ss2 << "Predictor mass ratio: " << static_cast<int>(config.predictor_mass_ratio * 100.0) << "%";
+		predMassRatioLabel->setText(ss2.str());
+		std::stringstream ss3;
+		ss3 << std::fixed << std::setprecision(1) << "Predictor corridor: " << config.predictor_corridor_factor << "x";
+		predCorridorLabel->setText(ss3.str());
+	}
+
 	for (auto & planet : planets)
 		planet.update_planet_sim(timestep, config.heat_enabled, config.fuel_burn_rate);
 
@@ -493,14 +946,94 @@ void Space::update()
 
 	checkChandrasekharLimit();
 
-	//COLONIZATION
+	//COLONIZATION — by colony ship (gravity-flown, may miss), not teleport.
 	for (auto& planet : planets)
 	{
 		if (planet.getLife().willExp())
+			launchColonyShip(planet);
+	}
+	// Global civs (level 5) also attempt launches on a cooldown; a successful
+	// arrival upgrades the source to interplanetary (level 6) in updateColonyShips.
+	for (auto& planet : planets)
+	{
+		if (planet.getLife().getTypeEnum() == INTELLIGENT_GLOBAL)
 		{
-			int index = findBestPlanetByRef(planet);
-			if (index != -1) 
-				planets[index].colonize(planet.getLife().getId(), planet.getLife().getCol(), planet.getLife().getDesc(), planet.getLife().getCivName());
+			double& nextLaunch = colony_launch_cooldown[planet.getId()];
+			if (curr_time >= nextLaunch)
+				nextLaunch = curr_time + (launchColonyShip(planet)
+					? global_civ_colony_success_cooldown : global_civ_colony_cooldown);
+		}
+	}
+
+	// LIFE EVENT TICKER (poll level transitions)
+	{
+		const sf::Color cGreen(120, 255, 140), cCiv(120, 220, 255), cRed(255, 110, 110), cAmber(255, 200, 110);
+		std::unordered_set<int> seen;
+		seen.reserve(planets.size());
+		for (auto& planet : planets)
+		{
+			const int pid = planet.getId();
+			seen.insert(pid);
+			const int cur = static_cast<int>(planet.getLife().getTypeEnum());
+			auto snapIt = life_snapshots.find(pid);
+			const int prev = snapIt == life_snapshots.end() ? 0 : snapIt->second.level;
+			const std::string pname = planet.getName();
+			const std::string civ = planet.getLife().getCivName();
+			const int maxEver = snapIt == life_snapshots.end() ? 0 : snapIt->second.maxLevel;
+			if (cur != prev)
+			{
+				auto emit = [&](const std::string& text, sf::Color col, bool force = false) {
+					auto cd = life_event_cooldown.find(pid);
+					if (!force && cd != life_event_cooldown.end() && curr_time - cd->second < 1000.0) return;
+					life_event_cooldown[pid] = curr_time;
+					life_events.insert(life_events.begin(), LifeEvent{ text, col, 0, pid });
+					if (life_events.size() > 12) life_events.pop_back();
+				};
+				if (cur > prev)
+				{
+					// Only announce new all-time records: a planet recovering
+					// after dying out shouldn't repeat "First life" etc.
+					if (cur > maxEver) switch (cur) {
+					case 1: emit("First life on " + pname, cGreen); break;
+					case 2: emit("Multicellular life on " + pname, cGreen); break;
+					case 3: emit("Complex ecosystems on " + pname, cGreen); break;
+					case 4: emit("The " + civ + " emerge on " + pname, cCiv); break;
+					case 5: emit(civ + " unifies " + pname, cCiv); break;
+					case 6: emit(civ + " reaches the stars from " + pname, cCiv); break;
+					case 7: emit("Colony of " + civ + " founded on " + pname, cCiv, true); break;
+					default: break;
+					}
+				}
+				else
+				{
+					if (cur == 0)
+						emit(prev >= 4 ? "Extinction — " + civ + " falls silent on " + pname : "Life dies out on " + pname,
+							prev >= 4 ? cRed : cAmber, prev >= 4);
+					else if (prev >= 4 && cur < 4)
+						emit(civ + " collapses on " + pname, cRed);
+				}
+			}
+			life_snapshots[pid] = LifeSnapshot{ cur, std::max(maxEver, cur), pname, civ };
+		}
+		std::vector<int> vanished;
+		for (const auto& kv : life_snapshots)
+			if (!seen.count(kv.first)) vanished.push_back(kv.first);
+		for (int pid : vanished)
+		{
+			const auto snap = life_snapshots[pid];
+			if (snap.level >= 4)
+			{
+				auto cd = life_event_cooldown.find(pid);
+				if (cd == life_event_cooldown.end() || curr_time - cd->second >= 1000.0)
+				{
+					life_event_cooldown[pid] = curr_time;
+					life_events.insert(life_events.begin(),
+						LifeEvent{ snap.civName + " lost with " + snap.planetName, cRed, 0, -1 });
+					if (life_events.size() > 12) life_events.pop_back();
+				}
+			}
+			life_snapshots.erase(pid);
+			life_event_cooldown.erase(pid);
 		}
 	}
 	
@@ -688,6 +1221,39 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 		case sf::Keyboard::F1:
 			config.show_gui = !config.show_gui;
 			break;
+		case sf::Keyboard::F2:
+			config.layer_gravity = !config.layer_gravity;
+			syncConfigToWidgets();
+			break;
+		case sf::Keyboard::F3:
+			config.layer_temperature = !config.layer_temperature;
+			syncConfigToWidgets();
+			break;
+		case sf::Keyboard::F4:
+			config.layer_life = !config.layer_life;
+			syncConfigToWidgets();
+			break;
+		case sf::Keyboard::F6:
+			config.layer_gravity_vectors = !config.layer_gravity_vectors;
+			syncConfigToWidgets();
+			break;
+		case sf::Keyboard::F8:
+			config.layer_trails = !config.layer_trails;
+			syncConfigToWidgets();
+			break;
+		case sf::Keyboard::F5:
+		{
+			const bool ok = saveStateToFile(saveStatePath().string(), &view);
+			saveStateInfo->setText(ok ? "State saved" : "Save failed");
+			break;
+		}
+		case sf::Keyboard::F7:
+		{
+			std::string err;
+			const bool ok = loadStateFromFile(saveStatePath().string(), &view, err);
+			saveStateInfo->setText(ok ? "State loaded" : "Load failed");
+			break;
+		}
 		}
 	}
 }
@@ -726,94 +1292,250 @@ void Space::randomPlanets(int totmass,int antall, double radius, sf::Vector2f po
 
 }
 
+Space::StableSystemPlan Space::planStableSystem(double starMassHint, int requestedPlanets, double systemRadius)
+{
+	StableSystemPlan plan;
+	const int targetPlanets = std::clamp(requestedPlanets, 0, 6);
+
+	double starMass = std::clamp(starMassHint, GASGIANTLIMIT, STARLIMIT * 0.9);
+	GeneratedStarModel star = generatedStarModel(starMass);
+
+	// Shrink the star until the habitable orbit fits comfortably inside the dragged circle.
+	const double safeRadius = std::max(systemRadius, 1.0);
+	for (int attempt = 0; attempt < 12 && star.habitableOrbit > safeRadius * 0.4; ++attempt)
+	{
+		const double nextMass = std::max(starMass * 0.7, GASGIANTLIMIT);
+		if (nextMass == starMass)
+			break;
+		starMass = nextMass;
+		star = generatedStarModel(starMass);
+	}
+
+	plan.starMass = starMass;
+	plan.starRadius = star.radius;
+	plan.habitableOrbit = star.habitableOrbit;
+	plan.thermalCoeff = star.thermalCoeff;
+	plan.habitableMassMax = std::clamp(0.035 * starMass, 22.0, 55.0);
+	plan.otherMassMax = std::clamp(0.003 * starMass, 1.8, 8.0);
+	if (targetPlanets <= 0)
+		return plan;
+
+	// Hill-radius based spacing: adjacent orbits stay at least ~4.2 mutual Hill radii
+	// apart even for the heaviest planets allowed by their mass ranges.
+	const double innerLimit = std::max(2.8 * star.radius, 1.0);
+	const double outerLimit = std::max(safeRadius * 1.25, star.habitableOrbit * 1.05);
+	constexpr double hillSpacing = 4.2;
+	const double habPairCoeff = std::cbrt((plan.habitableMassMax + plan.otherMassMax) / (3.0 * starMass));
+	const double otherPairCoeff = std::cbrt((2.0 * plan.otherMassMax) / (3.0 * starMass));
+	const auto orbitRatio = [hillSpacing](double coeff)
+	{
+		const double c = std::min(hillSpacing * coeff * 0.5, 0.92);
+		return (1.0 + c) / (1.0 - c);
+	};
+	const double firstStep = orbitRatio(habPairCoeff);
+	const double nextStep = orbitRatio(otherPairCoeff);
+
+	std::vector<double> innerOrbits;
+	for (double orbit = star.habitableOrbit; ; )
+	{
+		orbit /= innerOrbits.empty() ? firstStep : nextStep;
+		if (orbit < innerLimit)
+			break;
+		innerOrbits.push_back(orbit);
+	}
+	std::vector<double> outerOrbits;
+	for (double orbit = star.habitableOrbit; ; )
+	{
+		orbit *= outerOrbits.empty() ? firstStep : nextStep;
+		if (orbit > outerLimit)
+			break;
+		outerOrbits.push_back(orbit);
+	}
+
+	plan.orbits.push_back(star.habitableOrbit);
+	size_t innerIndex = 0;
+	size_t outerIndex = 0;
+	bool takeInner = true;
+	while (static_cast<int>(plan.orbits.size()) < targetPlanets &&
+		(innerIndex < innerOrbits.size() || outerIndex < outerOrbits.size()))
+	{
+		if (takeInner && innerIndex < innerOrbits.size())
+			plan.orbits.push_back(innerOrbits[innerIndex++]);
+		else if (outerIndex < outerOrbits.size())
+			plan.orbits.push_back(outerOrbits[outerIndex++]);
+		else if (innerIndex < innerOrbits.size())
+			plan.orbits.push_back(innerOrbits[innerIndex++]);
+		takeInner = !takeInner;
+	}
+
+	std::sort(plan.orbits.begin(), plan.orbits.end());
+	plan.planetCount = static_cast<int>(plan.orbits.size());
+	plan.hasMoon = true;
+	plan.hasAsteroidBelt = true;
+	return plan;
+}
+
 void Space::generateStableSystem(double starMass, int numPlanets, double systemRadius, sf::Vector2f pos)
 {
-	// Find a star mass whose goldilocks zone fits well within the user's circle.
-	// Try the requested mass, then scale down if goldilocks overshoots.
-	double bestMass = starMass;
-	for (int attempt = 0; attempt < 10; attempt++)
+	const StableSystemPlan plan = planStableSystem(starMass, numPlanets, systemRadius);
+	const double bestMass = plan.starMass;
+	if (bestMass <= 0.0)
+		return;
+
+	struct GeneratedPlanet
 	{
-		Planet probe(bestMass);
-		set_ambient_temperature(probe);
-		auto goldi = probe.getGoldilockInfo();
-		if (goldi.max_rad < systemRadius * 0.7)
-			break;  // goldilocks fits comfortably
-		bestMass *= 0.7;  // shrink star
+		double orbit;
+		double mass;
+		double angle;
+		double ux;
+		double uy;
+		bool habitable;
+	};
+
+	// Draw every planet first so the star can recoil against their total momentum.
+	std::vector<GeneratedPlanet> planets;
+	planets.reserve(plan.planetCount);
+	const double baseAngle = uniform_random(0.0, 2.0 * PI);
+	const double angleStep = plan.planetCount > 0 ? 2.0 * PI / plan.planetCount : 0.0;
+	const double otherMassMin = std::max(0.6, 0.4 * plan.otherMassMax);
+	double momentumX = 0.0;
+	double momentumY = 0.0;
+	double totalMass = bestMass;
+
+	for (int i = 0; i < plan.planetCount; ++i)
+	{
+		const double orbit = plan.orbits[i];
+		const bool habitable = std::abs(orbit - plan.habitableOrbit) <= 1e-6 * std::max(1.0, plan.habitableOrbit);
+		const double mass = habitable
+			? uniform_random(16.0, plan.habitableMassMax)   // safely TERRESTRIAL
+			: uniform_random(otherMassMin, plan.otherMassMax);
+		const double angle = baseAngle + i * angleStep + uniform_random(-0.25, 0.25) * angleStep;
+		const double speed = std::sqrt(G * (bestMass + mass) / orbit);
+		const double ux = -speed * std::sin(angle);
+		const double uy = speed * std::cos(angle);
+		planets.push_back({ orbit, mass, angle, ux, uy, habitable });
+		momentumX += mass * ux;
+		momentumY += mass * uy;
+		totalMass += mass;
 	}
-	bestMass = std::max(bestMass, GASGIANTLIMIT);  // must still be a star
 
-	Planet star(bestMass, pos.x, pos.y);
-	set_ambient_temperature(star);
+	const double starVx = -momentumX / totalMass;
+	const double starVy = -momentumY / totalMass;
 
-	const auto goldi = star.getGoldilockInfo();
+	Planet star(bestMass, pos.x, pos.y, starVx, starVy);
 	const double starThermalOutput = star.emitsHeat() ? star.giveThermalEnergy(1) : 0.0;
+	const double thermalPerUnit = starThermalOutput * tempConstTwo / SBconst;
 
 	addPlanet(std::move(star));
 
-	if (numPlanets <= 0) return;
+	if (plan.planetCount <= 0)
+		return;
 
-	// Build orbit radii: one planet at goldilocks center, others spread out with log spacing
-	Planet tempStar(bestMass);
-	double innerEdge = std::max(tempStar.getRadius() * 3.0, goldi.min_rad * 0.3);
-	double outerEdge = systemRadius;
-	double goldiCenter = (goldi.min_rad + goldi.max_rad) * 0.5;
-	goldiCenter = std::clamp(goldiCenter, innerEdge, outerEdge);
-
-	// Compute the log-spacing ratio — use wider spacing than planet count implies
-	double logRatio = std::log(outerEdge / innerEdge) / std::max(numPlanets + 1, 2);
-
-	// Build orbit list: start with goldilocks planet, then fill inward and outward
-	const double goldiOrbit = goldi.max_rad;
-	std::vector<double> orbits;
-	orbits.push_back(goldiOrbit);
-
-	// Fill inward from goldilocks
-	for (double r = goldiCenter / std::exp(logRatio); r >= innerEdge && static_cast<int>(orbits.size()) < numPlanets; r /= std::exp(logRatio))
-		orbits.push_back(r);
-
-	// Fill outward from goldilocks
-	for (double r = goldiCenter * std::exp(logRatio); r <= outerEdge && static_cast<int>(orbits.size()) < numPlanets; r *= std::exp(logRatio))
-		orbits.push_back(r);
-
-	std::sort(orbits.begin(), orbits.end());
-
-	for (size_t i = 0; i < orbits.size(); i++)
+	for (const auto& spec : planets)
 	{
-		double orbitRadius = orbits[i] * uniform_random(0.9, 1.1);
-		double t = (orbits.size() == 1) ? 0.5 : static_cast<double>(i) / (orbits.size() - 1);
+		const double x = pos.x + spec.orbit * std::cos(spec.angle);
+		const double y = pos.y + spec.orbit * std::sin(spec.angle);
+		const double vx = starVx + spec.ux;
+		const double vy = starVy + spec.uy;
+		const double equilibriumTemp = thermalPerUnit / std::max(spec.orbit, 1.0);
 
-		// Planet mass: goldilocks planet is terrestrial, others by position
-		bool isGoldiPlanet = (orbits[i] == goldiOrbit);
-		double mass;
-		if (isGoldiPlanet)
-			mass = uniform_random(ROCKYLIMIT, TERRESTRIALLIMIT);  // terrestrial
-		else if (t < 0.4)
-			mass = uniform_random(1.0, 10.0);           // inner rocky
-		else if (t < 0.7)
-			mass = uniform_random(5.0, ROCKYLIMIT * 4);  // mid-range, up to small gas giant
+		Planet planet(spec.mass, x, y, vx, vy);
+		const double parentRadius = planet.getRadius();
+		if (spec.habitable)
+		{
+			// Tune atmosphere and temperature so the planet sits at the life optimum
+			// (298 K with the 300-unit atmosphere's greenhouse warming).
+			planet.setAtmospherePotensial(LIFE_PREFERRED_ATMO);
+			planet.setAtmosphere(LIFE_PREFERRED_ATMO);
+			planet.setTemp(LIFE_PREFERRED_TEMP);
+		}
 		else
-			mass = uniform_random(1.0, 8.0);             // outer small bodies
-
-		// Circular orbit velocity: v = sqrt(G * M_star / r)
-		double speed = std::sqrt(G * bestMass / orbitRadius);
-
-		// Random angle for placement
-		double angle = uniform_random(0.0, 2.0 * PI);
-
-		double x = pos.x + orbitRadius * std::cos(angle);
-		double y = pos.y + orbitRadius * std::sin(angle);
-		double xv = speed * std::cos(angle + PI / 2.0);
-		double yv = speed * std::sin(angle + PI / 2.0);
-
-		Planet planet(mass, x, y, xv, yv);
-
-		// Compute temperature from star's heat directly (star is still pending, not in planets list)
-		double heatFromStar = starThermalOutput / std::max(orbitRadius, 1.0);
-		double planetTemp = planet.fusionEnergy() / (planet.getRadius() * planet.getRadius() * SBconst)
-			+ heatFromStar * tempConstTwo / SBconst;
-		planet.setTemp(planetTemp);
-
+		{
+			planet.setTemp(equilibriumTemp + planet.fusionEnergy() / (planet.getRadius() * planet.getRadius() * SBconst));
+		}
 		addPlanet(std::move(planet));
+
+		// Moons: guaranteed for the habitable world, occasional small moons elsewhere.
+		bool spawnMoon = false;
+		double moonMass = 0.0;
+		if (spec.habitable)
+		{
+			spawnMoon = true;
+			moonMass = uniform_random(0.25, 1.2);
+		}
+		else if (spec.mass >= 1.2 && uniform_random(0.0, 1.0) < 0.55)
+		{
+			spawnMoon = true;
+			moonMass = uniform_random(0.03, std::min(0.8, 0.05 * spec.mass));
+		}
+		if (!spawnMoon)
+			continue;
+
+		const double parentHill = spec.orbit * std::cbrt(spec.mass / (3.0 * bestMass));
+		const double moonRadius = std::cbrt(moonMass) / 0.5;
+		double moonOrbit = parentHill * uniform_random(0.18, 0.28);
+		const double minClearance = 2.8 * (parentRadius + moonRadius);
+		if (moonOrbit < minClearance)
+			moonOrbit = minClearance * 1.05;
+		if (moonOrbit > 0.30 * parentHill)
+			continue;
+
+		const double moonAngle = uniform_random(0.0, 2.0 * PI);
+		const double moonSpeed = std::sqrt(G * (spec.mass + moonMass) / moonOrbit);
+		const double moonX = x + moonOrbit * std::cos(moonAngle);
+		const double moonY = y + moonOrbit * std::sin(moonAngle);
+		const double moonVx = vx - moonSpeed * std::sin(moonAngle);
+		const double moonVy = vy + moonSpeed * std::cos(moonAngle);
+		Planet moon(moonMass, moonX, moonY, moonVx, moonVy);
+		moon.setTemp(equilibriumTemp);
+		addPlanet(std::move(moon));
+	}
+
+	// Asteroid belt + dust: placed beyond the outermost planet, avoiding low-order
+	// resonances when the outermost planet is massive relative to the star.
+	const GeneratedPlanet& outermost = planets.back();
+	const double outerHill = outermost.orbit * std::cbrt(outermost.mass / (3.0 * bestMass));
+	double beltMin = outermost.orbit + 3.5 * outerHill;
+	if (outermost.mass > 0.005 * bestMass)
+		beltMin = std::max(beltMin, 2.12 * outermost.orbit);
+	else
+		beltMin = std::max(beltMin, 1.32 * outermost.orbit);
+	const double beltMax = std::max(outermost.orbit * 1.45, beltMin * 1.32);
+	const double beltCenter = std::sqrt(beltMin * beltMax);
+	const double halfLogWidth = std::min(0.18, 0.42 * std::log(beltMax / beltMin));
+	const double beltInner = beltCenter * std::exp(-halfLogWidth);
+	const double beltOuter = beltCenter * std::exp(halfLogWidth);
+
+	constexpr int asteroidCount = 24;
+	for (int i = 0; i < asteroidCount; ++i)
+	{
+		const double orbit = uniform_random(beltInner, beltOuter);
+		const double angle = uniform_random(0.0, 2.0 * PI);
+		const double mass = uniform_random(0.005, 0.03);
+		const double speed = std::sqrt(G * (bestMass + mass) / orbit) * uniform_random(0.998, 1.002);
+		const double x = pos.x + orbit * std::cos(angle);
+		const double y = pos.y + orbit * std::sin(angle);
+		const double vx = starVx - speed * std::sin(angle);
+		const double vy = starVy + speed * std::cos(angle);
+		Planet asteroid(mass, x, y, vx, vy);
+		asteroid.setTemp(thermalPerUnit / std::max(orbit, 1.0));
+		addPlanet(std::move(asteroid));
+	}
+
+	const size_t dustRoom = particles->size() < MAX_N_DUST_PARTICLES
+		? MAX_N_DUST_PARTICLES - particles->size() : 0;
+	const int dustCount = static_cast<int>(std::min<size_t>(120, dustRoom));
+	for (int i = 0; i < dustCount; ++i)
+	{
+		const double orbit = uniform_random(beltInner, beltOuter);
+		const double angle = uniform_random(0.0, 2.0 * PI);
+		const double speed = std::sqrt(G * bestMass / orbit) * uniform_random(0.995, 1.005);
+		const sf::Vector2f p(pos.x + orbit * std::cos(angle), pos.y + orbit * std::sin(angle));
+		const sf::Vector2f v(starVx - speed * std::sin(angle), starVy + speed * std::cos(angle));
+		const double lifespan = uniform_random(DUST_LIFESPAN_MIN, DUST_LIFESPAN_MAX) * 10.0;
+		const double size = uniform_random(0.5, 1.0);
+		const double temp = thermalPerUnit / std::max(orbit, 1.0) * uniform_random(0.8, 1.2);
+		addParticle(p, v, size, lifespan, temp);
 	}
 }
 
@@ -875,6 +1597,11 @@ void Space::full_reset(sf::View& view, const sf::RenderWindow& window)
 	starshine_fades.clear();
 	particles->clear();
 	trail.clear();
+	life_events.clear();
+	life_snapshots.clear();
+	life_event_cooldown.clear();
+	colony_ships.clear();
+	colony_launch_cooldown.clear();
 	bound = Bound();
 
 	view.setCenter(0, 0);
@@ -882,6 +1609,7 @@ void Space::full_reset(sf::View& view, const sf::RenderWindow& window)
 	ship.destroy();
 	iteration = 0;
 	curr_time = 0.0;
+	++sim_epoch;
 	click_and_drag_handler.reset();
 }
 
@@ -1131,20 +1859,36 @@ Planet* Space::findPlanetPtr(int id)
 
 int Space::findBestPlanetByRef(const Planet& query_planet)
 {
+	return findBestPlanetByPosition(query_planet.getPosition(), query_planet.getId());
+}
+
+int Space::findBestPlanetByPosition(sf::Vector2f queryPos, int queryId)
+{
+	// Colony target: the CLOSEST colonizable world (rocky or terrestrial,
+	// life below civilization level) that no ship is already heading to.
+	// Technological colonies can settle any solid world, even ones that
+	// cannot naturally support life.
 	int ind = -1;
-	double highest = -1;
+	double nearest = std::numeric_limits<double>::max();
 
 	for (size_t i = 0; i < planets.size(); i++)
 	{
-		if (planets[i].getType() == ROCKY || planets[i].getType() == TERRESTRIAL)
+		const BodyType type = planets[i].getType();
+		if (type == ROCKY || type == TERRESTRIAL)
 		{
-			int nr = planets[i].getLife().getTypeEnum();
-			if (nr == 6 || nr == 7 || nr == 5 || nr == 4)
+			const int nr = planets[i].getLife().getTypeEnum();
+			if (nr >= 4) continue;
+			if (planets[i].getId() == queryId) continue;
+			bool alreadyTargeted = false;
+			for (const auto& ship : colony_ships)
+				if (ship.targetId == planets[i].getId()) { alreadyTargeted = true; break; }
+			if (alreadyTargeted) continue;
+			const double dx = (double)planets[i].getPosition().x - queryPos.x;
+			const double dy = (double)planets[i].getPosition().y - queryPos.y;
+			const double dist2 = dx * dx + dy * dy;
+			if (dist2 < nearest)
 			{
-			}
-			else if (planets[i].getSupportedBiomass() > highest && &planets[i] != &query_planet)
-			{
-				highest = planets[i].getSupportedBiomass();
+				nearest = dist2;
 				ind = i;
 			}
 		}
@@ -1156,6 +1900,240 @@ int Space::findBestPlanetByRef(const Planet& query_planet)
 void Space::addTrail(sf::Vector2f p, int l)
 {
 	trail.push_back(Trail(p, l));
+}
+
+bool Space::launchColonyShip(Planet& source)
+{
+	if (colony_ships.size() >= 16) return false;
+	const int idx = findBestPlanetByRef(source);
+	if (idx < 0) return false;
+
+	const Planet& target = planets[idx];
+	const sf::Vector2f srcPos = source.getPosition();
+	const sf::Vector2f srcVel = source.getVelocity();
+	const sf::Vector2f tgtPos = target.getPosition();
+	const sf::Vector2f tgtVel = target.getVelocity();
+
+	const double dist0 = std::hypot(tgtPos.x - srcPos.x, tgtPos.y - srcPos.y);
+	// Colony ships travel slowly so gravity visibly bends their trajectories.
+	constexpr double colonyShipSpeedScale = 0.5;
+	double speed = std::clamp(dist0 / 3000.0, 0.15, 8.0) * colonyShipSpeedScale;
+
+	// Launch from altitude at above escape velocity, or the ship just
+	// falls back onto its homeworld.
+	sf::Vector2f toTgt = tgtPos - srcPos;
+	const double toLen = std::hypot(toTgt.x, toTgt.y);
+	if (toLen < 1e-6) return false;
+	toTgt = sf::Vector2f(toTgt.x / (float)toLen, toTgt.y / (float)toLen);
+	const double launchR = source.getRadius() * 3.0;
+	const sf::Vector2f launchPos = sf::Vector2f(
+		srcPos.x + toTgt.x * (float)launchR,
+		srcPos.y + toTgt.y * (float)launchR);
+	const double vEsc = std::sqrt(2.0 * G * source.getMass() / std::max(launchR, 0.01));
+	speed = std::max(speed, 1.05 * vEsc);
+
+	// Lead pursuit: aim where the target will be (iterated, no added error).
+	sf::Vector2f aim = tgtPos;
+	for (int it = 0; it < 3; ++it) {
+		const double t = std::hypot(aim.x - launchPos.x, aim.y - launchPos.y) / speed;
+		aim = sf::Vector2f(tgtPos.x + tgtVel.x * (float)t, tgtPos.y + tgtVel.y * (float)t);
+	}
+	sf::Vector2f dir = aim - launchPos;
+	const double len = std::hypot(dir.x, dir.y);
+	if (len < 1e-6) return false;
+	dir = sf::Vector2f(dir.x / (float)len, dir.y / (float)len);
+
+	ColonyShip ship;
+	ship.pos = launchPos;
+	ship.vel = sf::Vector2f(srcVel.x + dir.x * (float)speed, srcVel.y + dir.y * (float)speed);
+	ship.civId = source.getLife().getId();
+	ship.sourceId = source.getId();
+	ship.targetId = target.getId();
+	ship.civName = source.getLife().getCivName();
+	ship.civDesc = source.getLife().getDesc();
+	ship.color = source.getLife().getCol();
+	ship.launchedAt = curr_time;
+	colony_ships.push_back(ship);
+	return true;
+}
+
+void Space::updateColonyShips()
+{
+	const double dt = timestep;
+	for (size_t i = 0; i < colony_ships.size(); )
+	{
+		ColonyShip& ship = colony_ships[i];
+		// Retarget if the destination vanished or developed its own civilization
+		// while the slow ship was in flight.
+		{
+			Planet* currentTarget = findPlanetPtr(ship.targetId);
+			if (!currentTarget || static_cast<int>(currentTarget->getLife().getTypeEnum()) >= 4)
+			{
+				const int newIdx = findBestPlanetByPosition(ship.pos, -1);
+				if (newIdx >= 0)
+					ship.targetId = planets[newIdx].getId();
+			}
+		}
+		// Guidance: steer toward the predicted intercept point with limited
+		// acceleration (speed magnitude preserved). Ballistic-only shots
+		// miss orbiting targets by hundreds of units at range.
+		if (ship.targetId >= 0)
+		{
+			if (Planet* tgt = findPlanetPtr(ship.targetId))
+			{
+				const double speedMag = std::hypot(ship.vel.x, ship.vel.y);
+				if (speedMag > 1e-6)
+				{
+					sf::Vector2f aim = tgt->getPosition();
+					for (int it = 0; it < 2; ++it) {
+						const double t = std::hypot(aim.x - ship.pos.x, aim.y - ship.pos.y) / speedMag;
+						aim = sf::Vector2f(
+							tgt->getPosition().x + tgt->getVelocity().x * (float)t,
+							tgt->getPosition().y + tgt->getVelocity().y * (float)t);
+					}
+					sf::Vector2f desired = aim - ship.pos;
+					const double dLen = std::hypot(desired.x, desired.y);
+					if (dLen > 1e-6) {
+						desired = sf::Vector2f(desired.x / (float)dLen * (float)speedMag,
+							desired.y / (float)dLen * (float)speedMag);
+						sf::Vector2f dv = desired - ship.vel;
+						const double dvMag = std::hypot(dv.x, dv.y);
+						// Weak steering: gravity does most of the bending, giving visibly curved flights.
+						const double maxDv = 0.00002 * dt;
+						if (dvMag > maxDv && dvMag > 0) {
+							const float scale = (float)(maxDv / dvMag);
+							dv.x *= scale;
+							dv.y *= scale;
+						}
+						ship.vel.x += dv.x;
+						ship.vel.y += dv.y;
+					}
+				}
+			}
+		}
+		// Gravity from all planets (algebraic form, same as main loop).
+		for (const auto& planet : planets)
+		{
+			const double dx = (double)planet.getPosition().x - ship.pos.x;
+			const double dy = (double)planet.getPosition().y - ship.pos.y;
+			const double dist2 = std::max(dx * dx + dy * dy, 0.01);
+			const double dist = std::sqrt(dist2);
+			const double factor = G * planet.getMass() / (dist2 * dist);
+			ship.vel.x += (float)(dx * factor * dt);
+			ship.vel.y += (float)(dy * factor * dt);
+		}
+		ship.pos.x += ship.vel.x * (float)dt;
+		ship.pos.y += ship.vel.y * (float)dt;
+
+		if (iteration % 3 == 0)
+			addParticle(ship.pos, ship.vel * 0.1f, 1.0, 250.0, 900.0);
+
+		bool done = false;
+		const bool departed = (curr_time - ship.launchedAt) > 500.0;
+		for (auto& planet : planets)
+		{
+			const double dx = (double)planet.getPosition().x - ship.pos.x;
+			const double dy = (double)planet.getPosition().y - ship.pos.y;
+			const double hitR = planet.getRadius() + 2.0;
+			if (dx * dx + dy * dy >= hitR * hitR) continue;
+			if (!departed && planet.getId() == ship.sourceId) continue;
+
+			const BodyType planetType = planet.getType();
+			const bool colonizable =
+				(planetType == ROCKY || planetType == TERRESTRIAL) &&
+				static_cast<int>(planet.getLife().getTypeEnum()) < 4;
+			if (colonizable)
+			{
+				planet.colonize(ship.civId, ship.color, ship.civDesc, ship.civName);
+				// A global civ that reaches another world becomes interplanetary.
+				if (Planet* src = findPlanetPtr(ship.sourceId))
+				{
+					if (src->getLife().getTypeEnum() == INTELLIGENT_GLOBAL)
+						src->setLifeLevel(INTELLIGENT_INTERPLANETARY);
+				}
+			}
+			else
+			{
+				addExplosion(ship.pos, 12, ship.vel, 16);
+			}
+			done = true;
+			break;
+		}
+
+		// Ships that reach nothing within ~20000 time units (~30s at 1x)
+		// simply explode.
+		if (!done && curr_time - ship.launchedAt > 20000.0)
+		{
+			addExplosion(ship.pos, 8, ship.vel, 12);
+			done = true;
+		}
+		if (!done && bound.isActive() && bound.isOutside(ship.pos)) done = true;
+
+		if (done)
+		{
+			colony_ships[i] = std::move(colony_ships.back());
+			colony_ships.pop_back();
+		}
+		else
+		{
+			++i;
+		}
+	}
+}
+
+void Space::drawColonyShips(sf::RenderTarget& window)
+{
+	const float zoom = click_and_drag_handler.get_zoom();
+	for (const auto& ship : colony_ships)
+	{
+		const float len = std::max(1.2f, 3.0f * zoom);
+		const float wid = len * 0.4f;
+		sf::ConvexShape hull(3);
+		hull.setPoint(0, sf::Vector2f(len, 0));
+		hull.setPoint(1, sf::Vector2f(-len * 0.6f, -wid));
+		hull.setPoint(2, sf::Vector2f(-len * 0.6f, wid));
+		hull.setPosition(ship.pos);
+		hull.setRotation((float)(std::atan2(ship.vel.y, ship.vel.x) * 57.29578));
+		hull.setFillColor(ship.color);
+		window.draw(hull);
+	}
+}
+
+void Space::drawEventLink(sf::RenderWindow& window, const sf::View& worldView)
+{
+	if (hovered_event < 0 || static_cast<size_t>(hovered_event) >= life_events.size())
+		return;
+
+	const LifeEvent& ev = life_events[hovered_event];
+	if (ev.target_id < 0)
+		return;
+	const Planet* planet = findPlanetPtr(ev.target_id);
+	if (!planet)
+		return;
+
+	const auto label = eventLabels[hovered_event];
+	const sf::Vector2f labelPos = label->getAbsolutePosition();
+	const sf::Vector2f labelSize = label->getSize();
+
+	const sf::Vector2i planetPx = window.mapCoordsToPixel(sf::Vector2f(planet->getx(), planet->gety()), worldView);
+	const sf::Vector2f planetScreen(static_cast<float>(planetPx.x), static_cast<float>(planetPx.y));
+
+	// Anchor the line on the nearest point of the label's border.
+	const sf::Vector2f anchor(
+		std::clamp(planetScreen.x, labelPos.x, labelPos.x + labelSize.x),
+		std::clamp(planetScreen.y, labelPos.y, labelPos.y + labelSize.y));
+
+	sf::Color col = ev.color;
+	col.a = ev.frames < 1500 ? 255 : static_cast<sf::Uint8>(std::max(0, 255 - (ev.frames - 1500) * 255 / 900));
+
+	sf::VertexArray line(sf::PrimitiveType::Lines, 2);
+	line[0] = sf::Vertex(anchor, col);
+	line[1] = sf::Vertex(planetScreen, col);
+
+	const sf::View previousView = window.getView();
+	window.setView(window.getDefaultView());
+	window.draw(line);
+	window.setView(previousView);
 }
 
 void Space::giveRings(const Planet & planet, int inner, int outer)
@@ -1266,6 +2244,33 @@ void Space::updateInfoBox()
 		"\nParticles: " + std::to_string(particles->size()) +
 		"\nZoom: " + zoomStr.str());
 
+	pausedInfo->setVisible(config.paused);
+
+	// Event ticker: age events, fade out over ~30s, show newest 3.
+	for (auto& e : life_events) ++e.frames;
+	while (!life_events.empty() && life_events.back().frames > 2400) life_events.pop_back();
+	for (int i = 0; i < 3; ++i) {
+		auto& lbl = eventLabels[i];
+		if (static_cast<size_t>(i) < life_events.size()) {
+			const auto& ev = life_events[i];
+			if (event_shown[i] != ev.text) {
+				event_shown[i] = ev.text;
+				lbl->setText(ev.text);
+			}
+			const int alpha = ev.frames < 1500 ? 255
+				: std::max(0, 255 - (ev.frames - 1500) * 255 / 900);
+			lbl->getRenderer()->setTextColor(sf::Color(ev.color.r, ev.color.g, ev.color.b,
+				static_cast<sf::Uint8>(alpha)));
+			lbl->setVisible(true);
+		} else {
+			if (!event_shown[i].empty()) {
+				event_shown[i].clear();
+				lbl->setText("");
+			}
+			lbl->setVisible(false);
+		}
+	}
+
 	if (ship.isExist())
 	{
 		toolInfo->setVisible(true);
@@ -1288,6 +2293,29 @@ void Space::initSetup()
 	toolInfo->setTextSize(18);
 	toolInfo->getRenderer()->setTextColor(sf::Color::White);
 	toolInfo->setText("Tool: Energy cannon (R-Ctrl to switch)");
+
+	saveStateInfo->setPosition("100% - 140", "100% - 22");
+	saveStateInfo->setSize(130, 18);
+	saveStateInfo->setTextSize(12);
+	saveStateInfo->getRenderer()->setTextColor(sf::Color::Red);
+	saveStateInfo->setText("");
+
+	pausedInfo->setSize(70, 18);
+	pausedInfo->setTextSize(12);
+	pausedInfo->getRenderer()->setTextColor(sf::Color::Red);
+	pausedInfo->setText("PAUSED");
+	pausedInfo->setVisible(false);
+
+	for (int i = 0; i < 3; ++i) {
+		auto& lbl = eventLabels[i];
+		if (i == 0) lbl->setPosition(5, "100% - 28");
+		else if (i == 1) lbl->setPosition(5, "100% - 46");
+		else lbl->setPosition(5, "100% - 64");
+		lbl->setSize(460, 18);
+		lbl->setTextSize(13);
+		lbl->getRenderer()->setBackgroundColor(sf::Color(0, 0, 0, 110));
+		lbl->setText("");
+	}
 
 	functions->setItemHeight(14);
 	functions->getScrollbar()->setPolicy(tgui::Scrollbar::Policy::Never);
@@ -1397,13 +2425,15 @@ void Space::initSetup()
 	timeStepSlider->setMinimum(0);
 	timeStepSlider->setMaximum(MAX_TIMESTEP);
 
+	// Keep the PAUSED indicator beside the timestep controls (left of the "Timestep" label).
+	pausedInfo->setPosition(tgui::bindLeft(timeStepLabel) - 80, 5);
+
 	temperatureUnitSelector->add("K");
 	temperatureUnitSelector->add("°C");
 	temperatureUnitSelector->add("°F");
 	temperatureUnitSelector->select("K");
 	temperatureUnitSelector->setTextSize(10);
 	temperatureUnitSelector->setTabHeight(12);
-	temperatureUnitSelector->setPosition("100% - 170", tgui::bindBottom(timeStepSlider) + 10);
 
 	// Procedurally generate a cog icon
 	sf::RenderTexture rt;
@@ -1447,49 +2477,37 @@ void Space::initSetup()
 	optionsButton->getRenderer()->setBackgroundColorHover(sf::Color(255, 255, 255, 50));
 	optionsButton->onPress([this]() { optionsMenu->setVisible(!optionsMenu->isVisible()); });
 
-	optionsMenu->setSize(200, 200);
-	optionsMenu->setPosition("50% - 100", "50% - 100");
+	// Two-column options menu: simulation settings on the left, overlay layers,
+	// visualization density and predictor tuning on the right.
+	constexpr float kMenuW = 380.0f;
+	constexpr float kMenuH = 350.0f;
+	constexpr float kLeftX = 12.0f;
+	constexpr float kRightX = 196.0f;
+	constexpr float kControlW = 160.0f;
+
+	optionsMenu->setSize(kMenuW, kMenuH);
+	optionsMenu->setPosition("50% - 190", "50% - 175");
 	optionsMenu->setVisible(false);
 	optionsMenu->setCloseBehavior(tgui::ChildWindow::CloseBehavior::Hide);
 
-	gravityCheckBox->setPosition(10, 10);
+	gravityCheckBox->setPosition(kLeftX, 8);
 	gravityCheckBox->setChecked(config.gravity_enabled);
 	gravityCheckBox->onChange([this](bool checked) { config.gravity_enabled = checked; });
 	optionsMenu->add(gravityCheckBox);
 
-	heatCheckBox->setPosition(10, 40);
+	heatCheckBox->setPosition(kLeftX, 34);
 	heatCheckBox->setChecked(config.heat_enabled);
 	heatCheckBox->onChange([this](bool checked) { config.heat_enabled = checked; });
 	optionsMenu->add(heatCheckBox);
 
-	renderLifeAlwaysCheckBox->setPosition(10, 70);
-	renderLifeAlwaysCheckBox->setChecked(true);
-	config.render_life_always = true;
-	renderLifeAlwaysCheckBox->onChange([this](bool checked) { config.render_life_always = checked; });
-	optionsMenu->add(renderLifeAlwaysCheckBox);
-
-	fuelBurnLabel->setText("Fuel burn: 1.0x");
-	fuelBurnLabel->setPosition(10, 100);
-	fuelBurnLabel->setTextSize(12);
-	fuelBurnLabel->getRenderer()->setTextColor(sf::Color::Black);
-	optionsMenu->add(fuelBurnLabel);
-
-	fuelBurnSlider->setPosition(10, 125);
-	fuelBurnSlider->setSize(180, 18);
-	fuelBurnSlider->setMinimum(0);
-	fuelBurnSlider->setMaximum(250);
-	fuelBurnSlider->setValue(10);
-	config.fuel_burn_rate = 1.0;
-	optionsMenu->add(fuelBurnSlider);
-
-	bloomCheckBox->setPosition(10, 150);
+	bloomCheckBox->setPosition(kLeftX, 60);
 	bloomCheckBox->setChecked(true);
 	config.bloom_enabled = true;
 	bloomCheckBox->onChange([this](bool checked) { config.bloom_enabled = checked; });
 	bloomCheckBox->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(bloomCheckBox);
 
-	autoBound->setPosition(10, 180);
+	autoBound->setPosition(kLeftX, 86);
 	autoBound->setChecked(true);
 	config.autobound = true;
 	autoBound->onCheck([this]() { config.autobound = true; });
@@ -1497,7 +2515,120 @@ void Space::initSetup()
 	autoBound->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(autoBound);
 
-	optionsMenu->setSize(200, 240);
+	fuelBurnLabel->setText("Fuel burn: 1.0x");
+	fuelBurnLabel->setPosition(kLeftX, 116);
+	fuelBurnLabel->setTextSize(12);
+	fuelBurnLabel->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(fuelBurnLabel);
+
+	fuelBurnSlider->setPosition(kLeftX, 134);
+	fuelBurnSlider->setSize(kControlW, 16);
+	fuelBurnSlider->setMinimum(0);
+	fuelBurnSlider->setMaximum(250);
+	fuelBurnSlider->setValue(10);
+	config.fuel_burn_rate = 1.0;
+	optionsMenu->add(fuelBurnSlider);
+
+	temperatureUnitLabel->setText("Temperature unit:");
+	temperatureUnitLabel->setPosition(kLeftX, 158);
+	temperatureUnitLabel->setTextSize(12);
+	temperatureUnitLabel->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(temperatureUnitLabel);
+
+	temperatureUnitSelector->setPosition(kLeftX, 176);
+	optionsMenu->add(temperatureUnitSelector);
+
+	// Visualization layers (see visualization.h). F2/F3/F4/F6/F8 toggle them too.
+	gravityLayerCheckBox->setPosition(kRightX, 8);
+	gravityLayerCheckBox->setChecked(config.layer_gravity);
+	gravityLayerCheckBox->onChange([this](bool checked) { config.layer_gravity = checked; });
+	gravityLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(gravityLayerCheckBox);
+
+	temperatureLayerCheckBox->setPosition(kRightX, 34);
+	temperatureLayerCheckBox->setChecked(config.layer_temperature);
+	temperatureLayerCheckBox->onChange([this](bool checked) { config.layer_temperature = checked; });
+	temperatureLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(temperatureLayerCheckBox);
+
+	gravityVectorsLayerCheckBox->setPosition(kRightX, 60);
+	gravityVectorsLayerCheckBox->setChecked(config.layer_gravity_vectors);
+	gravityVectorsLayerCheckBox->onChange([this](bool checked) { config.layer_gravity_vectors = checked; });
+	gravityVectorsLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(gravityVectorsLayerCheckBox);
+
+	lifeLayerCheckBox->setPosition(kRightX, 86);
+	lifeLayerCheckBox->setChecked(config.layer_life);
+	lifeLayerCheckBox->onChange([this](bool checked) { config.layer_life = checked; });
+	lifeLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(lifeLayerCheckBox);
+
+	trailsLayerCheckBox->setPosition(kRightX, 112);
+	trailsLayerCheckBox->setChecked(config.layer_trails);
+	trailsLayerCheckBox->onChange([this](bool checked) { config.layer_trails = checked; });
+	trailsLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(trailsLayerCheckBox);
+
+	// Shared sampling density for spatial visualization layers (heatmaps etc.).
+	vizDensityLabel->setText("Layer density: " + std::to_string(config.viz_density) + "%");
+	vizDensityLabel->setPosition(kRightX, 139);
+	vizDensityLabel->setTextSize(12);
+	vizDensityLabel->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(vizDensityLabel);
+
+	vizDensitySlider->setPosition(kRightX, 156);
+	vizDensitySlider->setSize(kControlW, 16);
+	vizDensitySlider->setMinimum(VIZ_DENSITY_MIN);
+	vizDensitySlider->setMaximum(VIZ_DENSITY_MAX);
+	vizDensitySlider->setValue(static_cast<float>(config.viz_density));
+	vizDensitySlider->onValueChange([this](float value) {
+		config.viz_density = std::clamp(static_cast<int>(std::lround(value)),
+			VIZ_DENSITY_MIN, VIZ_DENSITY_MAX);
+		vizDensityLabel->setText("Layer density: " + std::to_string(config.viz_density) + "%");
+	});
+	optionsMenu->add(vizDensitySlider);
+
+	predBodiesLabel->setText("Predictor bodies: 30");
+	predBodiesLabel->setPosition(kRightX, 182);
+	predBodiesLabel->setTextSize(12);
+	predBodiesLabel->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(predBodiesLabel);
+
+	predBodiesSlider->setPosition(kRightX, 199);
+	predBodiesSlider->setSize(kControlW, 16);
+	predBodiesSlider->setMinimum(1);
+	predBodiesSlider->setMaximum(100);
+	predBodiesSlider->setValue(30);
+	optionsMenu->add(predBodiesSlider);
+
+	predMassRatioLabel->setText("Predictor mass ratio: 5%");
+	predMassRatioLabel->setPosition(kRightX, 224);
+	predMassRatioLabel->setTextSize(12);
+	predMassRatioLabel->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(predMassRatioLabel);
+
+	predMassRatioSlider->setPosition(kRightX, 241);
+	predMassRatioSlider->setSize(kControlW, 16);
+	predMassRatioSlider->setMinimum(0);
+	predMassRatioSlider->setMaximum(50);
+	predMassRatioSlider->setValue(5);
+	optionsMenu->add(predMassRatioSlider);
+
+	predCorridorLabel->setText("Predictor corridor: 3.0x");
+	predCorridorLabel->setPosition(kRightX, 266);
+	predCorridorLabel->setTextSize(12);
+	predCorridorLabel->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(predCorridorLabel);
+
+	predCorridorSlider->setPosition(kRightX, 283);
+	predCorridorSlider->setSize(kControlW, 16);
+	predCorridorSlider->setMinimum(0);
+	predCorridorSlider->setMaximum(100);
+	predCorridorSlider->setValue(30);
+	optionsMenu->add(predCorridorSlider);
+
+	optionsMenu->setPosition("50% - 190", "50% - 175");
+	optionsMenu->setSize(kMenuW, kMenuH);
 
 	// Quit confirmation dialog
 	quitDialog->setSize(200, 80);
@@ -1520,16 +2651,13 @@ void Space::initSetup()
 
 template<typename T>
 T generate_uniform(T min, T max) {
-	thread_local static std::random_device seeder;
-	thread_local static std::default_random_engine generator(seeder());
-
 	if constexpr (std::is_integral_v<T>) {
 		std::uniform_int_distribution<T> uniform(min, max);
-		return uniform(generator);
+		return uniform(simrng::engine());
 	}
 	else if constexpr (std::is_floating_point_v<T>) {
 		std::uniform_real_distribution<T> uniform(min, max);
-		return uniform(generator);
+		return uniform(simrng::engine());
 	}
 }
 
@@ -1626,27 +2754,11 @@ void Space::drawBlackHoleDiscs(sf::RenderTarget &window)
 void Space::drawPlanets(sf::RenderTarget &window)
 {
 	//DRAWING PLANETS
+	// Life rings and civilization connections are drawn by the Life Drawing
+	// visualization layer (visualization.cpp), not here.
 	for (auto& planet : planets)
 	{
 		planet.render(window);
-	}
-
-	if (config.render_life_always)
-	{
-		std::map<int, std::vector<size_t>> civGroups;
-		for (size_t i = 0; i < planets.size(); i++)
-		{
-			drawLifeVisuals(window, planets[i]);
-			if (planets[i].getLife().getTypeEnum() >= 6)
-			{
-				civGroups[planets[i].getLife().getId()].push_back(i);
-			}
-		}
-
-		for (auto const& [id, members] : civGroups)
-		{
-			renderMST(window, members);
-		}
 	}
 }
 
@@ -1664,7 +2776,9 @@ void Space::drawLifeVisuals(sf::RenderTarget& window, const Planet& p)
 	indicator.setPosition(pos);
 	indicator.setOrigin(indicatorRad, indicatorRad);
 	indicator.setFillColor(sf::Color(0, 0, 0, 0));
-	indicator.setOutlineColor(p.getLife().getCol());
+	// Civ identity color only from global civilization on; tribal/earlier
+	// life uses a neutral warm ring.
+	indicator.setOutlineColor(lt >= 5 ? p.getLife().getCol() : sf::Color(240, 230, 200));
 
 	float thickness = 1.0f;
 	if (lt >= 4) thickness = 2.0f;
@@ -1743,9 +2857,9 @@ void Space::drawEffects(sf::RenderTarget &window)
 	for(size_t i = 0; i < trail.size(); )
 	{
 		trail[i].move(timestep);
-		if (trail[i].getAge(0) < trail[i].maxLifeTime() && !trail[i].killMe())
+		if (trail[i].getAge(inc) < trail[i].maxLifeTime() && !trail[i].killMe())
 		{
-			trail[i].render(window);
+			trail[i].render(window, click_and_drag_handler.get_zoom());
 			i++;
 		}
 		else

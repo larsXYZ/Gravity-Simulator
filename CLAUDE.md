@@ -62,12 +62,17 @@ taskkill //F //IM Gravity-Simulator.exe
 | UNPAUSE | `UNPAUSE` | `OK` |
 | TOGGLE_PAUSE | `TOGGLE_PAUSE` | `OK paused` / `OK running` |
 | TIMESTEP | `TIMESTEP <value>` | `OK` |
+| STEP | `STEP <n>` | `OK <iteration>` — advances n updates synchronously (uses SET timestep; works while paused) |
+| SEED | `SEED <n>` / `SET seed <n>` | `OK` — reseeds all RNG streams (also `--seed N` CLI flag) |
+| DUMP | `DUMP [path]` | JSON state (inline, or writes savefile to path: `OK <path> <bytes> <count>`) |
+| LOAD | `LOAD <path>` | `OK <count>` / `ERR ...` — loads a DUMP savefile (validates bodies and particles; life-internal state not saved) |
 | RESET | `RESET` | `OK` |
 | KEY | `KEY <key_name>` | `OK` |
 | GET_OBJECT | `GET_OBJECT <id>` | `<id> <x> <y> <xv> <yv> <mass> <radius> <type>` |
 | LIST | `LIST` | `<id1> <id2> ...` |
 | COUNT | `COUNT` | `<N>` |
 | STATE | `STATE` | `<paused\|running> <timestep> <count> <iteration>` |
+| EVENTS | `EVENTS` | last life-sim events, newest first |
 | SET | `SET <key> <value>` | `OK` |
 | GET | `GET <key>` | `<value>` |
 
@@ -79,13 +84,15 @@ Example: `ADD 0 0 0 0 100 WHITEDWARF`
 
 ### SET/GET keys
 
-`gravity`, `heat`, `bloom`, `gui`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`
+`gravity`, `heat`, `bloom`, `gui`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `viz_density`
 
 Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
+`viz_density` is an integer 0..100 controlling the sampling fineness of spatial visualization layers (gravity potential / steady-state temperature heatmaps, and future grid layers). Default `50` (24 px sampling cells); `25` = 48 px, `75` = 12 px, `100` = 6 px (grid clamped to 200x150). Example: `SET viz_density 100`
+
 ### KEY names
 
-`P` (pause), `R` (reset), `N`, `O`, `A`, `D`, `C`, `G`, `S`, `Q`, `I`, `F`, `B`, `COMMA`, `PERIOD`, `F1` (toggle GUI)
+`P` (pause), `R` (reset), `N`, `O`, `A`, `D`, `C`, `G`, `S`, `Q`, `I`, `F`, `B`, `COMMA`, `PERIOD`, `F1` (toggle GUI), `F2` (gravity potential layer), `F3` (steady-state temp layer), `F4` (life drawing layer), `F5` (save state), `F6` (gravity vectors layer), `F7` (load state), `F8` (trails layer)
 
 ## Tips
 

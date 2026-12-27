@@ -136,6 +136,7 @@ public:
 	void render(sf::RenderTarget& window) const override;
 	[[nodiscard]] double getDist(const CelestialBody& forcer) const noexcept;
 	void draw_thermal_shine(sf::RenderTarget& window) const;
+	void drawLifeSurface(sf::RenderTarget& window) const;
 	void draw_gas_planet_atmosphere(sf::RenderTarget& window) const;
 	void draw_pulsar_beams(sf::RenderTarget& window) const;
 	void draw_magnetar_glow(sf::RenderTarget& window) const;

@@ -1,7 +1,9 @@
 #include "udp_server.h"
 #include "space.h"
+#include "rng.h"
 #include <sstream>
 #include <iostream>
+#include <fstream>
 
 UdpCommandServer::UdpCommandServer(unsigned short port) : port(port) {}
 
@@ -152,6 +154,13 @@ static sf::Keyboard::Key parseKeyName(const std::string& name)
     if (name == "COMMA") return sf::Keyboard::Comma;
     if (name == "PERIOD") return sf::Keyboard::Period;
     if (name == "F1") return sf::Keyboard::F1;
+    if (name == "F2") return sf::Keyboard::F2;
+    if (name == "F3") return sf::Keyboard::F3;
+    if (name == "F4") return sf::Keyboard::F4;
+    if (name == "F5") return sf::Keyboard::F5;
+    if (name == "F6") return sf::Keyboard::F6;
+    if (name == "F7") return sf::Keyboard::F7;
+    if (name == "F8") return sf::Keyboard::F8;
     return sf::Keyboard::Unknown;
 }
 
@@ -260,6 +269,50 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         space.hotkeys(event, view, window);
         return "OK";
     }
+    else if (cmd == "STEP")
+    {
+        long long n;
+        if (!(iss >> n)) return "ERR invalid args";
+        if (n < 1 || n > 100000) return "ERR n out of range (1..100000)";
+        float dt = space.config.timestep_slider_value;
+        if (!(dt > 0.0f)) return "ERR timestep is 0; SET timestep first";
+        space.step(static_cast<int>(n), dt);
+        return "OK " + std::to_string(space.get_iteration());
+    }
+    else if (cmd == "SEED")
+    {
+        unsigned long long s;
+        if (!(iss >> s) || s > 0xFFFFFFFFull) return "ERR invalid seed";
+        space.config.rng_seed = static_cast<uint32_t>(s);
+        simrng::seed(static_cast<uint32_t>(s));
+        return "OK";
+    }
+    else if (cmd == "DUMP")
+    {
+        std::string path;
+        iss >> path;
+        std::string json = space.dumpState(&view);
+        if (path.empty()) return json;
+        std::ofstream out(path, std::ios::trunc);
+        if (!out) return "ERR cannot write " + path;
+        out << json;
+        return "OK " + path + " " + std::to_string(json.size()) + " " + std::to_string(space.getPlanets().size());
+    }
+    else if (cmd == "LOAD")
+    {
+        std::string path;
+        if (!(iss >> path)) return "ERR missing path";
+        std::ifstream in(path);
+        if (!in) return "ERR cannot read " + path;
+        std::string json((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        std::string err;
+        if (!space.loadState(json, &view, err)) return "ERR " + err;
+        return "OK " + std::to_string(space.getPlanets().size());
+    }
+    else if (cmd == "EVENTS")
+    {
+        return space.lifeEventsText();
+    }
     else if (cmd == "GET_OBJECT")
     {
         int id;
@@ -316,9 +369,19 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "gui") { int v; if (!(iss >> v)) return "ERR missing value"; c.show_gui = (v != 0); return "OK"; }
         if (key == "autobound") { int v; if (!(iss >> v)) return "ERR missing value"; c.autobound = (v != 0); return "OK"; }
         if (key == "fuel_burn") { double v; if (!(iss >> v)) return "ERR missing value"; c.fuel_burn_rate = v; return "OK"; }
-        if (key == "render_life") { int v; if (!(iss >> v)) return "ERR missing value"; c.render_life_always = (v != 0); return "OK"; }
+        if (key == "layer_gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity = (v != 0); return "OK"; }
+        if (key == "layer_temp" || key == "layer_temperature") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_temperature = (v != 0); return "OK"; }
+        if (key == "layer_gravity_vectors" || key == "layer_grav_vectors") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity_vectors = (v != 0); return "OK"; }
+        // "layer_life" is canonical; "render_life" is the legacy alias for the same toggle.
+        if (key == "layer_life" || key == "render_life") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_life = (v != 0); return "OK"; }
+        if (key == "viz_density") { int v; if (!(iss >> v) || v < VIZ_DENSITY_MIN || v > VIZ_DENSITY_MAX) return "ERR range 0..100"; c.viz_density = v; return "OK"; }
+        if (key == "layer_trails") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_trails = (v != 0); return "OK"; }
         if (key == "timestep") { float v; if (!(iss >> v)) return "ERR missing value"; c.timestep_slider_value = v; return "OK"; }
         if (key == "paused") { int v; if (!(iss >> v)) return "ERR missing value"; c.paused = (v != 0); return "OK"; }
+        if (key == "seed") { unsigned long long s; if (!(iss >> s) || s > 0xFFFFFFFFull) return "ERR invalid value"; c.rng_seed = static_cast<uint32_t>(s); simrng::seed(static_cast<uint32_t>(s)); return "OK"; }
+        if (key == "pred_bodies") { int v; if (!(iss >> v) || v < 1 || v > 200) return "ERR range 1..200"; c.predictor_max_bodies = v; return "OK"; }
+        if (key == "pred_mass_ratio") { double v; if (!(iss >> v) || v < 0.0 || v > 0.5) return "ERR range 0..0.5"; c.predictor_mass_ratio = v; return "OK"; }
+        if (key == "pred_corridor") { double v; if (!(iss >> v) || v < 0.0 || v > 10.0) return "ERR range 0..10"; c.predictor_corridor_factor = v; return "OK"; }
 
         return "ERR unknown setting";
     }
@@ -335,9 +398,18 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "gui") return std::to_string(c.show_gui ? 1 : 0);
         if (key == "autobound") return std::to_string(c.autobound ? 1 : 0);
         if (key == "fuel_burn") { std::ostringstream out; out << c.fuel_burn_rate; return out.str(); }
-        if (key == "render_life") return std::to_string(c.render_life_always ? 1 : 0);
+        if (key == "layer_gravity") return std::to_string(c.layer_gravity ? 1 : 0);
+        if (key == "layer_temp" || key == "layer_temperature") return std::to_string(c.layer_temperature ? 1 : 0);
+        if (key == "layer_gravity_vectors" || key == "layer_grav_vectors") return std::to_string(c.layer_gravity_vectors ? 1 : 0);
+        if (key == "layer_life" || key == "render_life") return std::to_string(c.layer_life ? 1 : 0);
+        if (key == "viz_density") return std::to_string(c.viz_density);
+        if (key == "layer_trails") return std::to_string(c.layer_trails ? 1 : 0);
         if (key == "timestep") { std::ostringstream out; out << c.timestep_slider_value; return out.str(); }
         if (key == "paused") return std::to_string(c.paused ? 1 : 0);
+        if (key == "seed") return std::to_string(c.rng_seed);
+        if (key == "pred_bodies") return std::to_string(c.predictor_max_bodies);
+        if (key == "pred_mass_ratio") { std::ostringstream out; out << c.predictor_mass_ratio; return out.str(); }
+        if (key == "pred_corridor") { std::ostringstream out; out << c.predictor_corridor_factor; return out.str(); }
 
         return "ERR unknown setting";
     }

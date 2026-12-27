@@ -861,7 +861,8 @@ void SpaceShip::updateTrajectory(Space& space)
     ship_proxy.setVelocity(speed);
 
     // Ship's trajectory length is half of the new object's (200 / 2 = 100)
-    last_prediction = predict_trajectory(space.planets, ship_proxy, 100);
+    last_prediction = predict_trajectory(space.planets, ship_proxy, 100,
+        space.config.predictor_max_bodies, space.config.predictor_mass_ratio, space.config.predictor_corridor_factor);
 
     // Make it blue
     for (auto& v : last_prediction.path)
@@ -876,6 +877,25 @@ void SpaceShip::renderTrajectory(sf::RenderTarget& window, float zoom)
     if (!trajectory_active || !exist || last_prediction.path.empty()) return;
 
     window.draw(&last_prediction.path[0], last_prediction.path.size(), sf::PrimitiveType::LineStrip);
+
+    // Mark simulated bodies with corner brackets
+    for (const auto& m : last_prediction.simulatedMarkers)
+    {
+        const float half = std::max(m.size * 1.35f, 10.0f * zoom);
+        const float len = half * 0.45f;
+        const sf::Color mc(100, 150, 255);
+        sf::Vertex brackets[] = {
+            sf::Vertex(m.position + sf::Vector2f(-half, -half), mc), sf::Vertex(m.position + sf::Vector2f(-half + len, -half), mc),
+            sf::Vertex(m.position + sf::Vector2f(-half, -half), mc), sf::Vertex(m.position + sf::Vector2f(-half, -half + len), mc),
+            sf::Vertex(m.position + sf::Vector2f(half, -half), mc), sf::Vertex(m.position + sf::Vector2f(half - len, -half), mc),
+            sf::Vertex(m.position + sf::Vector2f(half, -half), mc), sf::Vertex(m.position + sf::Vector2f(half, -half + len), mc),
+            sf::Vertex(m.position + sf::Vector2f(-half, half), mc), sf::Vertex(m.position + sf::Vector2f(-half + len, half), mc),
+            sf::Vertex(m.position + sf::Vector2f(-half, half), mc), sf::Vertex(m.position + sf::Vector2f(-half, half - len), mc),
+            sf::Vertex(m.position + sf::Vector2f(half, half), mc), sf::Vertex(m.position + sf::Vector2f(half - len, half), mc),
+            sf::Vertex(m.position + sf::Vector2f(half, half), mc), sf::Vertex(m.position + sf::Vector2f(half, half - len), mc)
+        };
+        window.draw(brackets, 16, sf::PrimitiveType::Lines);
+    }
 
     // Render collision markers in blue-ish
     for (const auto& marker : last_prediction.collisionMarkers)

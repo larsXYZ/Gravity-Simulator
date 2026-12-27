@@ -42,6 +42,7 @@ void ObjectInfo::deactivate()
 void ObjectInfo::activate(int new_target_id)
 {
 	target_id = new_target_id;
+	// Switching focus starts a fresh trail for the new object.
 	if (m_space) m_space->trail.clear();
 }
 
@@ -50,8 +51,6 @@ void ObjectInfo::set_visible(bool visible)
 	if (panel)
 	{
 		panel->setVisible(visible && target_id != -1);
-		if (!panel->isVisible() && m_space)
-			m_space->trail.clear();
 	}
 }
 
@@ -401,7 +400,9 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 	if (space.get_iteration() % TRAILFREQ == 0)
 		space.addTrail(pos, TRAILLIFE);
 
-	if (!space.config.render_life_always)
+	// When the Life Drawing layer is active it already draws all life visuals;
+	// otherwise show them for the selected body only.
+	if (!space.config.layer_life)
 	{
 		space.drawLifeVisuals(window, *target);
 		space.drawCivConnections(window, *target, true);

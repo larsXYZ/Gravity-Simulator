@@ -1,5 +1,6 @@
 #pragma once
 #include <SFML/Graphics.hpp>
+#include <cmath>
 #include "../CONSTANTS.h"
 
 class SimObject {
@@ -25,7 +26,11 @@ public:
     [[nodiscard]] virtual double getMass() const { return mass; }
     [[nodiscard]] virtual double getRadius() const { return radius; }
     [[nodiscard]] virtual double getDensity() const { return density; }
-    [[nodiscard]] virtual double getTemp() const noexcept { return tEnergy / (getMass() * getTCap()); }
+    [[nodiscard]] virtual double getTemp() const noexcept {
+        const double denom = getMass() * getTCap();
+        if (!(denom > 0.0) || !std::isfinite(denom) || !std::isfinite(tEnergy)) return 0.0;
+        return tEnergy / denom;
+    }
     [[nodiscard]] virtual double getTCap() const noexcept { return tCapacity; }
     [[nodiscard]] virtual double getThermalEnergy() const noexcept { return getTemp() * getMass() * getTCap(); }
     
@@ -35,9 +40,13 @@ public:
     float getyv() const { return velocity.y; }
 
     void clampTemperature() noexcept {
-        if (mass <= 0) return;
+        if (!(mass > 0.0) || !std::isfinite(mass) || !(tCapacity > 0.0) || !std::isfinite(tCapacity)) {
+            tEnergy = 0.0;
+            return;
+        }
         double max_energy = MAX_TEMP * mass * tCapacity;
-        if (tEnergy > max_energy) tEnergy = max_energy;
+        if (!std::isfinite(tEnergy)) tEnergy = 0.0;
+        else if (tEnergy > max_energy) tEnergy = max_energy;
         else if (tEnergy < 0) tEnergy = 0;
     }
 
