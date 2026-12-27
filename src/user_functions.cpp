@@ -5,6 +5,7 @@
 #include "physics_utils.h"
 #include "roche_limit.h"
 #include <algorithm>
+#include <cmath>
 
 
 FunctionType getSelectedFunction(tgui::ListBox::Ptr listbox)
@@ -285,10 +286,12 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 
 void updateGuiSize(tgui::TextArea::Ptr textbox, int = 0)
 {
-    // Use TGUI's wrapped line count so long single-line hints don't get clipped.
-    const float lineHeight = textbox->getTextSize() * 1.4f;
+    // Fit the box tightly around the wrapped text. TGUI's TextArea line height
+    // is the font line spacing (~1.17x text size), so keep only a tiny margin.
+    const float textSize = static_cast<float>(textbox->getTextSize());
+    const float lineHeight = std::ceil(textSize * 1.17f);
     const float lines = static_cast<float>(std::max<std::size_t>(1, textbox->getLinesCount()));
-    const float newHeight = std::max(32.0f, lines * lineHeight + 12.0f);
+    const float newHeight = std::max(20.0f, lines * lineHeight + 4.0f);
     if (textbox->getSize().y != newHeight)
         textbox->setSize(textbox->getSize().x, newHeight);
 }
