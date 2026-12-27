@@ -24,9 +24,9 @@ Future unused choices: green, orange, white, blue, pink, etc.
 - [ ] Finish current v1.4 polish fixes and commit one per fix:
   - [ ] Colony-ship trajectory/energy fix
   - [ ] Slow remnant cooling + visible habitable-zone distance (white dwarfs / neutron stars / pulsars)
-  - [ ] Player ship landing on slow contact + shield dynamic on fast contact
-  - [ ] System Insight single-row controls (committed `4536327`)
-  - [ ] Tool-info box heights fit text
+  - [x] Player ship landing on slow contact + shield dynamic on fast contact (`0963852`)
+  - [x] System Insight single-row controls, Focus/Info removed, count top-right (`4536327`)
+  - [x] Tool-info box heights fit text (`9e8ed28`)
 - [ ] Trailer capture/edit/export per [trailer-plan.md](trailer-plan.md) (after fixes).
 - [ ] Split up `space.cpp` per [space-split.md](space-split.md) starting with `colony.h` / `colony.cpp` (planned after trailer).
 - [ ] Open/push PR from `feature/v1.4` (branch tracking exists; local `master` matches `origin/master` `67b9268`).

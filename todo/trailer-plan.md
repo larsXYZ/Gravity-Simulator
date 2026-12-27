@@ -1,6 +1,6 @@
 # Gravity Simulator v1.4 — Release Trailer Plan
 
-Status: **planning ready for capture prep** (no assets captured yet). Branch `feature/v1.4`. Updated 2026-12-27.
+Status: **planning ready for capture prep** (no assets captured yet). Branch `feature/v1.4`. Updated 2026-12-27 after v1.4 polish (colony ships, remnant cooling/HZ, ship landing, single-row System Insight).
 Reference: 2016 trailer <https://youtu.be/2ksVjpxY5mI> — same project, ten years later (same sansation font, black
 space, new glow/life).
 
@@ -18,14 +18,16 @@ space, new glow/life).
 ## What to show (hero moments)
 
 1. **A living universe** — life rings, cities/stations and civilization links growing on a habitable world; event ticker.
-2. **Colony ships under real gravity** — a ship arcs around its star and settles on another world; civilizations spread.
+2. **Colony ships under real gravity** — a slow gravity-curved transfer arc reliably reaches another world and lands a colony; civilizations spread.
 3. **Generate System (H)** — one drag releases a complete stable star system: star, planets, moons, asteroid belt, dust.
 4. **Visualization layers** — the invisible made visible: Gravity Potential, Temperature, Gravity Vectors, long orbital
    Trails, Life, and the new **Habitability** layer; one compact indicator line lists active layers.
-5. **System Insight** — live sortable/filterable body table: sort by column, double-click a world → camera jumps to it
-   and Object Info opens with its thin corner line.
+5. **System Insight** — live sortable/filterable body table with single-row controls (search/type/life/count); sort by
+   column, double-click a world → camera jumps to it and Object Info opens with its thin corner line.
 6. **Save states** — quick F5 “State saved” / F7 restore beat.
-7. **Physics showcase (context)** — collisions, heat/explosions with bloom, black holes, stellar remnants, proto-systems.
+7. **Physics showcase (context)** — collisions, heat/explosions with bloom, black holes, proto-systems, **player ship
+   landing on a rocky world** (with shield impact on a fast pass), and **slow-cooling white dwarfs/pulsars whose
+   visible green habitable zone slowly shrinks**.
 8. **v1.4 end card** — recreated launcher look: dark `#141414`, underlined “ GRAVITY SIMULATOR ”, violet **v1.4**, logo,
    links/QR placeholders.
 
@@ -34,12 +36,12 @@ space, new glow/life).
 | Time | Shot / action | Caption | Why it's here |
 |---|---|---|---|
 | 0:00–0:05 | **Cold open:** lone habitable world in black; Temperature layer fades in around it, life ring pulses | “Every world starts empty.” | Quiet hook + new look |
-| 0:05–0:11 | **Physics montage:** 4 quick cuts — proto-system orbits, collision/explosion + bloom, black-hole disc, remnant | “A universe that runs on real physics.” | Credibility, visual punch |
+| 0:05–0:11 | **Physics montage:** quick cuts — proto-system orbits, collision/explosion + bloom, black-hole disc, slow-cooling white dwarf/pulsar with green HZ ring, player ship touching down on a rocky world | “A universe that runs on real physics.” | Credibility, visual punch |
 | 0:11–0:19 | **Generate System (H):** drag preview → release → star, planets, moons, asteroid belt and dust appear orbiting cleanly; zoom out | “One drag. A whole system.” | Headline toy feature |
 | 0:19–0:30 | **Life timelapse:** push-in on the habitable world; rings/cities grow, ticker rows slide in | “Life emerges. Evolves. Builds cities.” | Emotional core |
-| 0:30–0:41 | **Colony ship:** ship launches, curves around the star, lands; new colony lights up + links appear | “Civilizations cross space under real gravity.” | Most novel simulation payoff |
-| 0:41–0:51 | **Layer rhythm:** same system, hard cuts on beats: Gravity Potential → Temperature → Gravity Vectors → Habitability → Trails → Life; indicator line updates; density pop | “See the forces behind every orbit.” | Shows the layer toolkit at a glance |
-| 0:51–0:55 | **Inspect & save:** System Insight table opens, header click re-sorts, double-click a world → camera jumps + Object Info with corner line; F5/F7 flash | “Inspect every world. Save any moment.” | Real UI feature payoff |
+| 0:30–0:41 | **Colony ship:** slow transfer arc curves around the star and reliably reaches its target world; new colony lights up + links appear | “Civilizations cross space under real gravity.” | Most novel simulation payoff |
+| 0:41–0:51 | **Layer rhythm:** same system, hard cuts on beats: Gravity Potential → Temperature → Gravity Vectors → Habitability → Trails → Life; indicator line updates; density pop; optional slow-cooling remnant HZ beat | “See the forces behind every orbit.” | Shows the layer toolkit at a glance |
+| 0:51–0:55 | **Inspect & save:** System Insight opens with its compact single-row controls + count, header click re-sorts, double-click a world → camera jumps + Object Info with corner line; F5/F7 flash | “Inspect every world. Save any moment.” | Real UI feature payoff |
 | 0:55–1:00 | **Climax + end card:** wide pull-back on evolved multi-world civilization with trails/civ lines/bloom → cut to end card | **GRAVITY SIMULATOR** / **v1.4 — out now** / links | Payoff + release call to action |
 
 **Short cut (25 s, 9:16):** habitable world + temperature → Generate System → life timelapse → colony ship → layer flashes → end card.
@@ -66,8 +68,8 @@ space, new glow/life).
 
 - [ ] Release x64 ready; `options.json`/`settings.txt` backed up & reset; OBS + UDP runner tested
 - [ ] Seeds/scenes chosen (`scenarios/colonization_test.json` + dumped generated system snapshots)
-- [ ] S01 cold open, S02 physics montage, S03 Generate System drag, S04 life timelapse, S05 colony ship arc
-- [ ] S06 layer rhythm (all six layers + indicator line), S07 System Insight + Object Info line + F5/F7, S08 climax wide
+- [ ] S01 cold open, S02 physics montage (incl. slow-cooling remnant HZ + ship landing/shield), S03 Generate System drag, S04 life timelapse, S05 colony ship transfer arc + colony
+- [ ] S06 layer rhythm (all six layers + indicator line), S07 single-row System Insight + Object Info corner line + F5/F7, S08 climax wide
 - [ ] Music + SFX + captions; S09 end card; exports (60 s, 25 s short, README loop, thumbnail)
 
 ## Open questions for tomorrow

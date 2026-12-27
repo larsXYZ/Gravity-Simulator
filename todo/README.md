@@ -22,6 +22,8 @@ Status last updated: **2026-12-27** (branch `feature/v1.4`)
 
 ## Recent commits on `feature/v1.4` (as of 2026-12-27)
 
+- `9e8ed28` Fit bottom-left tool info boxes tightly to their wrapped text
+- `0963852` Restore player ship landing on slow contact; keep shield dynamic for fast impacts
 - `f356289` Refresh todo backlog README and track all planning docs
 - `4536327` System Insight: single-row controls, remove Focus/Info buttons, move count to top right
 - `5a5b420` Remove Object Info selection square; add System Insight connector line to selected body
@@ -34,8 +36,6 @@ Status last updated: **2026-12-27** (branch `feature/v1.4`)
 
 - `src/space.cpp` / `src/space.h`: colony-ship Lambert transfer planner + launch/update guidance rewrite (subagent, uncommitted)
 - `src/sim_objects/celestial_body.*`, `src/CONSTANTS.h`, `src/object_info.cpp`, `src/user_functions.cpp`, `src/visualization.cpp`, `src/udp_server.cpp`: slow remnant cooling + HZ rings/predicate (subagent, uncommitted)
-- `src/Spaceship.cpp` / `src/Spaceship.h`: player-ship slow landing + shield on fast contact (subagent, uncommitted)
-- `src/user_functions.cpp`: tighter tool-info box heights (`updateGuiSize`)
 - If a new agent starts: be aware of concurrent edits to these files; do not revert unrelated work.
 
 ## Conventions for future subagent briefs
