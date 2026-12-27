@@ -138,6 +138,7 @@ Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()
 - **Colony ships**: use a Lambert orbital-transfer planner around the common central body (star, shared parent for moons, etc.) with a small N-body target predictor and receding-horizon guidance; timeout 80,000 time units; cadence/16-ship cap/retargeting/particle trail preserved.
 - **Player ship landing**: `SpaceShip` lands on `ROCKY`/`TERRESTRIAL` worlds below `TERRESTRIALLIMIT` when relative speed <= `maxCollisionSpeed` (0.5); it snaps to the surface and rides the planet, locks controls for ~60 frames, and `Up` takes off along the outward normal. Fast impacts/non-landable bodies keep the existing shield/explosion behavior.
 - **Remnant cooling**: `WHITEDWARF`/`NEUTRONSTAR` radiative cooling is divided by `REMNANT_COOLING_SLOWDOWN` (400; ~18-22 h time constant at 1x, no floor). Habitable distance is shown by the **Habitability** / **Temperature** layers — do NOT render goldilocks/HZ rings in Object Info or tool previews.
+- **Magnetar Roche limit**: `NEUTRONSTAR` + `MAGNETAR` subtype uses `RocheLimit::MAGNETAR_DIST_MULTIPLIER` (10× radiusSum) instead of normal 1.5× / compact remnant 3×; all Roche call sites (simulation, predictor, placement preview, Object Info parent ring) pass `isMagnetar()` and magnetar rings are purple.
 
 ## Tips
 

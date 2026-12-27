@@ -1,6 +1,6 @@
 # Magnetar magnetic Roche limit (tears objects apart from afar)
 
-Status: **in progress / queued** (requested 2026-12-27 for v1.4 — "seems small"; user asked for this feature after Object Info rework, before branch push).
+Status: **Implemented & committed** (`afc67ee` on `feature/v1.4`, 2026-12-27) — `RocheLimit::MAGNETAR_DIST_MULTIPLIER = 10.0`; `aggressorIsMagnetar` optional parameter (magnetar precedence over remnant 3×; mass-ratio semantics preserved); `CelestialBody::isMagnetar()`; applied to `Space::update` Roche checks, trajectory predictor (`SimBody::subtype`), orbit-placement preview, and Object Info parent ring; magnetar rings are purple (`190,110,255`) instead of orange. Verified magnetar mass 600 shreds rocky victim mass 10 at 110u (<10× ~127) while plain NS/Pulsar/WD/BH/star at 110 survive; plain NS at 30u (<3× ~38) still disintegrates; normal star/rocky behavior unchanged. Earlier user request context below.
 
 User request:
 > "would it be fun if the magnetars had large roche limits to indicate that the magnetic field tears objects apart from afar?"

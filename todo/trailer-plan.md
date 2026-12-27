@@ -25,9 +25,10 @@ space, new glow/life).
 5. **System Insight** — live sortable/filterable body table with single-row controls (search/type/life/count); sort by
    column, double-click a world → camera jumps to it and Object Info opens with its thin corner line.
 6. **Save states** — quick F5 “State saved” / F7 restore beat.
-7. **Physics showcase (context)** — collisions, heat/explosions with bloom, black holes, proto-systems, **player ship
-   landing on a rocky world** (with shield impact on a fast pass), and **slow-cooling white dwarfs/pulsars whose
-   habitable zone persists and slowly shrinks** (shown via the Habitability/Temperature layers, not rings).
+7. **Physics showcase (context)** — collisions, heat/explosions with bloom, black holes, proto-systems, **magnetar
+   magnetic Roche field tearing apart an asteroid/planet from afar**, **player ship landing on a rocky world** (with
+   shield impact on a fast pass), and **slow-cooling white dwarfs/pulsars whose habitable zone persists and slowly
+   shrinks** (shown via the Habitability/Temperature layers, not rings).
 8. **v1.4 end card** — recreated launcher look: dark `#141414`, underlined “ GRAVITY SIMULATOR ”, violet **v1.4**, logo,
    links/QR placeholders.
 
@@ -36,7 +37,7 @@ space, new glow/life).
 | Time | Shot / action | Caption | Why it's here |
 |---|---|---|---|
 | 0:00–0:05 | **Cold open:** lone habitable world in black; Temperature layer fades in around it, life ring pulses | “Every world starts empty.” | Quiet hook + new look |
-| 0:05–0:11 | **Physics montage:** quick cuts — proto-system orbits, collision/explosion + bloom, black-hole disc, slow-cooling white dwarf/pulsar with its habitable zone (Habitability/Temperature layer), player ship touching down on a rocky world | “A universe that runs on real physics.” | Credibility, visual punch |
+| 0:05–0:11 | **Physics montage:** quick cuts — proto-system orbits, collision/explosion + bloom, black-hole disc, magnetar shredding a world from afar, slow-cooling white dwarf/pulsar habitable zone (Habitability/Temperature layer), player ship touching down on a rocky world | “A universe that runs on real physics.” | Credibility, visual punch |
 | 0:11–0:19 | **Generate System (H):** drag preview → release → star, planets, moons, asteroid belt and dust appear orbiting cleanly; zoom out | “One drag. A whole system.” | Headline toy feature |
 | 0:19–0:30 | **Life timelapse:** push-in on the habitable world; rings/cities grow, ticker rows slide in | “Life emerges. Evolves. Builds cities.” | Emotional core |
 | 0:30–0:41 | **Colony ship:** slow transfer arc curves around the star and reliably reaches its target world; new colony lights up + links appear | “Civilizations cross space under real gravity.” | Most novel simulation payoff |

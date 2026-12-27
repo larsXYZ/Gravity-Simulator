@@ -22,6 +22,8 @@ Status last updated: **2026-12-27** (branch `feature/v1.4`)
 
 ## Recent commits on `feature/v1.4` (as of 2026-12-27)
 
+- `afc67ee` Magnetars have a 10x magnetic Roche limit that tears bodies apart from afar
+- `b25d163` Workboard/backlog: Object Info rework done (35b0026); magnetar Roche in progress
 - `35b0026` Rework Object Info panel: stable width, aligned rows, educational object descriptions
 - `e734b78` Backlog: start Object Info rework, add magnetar magnetic Roche PBI for v1.4
 - `f5648ce` Colony ships: Lambert orbital-transfer planner and receding-horizon guidance
@@ -42,7 +44,7 @@ Status last updated: **2026-12-27** (branch `feature/v1.4`)
 
 ## Active/uncommitted work right now
 
-- Magnetar magnetic Roche limit (`todo/magnetar-roche.md`) — subagent working; next is trailer capture/plan and then new branch + push for PR.
+- None — all v1.4 code polish (including Object Info rework and magnetar Roche) is committed on `feature/v1.4`; next: new branch + push for PR, then trailer capture.
 
 ## Conventions for future subagent briefs
 

@@ -28,7 +28,7 @@ Future unused choices: green, orange, white, blue, pink, etc.
   - [x] System Insight single-row controls, Focus/Info removed, count top-right (`4536327`)
   - [x] Tool-info box heights fit text (`9e8ed28`)
   - [x] Object Info polish/rework (`35b0026`; fixed 296px width, aligned rows, 22 educational descriptions without type repetition)
-  - [ ] Magnetar magnetic Roche limit (`todo/magnetar-roche.md`) — in progress
+  - [x] Magnetar magnetic Roche limit (`afc67ee`; 10x radiusSum, purple rings in preview/Object Info, predictor-aware)
 - [ ] Trailer capture/edit/export per [trailer-plan.md](trailer-plan.md) (after fixes).
 - [ ] Split up `space.cpp` per [space-split.md](space-split.md) starting with `colony.h` / `colony.cpp` (planned after trailer).
 - [ ] Open/push PR from `feature/v1.4` (branch tracking exists; local `master` matches `origin/master` `67b9268`).

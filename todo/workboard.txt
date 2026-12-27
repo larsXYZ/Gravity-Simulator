@@ -5,8 +5,7 @@ Each line links to a detailed PBI file in this folder.
 Order: current v1.4 polish -> trailer -> split space.cpp -> backlog.
 
 === CURRENT / ACTIVE ============================================================
-[IN_PROGRESS] magnetar-roche Magnetar magnetic Roche limit: large disruption radius/ring for magnetars -> magnetar-roche.md
-[IN_PROGRESS] v1.4-rel    1.4 release checklist (object-info done; magnetar-roche now, then trailer/PR/installers/notes) -> release-1.4.md
+[IN_PROGRESS] v1.4-rel    1.4 release checklist (all v1.4 code polish done; next: new branch push/PR, trailer, installers/notes) -> release-1.4.md
 
 === NEXT ========================================================================
 [READY_NEXT]  trailer-v14 Release trailer v1.4 (capture prep next; open questions inside) -> trailer-plan.md
@@ -18,6 +17,7 @@ Order: current v1.4 polish -> trailer -> split space.cpp -> backlog.
 [DESIGN]      temp-model  Holistic layered temperature model (core/surface/climate, no floor; companion to remnant-hz) -> temperature-model.md
 
 === DONE ========================================================================
+[DONE]        magnetar-roche Magnetar 10x magnetic Roche limit + purple ring (sim/predictor/preview/Object Info) -> magnetar-roche.md
 [DONE]        object-info Object Info rework: fixed width, aligned rows, educational descriptions (no type repetition) -> object-info.md
 [DONE]        remnant-hz  Slow remnant cooling + habitable zones for white dwarfs/neutron stars/pulsars -> remnant-habitable-zones.md
 [DONE]        diagnostics In-app error/warning reporting + console toggle (in-memory only, NO log file) -> error-reporting.md
