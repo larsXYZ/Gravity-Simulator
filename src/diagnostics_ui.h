@@ -48,9 +48,7 @@ private:
 
 	tgui::ChildWindow::Ptr diagWindow_;
 	tgui::TextArea::Ptr logText_;
-	tgui::Label::Ptr pathLabel_;
 	tgui::CheckBox::Ptr showConsoleCheckBox_;
-	tgui::Button::Ptr openLogButton_;
 	tgui::Button::Ptr copyButton_;
 	tgui::Button::Ptr clearButton_;
 	bool syncingConsole_{ false };

@@ -5,10 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
-#include <cstdlib>
 #include <deque>
-#include <filesystem>
-#include <fstream>
 #include <mutex>
 #include <sstream>
 #include <streambuf>
@@ -34,10 +31,8 @@ namespace
 	struct State
 	{
 		std::mutex mutex;
-		std::mutex fileMutex;
 		std::deque<diag::Entry> entries;
 		std::vector<diag::Alert> alerts;
-		std::string logPath;
 		uint64_t nextId{ 0 };
 		uint64_t revision{ 0 };
 		uint64_t alertRevision{ 0 };
@@ -85,16 +80,6 @@ namespace
 		return buf;
 	}
 
-	std::string formatDateTime(std::time_t t)
-	{
-		const std::tm tm = localTime(t);
-		char buf[64];
-		std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d",
-			tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday,
-			tm.tm_hour, tm.tm_min, tm.tm_sec);
-		return buf;
-	}
-
 	std::string trim(const std::string& s)
 	{
 		size_t a = 0;
@@ -104,21 +89,6 @@ namespace
 		while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r' || s[b - 1] == '\n'))
 			--b;
 		return s.substr(a, b - a);
-	}
-
-	std::string defaultLogPath(std::string& dirError)
-	{
-		const char* appData = std::getenv("APPDATA");
-		if (appData && *appData)
-		{
-			std::filesystem::path dir = std::filesystem::path(appData) / "Gravity-Simulator";
-			std::error_code ec;
-			std::filesystem::create_directories(dir, ec);
-			if (!ec)
-				return (dir / "last.log").string();
-			dirError = dir.string() + ": " + ec.message();
-		}
-		return "last.log";
 	}
 
 	bool consoleAttached()
@@ -139,18 +109,6 @@ namespace
 		std::fflush(stderr);
 	}
 
-	void appendLogLine(const std::string& line)
-	{
-		State& s = state();
-		if (s.logPath.empty())
-			return;
-		std::lock_guard<std::mutex> lock(s.fileMutex);
-		std::ofstream out(s.logPath, std::ios::app);
-		if (!out)
-			return; // Log file unavailable: stderr only, never recurse.
-		out << line << "\n";
-	}
-
 	std::string formatLogLine(const diag::Entry& e)
 	{
 		std::string line = "[" + formatClock(e.time, e.millis, true) + "] [" +
@@ -160,44 +118,6 @@ namespace
 		if (e.count > 1)
 			line += " (repeated x" + std::to_string(e.count) + ")";
 		return line;
-	}
-
-	void writeHeader()
-	{
-		State& s = state();
-		if (s.logPath.empty())
-			return;
-		const std::time_t now = std::time(nullptr);
-#ifdef NDEBUG
-		const char* build = "Release";
-#else
-		const char* build = "Debug";
-#endif
-		const std::string header = "=== Gravity Simulator 1.4.0 (" + std::string(build) + ") " +
-			formatDateTime(now) + " ===";
-		std::lock_guard<std::mutex> lock(s.fileMutex);
-		std::ofstream out(s.logPath, std::ios::app);
-		if (out)
-			out << header << "\n";
-	}
-
-	void rotateLog(const std::string& path)
-	{
-		std::error_code ec;
-		std::filesystem::path p(path);
-		if (!std::filesystem::exists(p, ec))
-			return;
-		std::filesystem::path oldPath = p.parent_path() / "last.old.log";
-		std::error_code rmEc;
-		std::filesystem::remove(oldPath, rmEc);
-		std::error_code renEc;
-		std::filesystem::rename(p, oldPath, renEc);
-		if (renEc)
-		{
-			// Rename failed (e.g. locked by another instance): start fresh.
-			std::error_code truncEc;
-			std::filesystem::remove(p, truncEc);
-		}
 	}
 
 	diag::Level classifySfmlLine(const std::string& line)
@@ -288,7 +208,7 @@ namespace diag
 		}
 	}
 
-	void init(const std::string& logPathOverride)
+	void init()
 	{
 		if (g_initialized.exchange(true, std::memory_order_acq_rel))
 			return;
@@ -296,26 +216,8 @@ namespace diag
 		g_shuttingDown.store(false, std::memory_order_relaxed);
 		g_teeShuttingDown.store(false, std::memory_order_relaxed);
 
-		std::string dirError;
-		std::string path = logPathOverride.empty() ? defaultLogPath(dirError) : logPathOverride;
-		{
-			State& s = state();
-			s.logPath = path;
-		}
-
-		rotateLog(path);
-		writeHeader();
 		installSfErrTee();
-
-		if (!dirError.empty())
-			warn("Config", "Could not create configuration directory", dirError);
-		else
-		{
-			std::error_code cwdEc;
-			const std::filesystem::path cwd = std::filesystem::current_path(cwdEc);
-			log(Level::Info, "App", "Session started",
-				cwdEc ? std::string() : "working dir: " + cwd.string());
-		}
+		log(Level::Info, "App", "Session started");
 	}
 
 	void shutdown()
@@ -427,10 +329,7 @@ namespace diag
 		}
 
 		if (writeLog && !logLine.empty())
-		{
 			writeStderrLine(logLine);
-			appendLogLine(logLine);
-		}
 	}
 
 	uint64_t revision()
@@ -529,13 +428,6 @@ namespace diag
 			out += formatEntry(*it);
 		}
 		return out;
-	}
-
-	std::string logPath()
-	{
-		State& s = state();
-		std::lock_guard<std::mutex> lock(s.mutex);
-		return s.logPath;
 	}
 
 	void replayToConsole()

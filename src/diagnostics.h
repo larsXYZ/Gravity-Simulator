@@ -51,10 +51,9 @@ namespace diag
 		uint64_t revision{ 0 };
 	};
 
-	// Initializes the logger: rotates last.log -> last.old.log, writes the
-	// header and installs the sf::err() capture tee. Safe to call multiple
-	// times. Default log path: %APPDATA%/Gravity-Simulator/last.log.
-	void init(const std::string& logPath = {});
+	// Initializes the logger and installs the sf::err() capture tee.
+	// Diagnostics are kept in memory only (no log file). Safe to call multiple times.
+	void init();
 	void shutdown();
 	void flush();
 
@@ -85,7 +84,6 @@ namespace diag
 	std::string formatAll();
 	std::string formatEntry(const Entry& entry);
 	std::string levelName(Level level);
-	std::string logPath();
 
 	// Replays recent log lines to the currently attached console.
 	void replayToConsole();

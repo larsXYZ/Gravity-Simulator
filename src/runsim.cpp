@@ -56,7 +56,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		diag::error("Window", "Failed to create window", detail);
 		diag::flush();
 		diag::fatalMessageBox("Gravity Simulator - Error",
-			"Could not create the game window (" + detail + ").\n\nDetails were written to:\n" + diag::logPath());
+			"Could not create the game window (" + detail + ").");
 		return;
 	}
 

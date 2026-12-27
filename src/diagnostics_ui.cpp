@@ -3,12 +3,7 @@
 #include "console.h"
 
 #include <algorithm>
-#include <filesystem>
 #include <string>
-#ifdef _WIN32
-#include <windows.h>
-#include <shellapi.h>
-#endif
 
 namespace
 {
@@ -112,20 +107,12 @@ void DiagnosticsUi::init()
 
 	logText_ = tgui::TextArea::create();
 	logText_->setPosition(10, 8);
-	logText_->setSize("100% - 20", "100% - 92");
+	logText_->setSize("100% - 20", "100% - 64");
 	logText_->setTextSize(12);
 	logText_->setReadOnly(true);
 	logText_->getRenderer()->setTextColor(sf::Color::Black);
 	logText_->getRenderer()->setBackgroundColor(sf::Color(250, 250, 250));
 	diagWindow_->add(logText_);
-
-	pathLabel_ = tgui::Label::create();
-	pathLabel_->setPosition(10, "100% - 62");
-	pathLabel_->setSize("100% - 20", 18);
-	pathLabel_->setTextSize(10);
-	pathLabel_->getRenderer()->setTextColor(sf::Color(70, 70, 70));
-	pathLabel_->setText("Log file: " + diag::logPath());
-	diagWindow_->add(pathLabel_);
 
 	showConsoleCheckBox_ = tgui::CheckBox::create("Show console window");
 	showConsoleCheckBox_->setPosition(10, "100% - 33");
@@ -139,22 +126,6 @@ void DiagnosticsUi::init()
 		space_->saveOptions();
 	});
 	diagWindow_->add(showConsoleCheckBox_);
-
-	openLogButton_ = tgui::Button::create("Log folder");
-	openLogButton_->setPosition("100% - 292", "100% - 34");
-	openLogButton_->setSize(88, 24);
-	openLogButton_->setTextSize(12);
-	openLogButton_->onPress([this]() {
-#ifdef _WIN32
-		std::error_code ec;
-		const std::filesystem::path logFile(diag::logPath());
-		std::filesystem::path folder = logFile.has_parent_path() ? logFile.parent_path()
-			: std::filesystem::current_path(ec);
-		if (!folder.empty())
-			ShellExecuteW(nullptr, L"open", folder.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-#endif
-	});
-	diagWindow_->add(openLogButton_);
 
 	copyButton_ = tgui::Button::create("Copy");
 	copyButton_->setPosition("100% - 196", "100% - 34");
@@ -245,8 +216,6 @@ void DiagnosticsUi::refreshLog()
 	if (text.empty())
 		text = "No diagnostics recorded.";
 	logText_->setText(text);
-	if (pathLabel_)
-		pathLabel_->setText("Log file: " + diag::logPath());
 }
 
 void DiagnosticsUi::refreshBadge(const diag::Snapshot& snap)

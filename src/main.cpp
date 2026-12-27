@@ -306,7 +306,7 @@ void runLauncher()
 		diag::error("Window", "Failed to create launcher window", detail);
 		diag::flush();
 		diag::fatalMessageBox("Gravity Simulator - Error",
-			"Could not create the launcher window (" + detail + ").\n\nDetails were written to:\n" + diag::logPath());
+			"Could not create the launcher window (" + detail + ").");
 		return;
 	}
 	tgui::Gui settingGUI{ settingScreen };
@@ -429,8 +429,7 @@ int main(int argc, char** argv)
         diag::error("Startup", "Fatal error", e.what());
         diag::flush();
         diag::fatalMessageBox("Gravity Simulator - Error",
-            std::string("Gravity Simulator encountered a fatal error:\n\n") + e.what() +
-            "\n\nDetails were written to:\n" + diag::logPath());
+            std::string("Gravity Simulator encountered a fatal error:\n\n") + e.what());
         return 1;
     }
     catch (...)
@@ -438,7 +437,7 @@ int main(int argc, char** argv)
         diag::error("Startup", "Fatal unknown error");
         diag::flush();
         diag::fatalMessageBox("Gravity Simulator - Error",
-            std::string("Gravity Simulator encountered an unknown fatal error.\n\nLog file:\n") + diag::logPath());
+            "Gravity Simulator encountered an unknown fatal error.");
         return 1;
     }
 }
@@ -495,8 +494,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         diag::error("Startup", "Fatal error", e.what());
         diag::flush();
         diag::fatalMessageBox("Gravity Simulator - Error",
-            std::string("Gravity Simulator encountered a fatal error:\n\n") + e.what() +
-            "\n\nDetails were written to:\n" + diag::logPath());
+            std::string("Gravity Simulator encountered a fatal error:\n\n") + e.what());
         return 1;
     }
     catch (...)
@@ -504,7 +502,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         diag::error("Startup", "Fatal unknown error");
         diag::flush();
         diag::fatalMessageBox("Gravity Simulator - Error",
-            std::string("Gravity Simulator encountered an unknown fatal error.\n\nLog file:\n") + diag::logPath());
+            "Gravity Simulator encountered an unknown fatal error.");
         return 1;
     }
 }
