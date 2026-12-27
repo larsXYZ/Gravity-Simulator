@@ -84,15 +84,27 @@ Example: `ADD 0 0 0 0 100 WHITEDWARF`
 
 ### SET/GET keys
 
-`gravity`, `heat`, `bloom`, `gui`, `system_insight`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `layer_habitability`, `viz_density`
+`gravity`, `heat`, `bloom`, `gui`, `system_insight`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `layer_habitability`, `viz_density`, `temperature_unit`, `max_particles`
 
 Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
 `viz_density` is an integer 0..100 controlling the sampling fineness of spatial visualization layers (gravity potential / steady-state temperature / habitability heatmaps, and future grid layers). Default `50` (24 px sampling cells); `25` = 48 px, `75` = 12 px, `100` = 6 px (grid clamped to 200x150). Example: `SET viz_density 100`
 
+`temperature_unit` is `0` (K), `1` (°C) or `2` (°F); maps to the Options menu Temperature unit tabs.
+
+`max_particles` is an integer 0..20000 (default `10000`) capping dust particles spawned by collisions, disintegrations, explosions and generated stable systems. Existing particles are not deleted when lowered; they expire naturally or are capped from further spawning. Example: `SET max_particles 500`
+
+### Persistent Options menu settings
+
+Options-menu choices are saved automatically whenever changed (widget callbacks, F2/F3/F4/F6/F8/F10 layer hotkeys, and UDP `SET` for option keys) to `%APPDATA%/Gravity-Simulator/options.json` and loaded on startup before the widgets are initialized. Persisted fields: `gravity_enabled`, `heat_enabled`, `bloom_enabled`, `autobound`, `fuel_burn_rate`, `temperature_unit`, `layer_gravity`, `layer_temperature`, `layer_gravity_vectors`, `layer_life`, `layer_trails`, `layer_habitability`, `viz_density`, `predictor_max_bodies`, `predictor_mass_ratio`, `predictor_corridor_factor`, `max_particles`. Session state (`paused`, `timestep`, `seed`, `gui`, `system_insight`, camera) is not persisted. Missing/corrupt/partial files fall back to defaults and out-of-range values are clamped; delete `options.json` to reset to defaults. Loading a save state (F7/`LOAD`) applies that scene's config for the session without rewriting `options.json`.
+
+Launcher window mode/resolution are remembered separately in `%APPDATA%/Gravity-Simulator/settings.txt` (written only by the launcher START button). `--skip-launcher` runs only read this file as a fallback for unspecified `--width`/`--height`/window-mode flags and never overwrite it.
+
 ### Visualization layers
 
-Toggleable via the Options menu checkboxes, UDP `SET layer_* 0|1`, or hotkeys. Each enabled layer shows a compact bottom-right legend panel with only its title.
+Toggleable via the Options menu checkboxes, UDP `SET layer_* 0|1`, or hotkeys. Each enabled layer shows a compact bottom-right legend panel with only its title. Toggles are persisted in `options.json`.
+
+The Options menu also has a `Max particles` slider (left column, under Temperature unit, 0..20000, default 10000) controlling the dust particle cap; it is persisted in `options.json` and mirrored by UDP `max_particles`.
 
 - Gravity Potential (`layer_gravity`, F2): log gravity potential heatmap.
 - Steady-State Temperature (`layer_temperature` / `layer_temp`, F3): log ambient equilibrium temperature heatmap.

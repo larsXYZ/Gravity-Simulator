@@ -365,27 +365,29 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
             return "ERR missing key";
 
         auto& c = space.config;
-        if (key == "gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.gravity_enabled = (v != 0); return "OK"; }
-        if (key == "heat") { int v; if (!(iss >> v)) return "ERR missing value"; c.heat_enabled = (v != 0); return "OK"; }
-        if (key == "bloom") { int v; if (!(iss >> v)) return "ERR missing value"; c.bloom_enabled = (v != 0); return "OK"; }
+        if (key == "gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.gravity_enabled = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "heat") { int v; if (!(iss >> v)) return "ERR missing value"; c.heat_enabled = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "bloom") { int v; if (!(iss >> v)) return "ERR missing value"; c.bloom_enabled = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "gui") { int v; if (!(iss >> v)) return "ERR missing value"; c.show_gui = (v != 0); return "OK"; }
         if (key == "system_insight") { int v; if (!(iss >> v)) return "ERR missing value"; c.system_insight = (v != 0); return "OK"; }
-        if (key == "autobound") { int v; if (!(iss >> v)) return "ERR missing value"; c.autobound = (v != 0); return "OK"; }
-        if (key == "fuel_burn") { double v; if (!(iss >> v)) return "ERR missing value"; c.fuel_burn_rate = v; return "OK"; }
-        if (key == "layer_gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity = (v != 0); return "OK"; }
-        if (key == "layer_temp" || key == "layer_temperature") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_temperature = (v != 0); return "OK"; }
-        if (key == "layer_gravity_vectors" || key == "layer_grav_vectors") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity_vectors = (v != 0); return "OK"; }
+        if (key == "autobound") { int v; if (!(iss >> v)) return "ERR missing value"; c.autobound = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "fuel_burn") { double v; if (!(iss >> v)) return "ERR missing value"; c.fuel_burn_rate = v; space.saveOptions(); return "OK"; }
+        if (key == "layer_gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "layer_temp" || key == "layer_temperature") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_temperature = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "layer_gravity_vectors" || key == "layer_grav_vectors") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity_vectors = (v != 0); space.saveOptions(); return "OK"; }
         // "layer_life" is canonical; "render_life" is the legacy alias for the same toggle.
-        if (key == "layer_life" || key == "render_life") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_life = (v != 0); return "OK"; }
-        if (key == "viz_density") { int v; if (!(iss >> v) || v < VIZ_DENSITY_MIN || v > VIZ_DENSITY_MAX) return "ERR range 0..100"; c.viz_density = v; return "OK"; }
-        if (key == "layer_trails") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_trails = (v != 0); return "OK"; }
-        if (key == "layer_habitability") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_habitability = (v != 0); return "OK"; }
+        if (key == "layer_life" || key == "render_life") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_life = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "viz_density") { int v; if (!(iss >> v) || v < VIZ_DENSITY_MIN || v > VIZ_DENSITY_MAX) return "ERR range 0..100"; c.viz_density = v; space.saveOptions(); return "OK"; }
+        if (key == "layer_trails") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_trails = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "layer_habitability") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_habitability = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "temperature_unit") { int v; if (!(iss >> v) || v < 0 || v > 2) return "ERR range 0..2"; c.temperature_unit = v; space.saveOptions(); return "OK"; }
+        if (key == "max_particles") { int v; if (!(iss >> v) || v < MAX_PARTICLES_MIN || v > MAX_PARTICLES_MAX) return "ERR range 0..20000"; c.max_particles = v; space.saveOptions(); return "OK"; }
         if (key == "timestep") { float v; if (!(iss >> v)) return "ERR missing value"; c.timestep_slider_value = v; return "OK"; }
         if (key == "paused") { int v; if (!(iss >> v)) return "ERR missing value"; c.paused = (v != 0); return "OK"; }
         if (key == "seed") { unsigned long long s; if (!(iss >> s) || s > 0xFFFFFFFFull) return "ERR invalid value"; c.rng_seed = static_cast<uint32_t>(s); simrng::seed(static_cast<uint32_t>(s)); return "OK"; }
-        if (key == "pred_bodies") { int v; if (!(iss >> v) || v < 1 || v > 200) return "ERR range 1..200"; c.predictor_max_bodies = v; return "OK"; }
-        if (key == "pred_mass_ratio") { double v; if (!(iss >> v) || v < 0.0 || v > 0.5) return "ERR range 0..0.5"; c.predictor_mass_ratio = v; return "OK"; }
-        if (key == "pred_corridor") { double v; if (!(iss >> v) || v < 0.0 || v > 10.0) return "ERR range 0..10"; c.predictor_corridor_factor = v; return "OK"; }
+        if (key == "pred_bodies") { int v; if (!(iss >> v) || v < 1 || v > 200) return "ERR range 1..200"; c.predictor_max_bodies = v; space.saveOptions(); return "OK"; }
+        if (key == "pred_mass_ratio") { double v; if (!(iss >> v) || v < 0.0 || v > 0.5) return "ERR range 0..0.5"; c.predictor_mass_ratio = v; space.saveOptions(); return "OK"; }
+        if (key == "pred_corridor") { double v; if (!(iss >> v) || v < 0.0 || v > 10.0) return "ERR range 0..10"; c.predictor_corridor_factor = v; space.saveOptions(); return "OK"; }
 
         return "ERR unknown setting";
     }
@@ -410,6 +412,8 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "viz_density") return std::to_string(c.viz_density);
         if (key == "layer_trails") return std::to_string(c.layer_trails ? 1 : 0);
         if (key == "layer_habitability") return std::to_string(c.layer_habitability ? 1 : 0);
+        if (key == "temperature_unit") return std::to_string(c.temperature_unit);
+        if (key == "max_particles") return std::to_string(c.max_particles);
         if (key == "timestep") { std::ostringstream out; out << c.timestep_slider_value; return out.str(); }
         if (key == "paused") return std::to_string(c.paused ? 1 : 0);
         if (key == "seed") return std::to_string(c.rng_seed);

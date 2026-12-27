@@ -70,32 +70,54 @@ std::string getSettingsPath()
 	return (dir / "settings.txt").string();
 }
 
+struct SavedLauncherSettings
+{
+	bool valid{ false };
+	bool fullscreen{ false };
+	int width{ 0 };
+	int height{ 0 };
+};
+
+SavedLauncherSettings readSavedSettings()
+{
+	SavedLauncherSettings out;
+	std::ifstream file(getSettingsPath());
+	if (file.fail())
+		return out;
+
+	std::string m, x, y;
+	if (!(file >> m >> x >> y))
+		return out;
+
+	char* endX = nullptr;
+	char* endY = nullptr;
+	const long w = std::strtol(x.c_str(), &endX, 10);
+	const long h = std::strtol(y.c_str(), &endY, 10);
+	if (endX == x.c_str() || endY == y.c_str() || w <= 0 || h <= 0 || w > 100000 || h > 100000)
+		return out;
+
+	out.valid = true;
+	out.fullscreen = (m == "f");
+	out.width = static_cast<int>(w);
+	out.height = static_cast<int>(h);
+	return out;
+}
+
 void getPrevSettings(tgui::EditBox::Ptr& customResX, tgui::EditBox::Ptr& customResY, tgui::ListBox::Ptr& resolutionList, tgui::ListBox::Ptr& windowModeList)
 {
-	std::ifstream file;
-	file.open(getSettingsPath());
-
-	if (file.fail())
+	const SavedLauncherSettings saved = readSavedSettings();
+	if (!saved.valid)
 		return;
-	
-	std::string m;
-	std::string x;
-	std::string y;
-	
-	file >> m;
-	file >> x;
-	file >> y;
 
-	file.close();
+	windowModeList->setSelectedItemByIndex(saved.fullscreen ? 0 : 1);
 
-	if (m == "w")
-		windowModeList->setSelectedItemByIndex(1);
-
+	const std::string x = std::to_string(saved.width);
+	const std::string y = std::to_string(saved.height);
 	customResX->setText(x);
 	customResY->setText(y);
 
 	const auto& items = resolutionList->getItems();
-	if (auto match = std::find(items.begin(), items.end(), x + " x " + y); 
+	if (auto match = std::find(items.begin(), items.end(), x + " x " + y);
 		match != items.end())
 		resolutionList->setSelectedItem(*match);
 	else
@@ -214,8 +236,10 @@ void start(sf::RenderWindow& settingScreen, tgui::ListBox::Ptr resolutionList, t
 	}
 	else if (resolutionList->getSelectedItem() == StringConstants::RES_CUSTOM)
 	{
-		x = Space::convertStringToDouble(customResX->getText().toStdString());
-		y = Space::convertStringToDouble(customResY->getText().toStdString());
+		x = static_cast<int>(Space::convertStringToDouble(customResX->getText().toStdString()));
+		y = static_cast<int>(Space::convertStringToDouble(customResY->getText().toStdString()));
+		if (x <= 0) x = LauncherConfig::Resolution::DEFAULT_WIDTH;
+		if (y <= 0) y = LauncherConfig::Resolution::DEFAULT_HEIGHT;
 	}
 
 	//STARTING
@@ -297,8 +321,10 @@ void runLauncher()
 
 void runDirect(int width, int height, bool fullscreen, int udp_port = 0, int seed = -1)
 {
-    saveSettings(width, height, fullscreen);
-
+    // Direct/CLI launches only read saved launcher settings as fallbacks; they
+    // never overwrite the launcher's remembered choices (only the launcher
+    // START button saves settings.txt).
+    //
     // Initialize TGUI backend before Space construction (Space creates TGUI widgets in member initializers)
     sf::RenderWindow tempWin;
     tempWin.create(sf::VideoMode(1, 1), "", sf::Style::None);
@@ -319,6 +345,7 @@ void runWithArgs(int argc, char** argv)
     // Usage: Gravity-Simulator [--skip-launcher] [--width W] [--height H] [--fullscreen|--windowed] [--udp-server PORT] [--seed N]
     int width = 0, height = 0;
     bool fullscreen = false;
+    bool fullscreenExplicit = false;
     bool skip = false;
     int udp_port = 0;
     int seed = -1;
@@ -327,8 +354,8 @@ void runWithArgs(int argc, char** argv)
     {
         std::string arg = argv[i];
         if (arg == "--skip-launcher") skip = true;
-        else if (arg == "--fullscreen") fullscreen = true;
-        else if (arg == "--windowed") fullscreen = false;
+        else if (arg == "--fullscreen") { fullscreen = true; fullscreenExplicit = true; }
+        else if (arg == "--windowed") { fullscreen = false; fullscreenExplicit = true; }
         else if (arg == "--width" && i + 1 < argc) width = std::atoi(argv[++i]);
         else if (arg == "--height" && i + 1 < argc) height = std::atoi(argv[++i]);
         else if (arg == "--udp-server" && i + 1 < argc) udp_port = std::atoi(argv[++i]);
@@ -337,18 +364,14 @@ void runWithArgs(int argc, char** argv)
 
     if (skip)
     {
-        // Use saved settings as fallback
-        if (width == 0 || height == 0)
+        // Use saved settings as fallback for anything not explicitly passed on
+        // the command line (width/height/window mode).
+        const SavedLauncherSettings saved = readSavedSettings();
+        if (saved.valid)
         {
-            std::ifstream file(getSettingsPath());
-            if (file.is_open())
-            {
-                std::string m, x, y;
-                file >> m >> x >> y;
-                if (width == 0) width = std::atoi(x.c_str());
-                if (height == 0) height = std::atoi(y.c_str());
-                if (m == "f") fullscreen = true;
-            }
+            if (width <= 0) width = saved.width;
+            if (height <= 0) height = saved.height;
+            if (!fullscreenExplicit) fullscreen = saved.fullscreen;
         }
         if (width <= 0) width = 1366;
         if (height <= 0) height = 768;
@@ -375,9 +398,11 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     {
         int width = 0, height = 0;
         bool fullscreen = false;
+        bool fullscreenExplicit = false;
         int udp_port = 0;
 
-        if (cmdLine.find("--fullscreen") != std::string::npos) fullscreen = true;
+        if (cmdLine.find("--fullscreen") != std::string::npos) { fullscreen = true; fullscreenExplicit = true; }
+        else if (cmdLine.find("--windowed") != std::string::npos) { fullscreen = false; fullscreenExplicit = true; }
 
         auto parseValue = [&](const std::string& key) -> int {
             auto pos = cmdLine.find(key);
@@ -391,17 +416,12 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
         udp_port = parseValue("--udp-server");
         int seed = (cmdLine.find("--seed") != std::string::npos) ? parseValue("--seed") : -1;
 
-        if (width <= 0 || height <= 0)
+        const SavedLauncherSettings saved = readSavedSettings();
+        if (saved.valid)
         {
-            std::ifstream file(getSettingsPath());
-            if (file.is_open())
-            {
-                std::string m, x, y;
-                file >> m >> x >> y;
-                if (width <= 0) width = std::atoi(x.c_str());
-                if (height <= 0) height = std::atoi(y.c_str());
-                if (m == "f" && cmdLine.find("--windowed") == std::string::npos) fullscreen = true;
-            }
+            if (width <= 0) width = saved.width;
+            if (height <= 0) height = saved.height;
+            if (!fullscreenExplicit) fullscreen = saved.fullscreen;
         }
         if (width <= 0) width = 1366;
         if (height <= 0) height = 768;

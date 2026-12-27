@@ -31,10 +31,23 @@ std::filesystem::path saveStatePath()
 	const char* appData = std::getenv("APPDATA");
 	if (appData) {
 		auto dir = std::filesystem::path(appData) / "Gravity-Simulator";
-		std::filesystem::create_directories(dir);
+		std::error_code ec;
+		std::filesystem::create_directories(dir, ec);
 		return dir / "savestate.json";
 	}
 	return "savestate.json";
+}
+
+std::filesystem::path optionsPath()
+{
+	const char* appData = std::getenv("APPDATA");
+	if (appData) {
+		auto dir = std::filesystem::path(appData) / "Gravity-Simulator";
+		std::error_code ec;
+		std::filesystem::create_directories(dir, ec);
+		return dir / "options.json";
+	}
+	return "options.json";
 }
 
 // Analytic mirror of the main-sequence star model in celestial_body.cpp, used to
@@ -72,7 +85,9 @@ GeneratedStarModel generatedStarModel(double mass)
 
 Space::Space()
 	: particles(std::make_unique<DecimatedLegacyParticleContainer>())
-{}
+{
+	loadOptions();
+}
 
 int Space::addPlanet(Planet&& p)
 {
@@ -219,6 +234,8 @@ std::string Space::dumpState(const sf::View* view) const
 	oss << ",\"predictor_max_bodies\":" << config.predictor_max_bodies;
 	oss << ",\"predictor_mass_ratio\":" << jsonNum(config.predictor_mass_ratio);
 	oss << ",\"predictor_corridor\":" << jsonNum(config.predictor_corridor_factor);
+	oss << ",\"temperature_unit\":" << config.temperature_unit;
+	oss << ",\"max_particles\":" << config.max_particles;
 	oss << "}";
 	if (view) {
 		const auto c = view->getCenter();
@@ -298,6 +315,71 @@ static bool jsonStringAt(const std::string& s, const std::string& key, size_t st
 		} else out += c;
 	}
 	return false;
+}
+
+void Space::loadOptions()
+{
+	std::ifstream in(optionsPath());
+	if (!in) return;
+	const std::string json((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	if (json.empty()) return;
+
+	// Missing, partial or corrupt files simply keep the defaults for fields
+	// that cannot be read; out-of-range values are clamped.
+	double v = 0.0;
+	auto readBool = [&](const char* key, bool& out) {
+		if (jsonNumberAt(json, key, 0, v) && std::isfinite(v)) out = (v != 0.0);
+	};
+	readBool("gravity_enabled", config.gravity_enabled);
+	readBool("heat_enabled", config.heat_enabled);
+	readBool("bloom_enabled", config.bloom_enabled);
+	readBool("autobound", config.autobound);
+	readBool("layer_gravity", config.layer_gravity);
+	readBool("layer_temperature", config.layer_temperature);
+	readBool("layer_gravity_vectors", config.layer_gravity_vectors);
+	readBool("layer_life", config.layer_life);
+	readBool("layer_trails", config.layer_trails);
+	readBool("layer_habitability", config.layer_habitability);
+	if (jsonNumberAt(json, "fuel_burn_rate", 0, v) && std::isfinite(v))
+		config.fuel_burn_rate = std::clamp(v, 0.0, 25.0);
+	if (jsonNumberAt(json, "temperature_unit", 0, v) && std::isfinite(v))
+		config.temperature_unit = std::clamp(static_cast<int>(std::lround(v)), 0, 2);
+	if (jsonNumberAt(json, "viz_density", 0, v) && std::isfinite(v))
+		config.viz_density = std::clamp(static_cast<int>(std::lround(v)), VIZ_DENSITY_MIN, VIZ_DENSITY_MAX);
+	if (jsonNumberAt(json, "predictor_max_bodies", 0, v) && std::isfinite(v))
+		config.predictor_max_bodies = std::clamp(static_cast<int>(std::lround(v)), 1, 100);
+	if (jsonNumberAt(json, "predictor_mass_ratio", 0, v) && std::isfinite(v))
+		config.predictor_mass_ratio = std::clamp(v, 0.0, 0.5);
+	if (jsonNumberAt(json, "predictor_corridor_factor", 0, v) && std::isfinite(v))
+		config.predictor_corridor_factor = std::clamp(v, 0.0, 10.0);
+	if (jsonNumberAt(json, "max_particles", 0, v) && std::isfinite(v))
+		config.max_particles = std::clamp(static_cast<int>(std::lround(v)), MAX_PARTICLES_MIN, MAX_PARTICLES_MAX);
+}
+
+void Space::saveOptions()
+{
+	if (suppress_option_save) return;
+	std::ofstream out(optionsPath(), std::ios::trunc);
+	if (!out) return;
+	out << "{\n";
+	out << "  \"gravity_enabled\": " << (config.gravity_enabled ? 1 : 0) << ",\n";
+	out << "  \"heat_enabled\": " << (config.heat_enabled ? 1 : 0) << ",\n";
+	out << "  \"bloom_enabled\": " << (config.bloom_enabled ? 1 : 0) << ",\n";
+	out << "  \"autobound\": " << (config.autobound ? 1 : 0) << ",\n";
+	out << "  \"fuel_burn_rate\": " << jsonNum(config.fuel_burn_rate) << ",\n";
+	out << "  \"temperature_unit\": " << config.temperature_unit << ",\n";
+	out << "  \"layer_gravity\": " << (config.layer_gravity ? 1 : 0) << ",\n";
+	out << "  \"layer_temperature\": " << (config.layer_temperature ? 1 : 0) << ",\n";
+	out << "  \"layer_gravity_vectors\": " << (config.layer_gravity_vectors ? 1 : 0) << ",\n";
+	out << "  \"layer_life\": " << (config.layer_life ? 1 : 0) << ",\n";
+	out << "  \"layer_trails\": " << (config.layer_trails ? 1 : 0) << ",\n";
+	out << "  \"layer_habitability\": " << (config.layer_habitability ? 1 : 0) << ",\n";
+	out << "  \"viz_density\": " << config.viz_density << ",\n";
+	out << "  \"predictor_max_bodies\": " << config.predictor_max_bodies << ",\n";
+	out << "  \"predictor_mass_ratio\": " << jsonNum(config.predictor_mass_ratio) << ",\n";
+	out << "  \"predictor_corridor_factor\": " << jsonNum(config.predictor_corridor_factor) << ",\n";
+	out << "  \"max_particles\": " << config.max_particles << "\n";
+	out << "}\n";
 }
 
 static bool parseSaveType(const std::string& name, BodyType& out)
@@ -474,9 +556,13 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 			config.rng_seed = static_cast<uint32_t>(v);
 			simrng::seed(static_cast<uint32_t>(v));
 		}
-		if (jsonNumberAt(json, "predictor_max_bodies", cfgPos, v) && std::isfinite(v)) config.predictor_max_bodies = static_cast<int>(v);
-		if (jsonNumberAt(json, "predictor_mass_ratio", cfgPos, v) && std::isfinite(v)) config.predictor_mass_ratio = v;
-		if (jsonNumberAt(json, "predictor_corridor", cfgPos, v) && std::isfinite(v)) config.predictor_corridor_factor = v;
+		if (jsonNumberAt(json, "predictor_max_bodies", cfgPos, v) && std::isfinite(v)) config.predictor_max_bodies = std::clamp(static_cast<int>(std::lround(v)), 1, 100);
+		if (jsonNumberAt(json, "predictor_mass_ratio", cfgPos, v) && std::isfinite(v)) config.predictor_mass_ratio = std::clamp(v, 0.0, 0.5);
+		if (jsonNumberAt(json, "predictor_corridor", cfgPos, v) && std::isfinite(v)) config.predictor_corridor_factor = std::clamp(v, 0.0, 10.0);
+		if (jsonNumberAt(json, "temperature_unit", cfgPos, v) && std::isfinite(v))
+			config.temperature_unit = std::clamp(static_cast<int>(std::lround(v)), 0, 2);
+		if (jsonNumberAt(json, "max_particles", cfgPos, v) && std::isfinite(v))
+			config.max_particles = std::clamp(static_cast<int>(std::lround(v)), MAX_PARTICLES_MIN, MAX_PARTICLES_MAX);
 		config.paused = wasPaused;
 		config.timestep_slider_value = wasTimestep;
 	}
@@ -528,8 +614,40 @@ int Space::get_iteration() const
 	return iteration;
 }
 
+void Space::refreshOptionLabels()
+{
+	{
+		std::stringstream ss;
+		ss << std::fixed << std::setprecision(1) << config.fuel_burn_rate;
+		fuelBurnLabel->setText("Fuel burn: " + ss.str() + "x");
+	}
+	{
+		std::stringstream ss;
+		ss << "Layer density: " << config.viz_density << "%";
+		vizDensityLabel->setText(ss.str());
+	}
+	{
+		std::stringstream ss;
+		ss << "Predictor bodies: " << config.predictor_max_bodies;
+		predBodiesLabel->setText(ss.str());
+	}
+	{
+		std::stringstream ss;
+		ss << "Predictor mass ratio: " << static_cast<int>(std::lround(config.predictor_mass_ratio * 100.0)) << "%";
+		predMassRatioLabel->setText(ss.str());
+	}
+	{
+		std::stringstream ss;
+		ss << std::fixed << std::setprecision(1) << "Predictor corridor: " << config.predictor_corridor_factor << "x";
+		predCorridorLabel->setText(ss.str());
+	}
+	maxParticlesLabel->setText("Max particles: " + std::to_string(config.max_particles));
+}
+
 void Space::syncConfigToWidgets()
 {
+	const bool prev_suppress = suppress_option_save;
+	suppress_option_save = true;
 	gravityCheckBox->setChecked(config.gravity_enabled);
 	heatCheckBox->setChecked(config.heat_enabled);
 	bloomCheckBox->setChecked(config.bloom_enabled);
@@ -538,11 +656,6 @@ void Space::syncConfigToWidgets()
 	gravityVectorsLayerCheckBox->setChecked(config.layer_gravity_vectors);
 	lifeLayerCheckBox->setChecked(config.layer_life);
 	vizDensitySlider->setValue(static_cast<float>(config.viz_density));
-	{
-		std::stringstream ss;
-		ss << "Layer density: " << config.viz_density << "%";
-		vizDensityLabel->setText(ss.str());
-	}
 	trailsLayerCheckBox->setChecked(config.layer_trails);
 	habitabilityLayerCheckBox->setChecked(config.layer_habitability);
 	autoBound->setChecked(config.autobound);
@@ -552,7 +665,11 @@ void Space::syncConfigToWidgets()
 	predBodiesSlider->setValue(static_cast<float>(config.predictor_max_bodies));
 	predMassRatioSlider->setValue(static_cast<float>(config.predictor_mass_ratio * 100.0));
 	predCorridorSlider->setValue(static_cast<float>(config.predictor_corridor_factor * 10.0));
+	maxParticlesSlider->setValue(static_cast<float>(config.max_particles));
+	temperatureUnitSelector->select(static_cast<size_t>(std::clamp(config.temperature_unit, 0, 2)));
+	refreshOptionLabels();
 	system_insight.set_open(config.system_insight);
+	suppress_option_save = prev_suppress;
 }
 
 sf::Vector2f Space::centerOfMassAll()
@@ -848,10 +965,11 @@ void Space::update()
 						sf::Vector2f(collision_vel.x * 0.5f, collision_vel.y * 0.5f),
 						static_cast<int>(sqrt(pB.getMass())));
 
-			// Particle generation
+			// Particle generation (capped by the user's max_particles option)
+			const size_t particle_cap = static_cast<size_t>(std::clamp(config.max_particles, MAX_PARTICLES_MIN, MAX_PARTICLES_MAX));
+			const size_t particle_room = particles->size() < particle_cap ? particle_cap - particles->size() : 0;
 			const size_t n_particles_to_add = static_cast<size_t>(20 * collision_radius * std::sqrt(collision_radius));
-			const auto n_dust_particles = std::clamp(MAX_N_DUST_PARTICLES - particles->size(),
-				static_cast<size_t>(0), n_particles_to_add);
+			const auto n_dust_particles = std::min(particle_room, n_particles_to_add);
 
 			for (size_t k = 0; k < n_dust_particles; k++)
 			{
@@ -871,29 +989,8 @@ void Space::update()
 
 	std::erase_if(planets, [](const Planet & planet) { return planet.isMarkedForRemoval(); });
 	
-	// Update fuel burn rate from slider (0-50 maps to 0.0-5.0x)
-	config.fuel_burn_rate = fuelBurnSlider->getValue() / 10.0;
-	{
-		std::stringstream ss;
-		ss << std::fixed << std::setprecision(1) << config.fuel_burn_rate;
-		fuelBurnLabel->setText("Fuel burn: " + ss.str() + "x");
-	}
-
-	// Predictor settings from sliders (percent / tenths scales)
-	config.predictor_max_bodies = static_cast<int>(predBodiesSlider->getValue());
-	config.predictor_mass_ratio = predMassRatioSlider->getValue() / 100.0;
-	config.predictor_corridor_factor = predCorridorSlider->getValue() / 10.0;
-	{
-		std::stringstream ss;
-		ss << "Predictor bodies: " << config.predictor_max_bodies;
-		predBodiesLabel->setText(ss.str());
-		std::stringstream ss2;
-		ss2 << "Predictor mass ratio: " << static_cast<int>(config.predictor_mass_ratio * 100.0) << "%";
-		predMassRatioLabel->setText(ss2.str());
-		std::stringstream ss3;
-		ss3 << std::fixed << std::setprecision(1) << "Predictor corridor: " << config.predictor_corridor_factor << "x";
-		predCorridorLabel->setText(ss3.str());
-	}
+	// Option slider/fuel/predictor config values are kept in sync by the
+	// Options-menu widget callbacks (see initSetup) and persisted on change.
 
 	for (auto & planet : planets)
 		planet.update_planet_sim(timestep, config.heat_enabled, config.fuel_burn_rate);
@@ -1230,22 +1327,27 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 		case sf::Keyboard::F2:
 			config.layer_gravity = !config.layer_gravity;
 			syncConfigToWidgets();
+			saveOptions();
 			break;
 		case sf::Keyboard::F3:
 			config.layer_temperature = !config.layer_temperature;
 			syncConfigToWidgets();
+			saveOptions();
 			break;
 		case sf::Keyboard::F4:
 			config.layer_life = !config.layer_life;
 			syncConfigToWidgets();
+			saveOptions();
 			break;
 		case sf::Keyboard::F6:
 			config.layer_gravity_vectors = !config.layer_gravity_vectors;
 			syncConfigToWidgets();
+			saveOptions();
 			break;
 		case sf::Keyboard::F8:
 			config.layer_trails = !config.layer_trails;
 			syncConfigToWidgets();
+			saveOptions();
 			break;
 		case sf::Keyboard::F9:
 			config.system_insight = !config.system_insight;
@@ -1254,6 +1356,7 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 		case sf::Keyboard::F10:
 			config.layer_habitability = !config.layer_habitability;
 			syncConfigToWidgets();
+			saveOptions();
 			break;
 		case sf::Keyboard::F5:
 		{
@@ -1536,8 +1639,9 @@ void Space::generateStableSystem(double starMass, int numPlanets, double systemR
 		addPlanet(std::move(asteroid));
 	}
 
-	const size_t dustRoom = particles->size() < MAX_N_DUST_PARTICLES
-		? MAX_N_DUST_PARTICLES - particles->size() : 0;
+	const size_t particle_cap = static_cast<size_t>(std::clamp(config.max_particles, MAX_PARTICLES_MIN, MAX_PARTICLES_MAX));
+	const size_t dustRoom = particles->size() < particle_cap
+		? particle_cap - particles->size() : 0;
 	const int dustCount = static_cast<int>(std::min<size_t>(120, dustRoom));
 	for (int i = 0; i < dustCount; ++i)
 	{
@@ -1654,8 +1758,9 @@ std::vector<int> Space::disintegratePlanet(Planet planet)
 		return static_cast<size_t>(25 * rad * std::sqrt(rad));
 	};
 
-	const auto n_dust_particles = std::clamp(MAX_N_DUST_PARTICLES - particles->size(),
-		static_cast<size_t>(0), particles_by_rad());
+	const size_t particle_cap = static_cast<size_t>(std::clamp(config.max_particles, MAX_PARTICLES_MIN, MAX_PARTICLES_MAX));
+	const size_t particle_room = particles->size() < particle_cap ? particle_cap - particles->size() : 0;
+	const auto n_dust_particles = std::min(particle_room, particles_by_rad());
 	for (size_t i = 0; i < n_dust_particles; i++)
 	{
 		const auto scatter_pos = sf::Vector2f(planet.getPosition().x, planet.getPosition().y) + random_vector(planet.getRadius());
@@ -1769,8 +1874,11 @@ std::vector<int> Space::explodePlanet(Planet planet, CelestialBody* remnant)
 	}
 
 	//Fast fragments
-	int particle_budget = static_cast<int>(std::clamp(
-		MAX_N_DUST_PARTICLES - particles->size(), static_cast<size_t>(0), MAX_N_DUST_PARTICLES));
+	const size_t particle_cap = static_cast<size_t>(std::clamp(config.max_particles, MAX_PARTICLES_MIN, MAX_PARTICLES_MAX));
+	auto particleRoom = [&]() -> int {
+		return static_cast<int>(particles->size() < particle_cap ? particle_cap - particles->size() : 0);
+	};
+	int particle_budget = particleRoom();
 	int particle_count = std::min(static_cast<int>(planet.getRadius() * 10.0), particle_budget / 2);
 	for (int i = 0; i < particle_count; i++)
 	{
@@ -1785,8 +1893,7 @@ std::vector<int> Space::explodePlanet(Planet planet, CelestialBody* remnant)
 	}
 
 	//Slow fragments
-	particle_budget = static_cast<int>(std::clamp(
-		MAX_N_DUST_PARTICLES - particles->size(), static_cast<size_t>(0), MAX_N_DUST_PARTICLES));
+	particle_budget = particleRoom();
 	particle_count = std::min(static_cast<int>(planet.getRadius() * 10.0), particle_budget);
 	for (int i = 0; i < particle_count; i++)
 	{
@@ -2445,7 +2552,11 @@ void Space::initSetup()
 	temperatureUnitSelector->add("K");
 	temperatureUnitSelector->add("°C");
 	temperatureUnitSelector->add("°F");
-	temperatureUnitSelector->select("K");
+	temperatureUnitSelector->select(static_cast<size_t>(std::clamp(config.temperature_unit, 0, 2)));
+	temperatureUnitSelector->onTabSelect([this](const tgui::String&) {
+		config.temperature_unit = std::clamp(temperatureUnitSelector->getSelectedIndex(), 0, 2);
+		saveOptions();
+	});
 	temperatureUnitSelector->setTextSize(10);
 	temperatureUnitSelector->setTabHeight(12);
 
@@ -2541,30 +2652,27 @@ void Space::initSetup()
 
 	gravityCheckBox->setPosition(kLeftX, 8);
 	gravityCheckBox->setChecked(config.gravity_enabled);
-	gravityCheckBox->onChange([this](bool checked) { config.gravity_enabled = checked; });
+	gravityCheckBox->onChange([this](bool checked) { config.gravity_enabled = checked; saveOptions(); });
 	optionsMenu->add(gravityCheckBox);
 
 	heatCheckBox->setPosition(kLeftX, 34);
 	heatCheckBox->setChecked(config.heat_enabled);
-	heatCheckBox->onChange([this](bool checked) { config.heat_enabled = checked; });
+	heatCheckBox->onChange([this](bool checked) { config.heat_enabled = checked; saveOptions(); });
 	optionsMenu->add(heatCheckBox);
 
 	bloomCheckBox->setPosition(kLeftX, 60);
-	bloomCheckBox->setChecked(true);
-	config.bloom_enabled = true;
-	bloomCheckBox->onChange([this](bool checked) { config.bloom_enabled = checked; });
+	bloomCheckBox->setChecked(config.bloom_enabled);
+	bloomCheckBox->onChange([this](bool checked) { config.bloom_enabled = checked; saveOptions(); });
 	bloomCheckBox->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(bloomCheckBox);
 
 	autoBound->setPosition(kLeftX, 86);
-	autoBound->setChecked(true);
-	config.autobound = true;
-	autoBound->onCheck([this]() { config.autobound = true; });
-	autoBound->onUncheck([this]() { config.autobound = false; bound.setActiveState(false); });
+	autoBound->setChecked(config.autobound);
+	autoBound->onCheck([this]() { config.autobound = true; saveOptions(); });
+	autoBound->onUncheck([this]() { config.autobound = false; bound.setActiveState(false); saveOptions(); });
 	autoBound->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(autoBound);
 
-	fuelBurnLabel->setText("Fuel burn: 1.0x");
 	fuelBurnLabel->setPosition(kLeftX, 116);
 	fuelBurnLabel->setTextSize(12);
 	fuelBurnLabel->getRenderer()->setTextColor(sf::Color::Black);
@@ -2574,8 +2682,12 @@ void Space::initSetup()
 	fuelBurnSlider->setSize(kControlW, 16);
 	fuelBurnSlider->setMinimum(0);
 	fuelBurnSlider->setMaximum(250);
-	fuelBurnSlider->setValue(10);
-	config.fuel_burn_rate = 1.0;
+	fuelBurnSlider->setValue(static_cast<float>(config.fuel_burn_rate * 10.0));
+	fuelBurnSlider->onValueChange([this](float value) {
+		config.fuel_burn_rate = value / 10.0;
+		refreshOptionLabels();
+		saveOptions();
+	});
 	optionsMenu->add(fuelBurnSlider);
 
 	temperatureUnitLabel->setText("Temperature unit:");
@@ -2587,45 +2699,62 @@ void Space::initSetup()
 	temperatureUnitSelector->setPosition(kLeftX, 176);
 	optionsMenu->add(temperatureUnitSelector);
 
+	maxParticlesLabel->setPosition(kLeftX, 204);
+	maxParticlesLabel->setTextSize(12);
+	maxParticlesLabel->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(maxParticlesLabel);
+
+	maxParticlesSlider->setPosition(kLeftX, 222);
+	maxParticlesSlider->setSize(kControlW, 16);
+	maxParticlesSlider->setMinimum(MAX_PARTICLES_MIN);
+	maxParticlesSlider->setMaximum(MAX_PARTICLES_MAX);
+	maxParticlesSlider->setValue(static_cast<float>(config.max_particles));
+	maxParticlesSlider->onValueChange([this](float value) {
+		config.max_particles = std::clamp(static_cast<int>(std::lround(value)),
+			MAX_PARTICLES_MIN, MAX_PARTICLES_MAX);
+		refreshOptionLabels();
+		saveOptions();
+	});
+	optionsMenu->add(maxParticlesSlider);
+
 	// Visualization layers (see visualization.h). F2/F3/F4/F6/F8/F10 toggle them too.
 	gravityLayerCheckBox->setPosition(kRightX, 8);
 	gravityLayerCheckBox->setChecked(config.layer_gravity);
-	gravityLayerCheckBox->onChange([this](bool checked) { config.layer_gravity = checked; });
+	gravityLayerCheckBox->onChange([this](bool checked) { config.layer_gravity = checked; saveOptions(); });
 	gravityLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(gravityLayerCheckBox);
 
 	temperatureLayerCheckBox->setPosition(kRightX, 34);
 	temperatureLayerCheckBox->setChecked(config.layer_temperature);
-	temperatureLayerCheckBox->onChange([this](bool checked) { config.layer_temperature = checked; });
+	temperatureLayerCheckBox->onChange([this](bool checked) { config.layer_temperature = checked; saveOptions(); });
 	temperatureLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(temperatureLayerCheckBox);
 
 	gravityVectorsLayerCheckBox->setPosition(kRightX, 60);
 	gravityVectorsLayerCheckBox->setChecked(config.layer_gravity_vectors);
-	gravityVectorsLayerCheckBox->onChange([this](bool checked) { config.layer_gravity_vectors = checked; });
+	gravityVectorsLayerCheckBox->onChange([this](bool checked) { config.layer_gravity_vectors = checked; saveOptions(); });
 	gravityVectorsLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(gravityVectorsLayerCheckBox);
 
 	lifeLayerCheckBox->setPosition(kRightX, 86);
 	lifeLayerCheckBox->setChecked(config.layer_life);
-	lifeLayerCheckBox->onChange([this](bool checked) { config.layer_life = checked; });
+	lifeLayerCheckBox->onChange([this](bool checked) { config.layer_life = checked; saveOptions(); });
 	lifeLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(lifeLayerCheckBox);
 
 	trailsLayerCheckBox->setPosition(kRightX, 112);
 	trailsLayerCheckBox->setChecked(config.layer_trails);
-	trailsLayerCheckBox->onChange([this](bool checked) { config.layer_trails = checked; });
+	trailsLayerCheckBox->onChange([this](bool checked) { config.layer_trails = checked; saveOptions(); });
 	trailsLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(trailsLayerCheckBox);
 
 	habitabilityLayerCheckBox->setPosition(kRightX, 138);
 	habitabilityLayerCheckBox->setChecked(config.layer_habitability);
-	habitabilityLayerCheckBox->onChange([this](bool checked) { config.layer_habitability = checked; });
+	habitabilityLayerCheckBox->onChange([this](bool checked) { config.layer_habitability = checked; saveOptions(); });
 	habitabilityLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(habitabilityLayerCheckBox);
 
 	// Shared sampling density for spatial visualization layers (heatmaps etc.).
-	vizDensityLabel->setText("Layer density: " + std::to_string(config.viz_density) + "%");
 	vizDensityLabel->setPosition(kRightX, 165);
 	vizDensityLabel->setTextSize(12);
 	vizDensityLabel->getRenderer()->setTextColor(sf::Color::Black);
@@ -2639,11 +2768,11 @@ void Space::initSetup()
 	vizDensitySlider->onValueChange([this](float value) {
 		config.viz_density = std::clamp(static_cast<int>(std::lround(value)),
 			VIZ_DENSITY_MIN, VIZ_DENSITY_MAX);
-		vizDensityLabel->setText("Layer density: " + std::to_string(config.viz_density) + "%");
+		refreshOptionLabels();
+		saveOptions();
 	});
 	optionsMenu->add(vizDensitySlider);
 
-	predBodiesLabel->setText("Predictor bodies: 30");
 	predBodiesLabel->setPosition(kRightX, 208);
 	predBodiesLabel->setTextSize(12);
 	predBodiesLabel->getRenderer()->setTextColor(sf::Color::Black);
@@ -2653,10 +2782,14 @@ void Space::initSetup()
 	predBodiesSlider->setSize(kControlW, 16);
 	predBodiesSlider->setMinimum(1);
 	predBodiesSlider->setMaximum(100);
-	predBodiesSlider->setValue(30);
+	predBodiesSlider->setValue(static_cast<float>(config.predictor_max_bodies));
+	predBodiesSlider->onValueChange([this](float value) {
+		config.predictor_max_bodies = std::clamp(static_cast<int>(std::lround(value)), 1, 100);
+		refreshOptionLabels();
+		saveOptions();
+	});
 	optionsMenu->add(predBodiesSlider);
 
-	predMassRatioLabel->setText("Predictor mass ratio: 5%");
 	predMassRatioLabel->setPosition(kRightX, 250);
 	predMassRatioLabel->setTextSize(12);
 	predMassRatioLabel->getRenderer()->setTextColor(sf::Color::Black);
@@ -2666,10 +2799,14 @@ void Space::initSetup()
 	predMassRatioSlider->setSize(kControlW, 16);
 	predMassRatioSlider->setMinimum(0);
 	predMassRatioSlider->setMaximum(50);
-	predMassRatioSlider->setValue(5);
+	predMassRatioSlider->setValue(static_cast<float>(config.predictor_mass_ratio * 100.0));
+	predMassRatioSlider->onValueChange([this](float value) {
+		config.predictor_mass_ratio = std::clamp(static_cast<double>(value) / 100.0, 0.0, 0.5);
+		refreshOptionLabels();
+		saveOptions();
+	});
 	optionsMenu->add(predMassRatioSlider);
 
-	predCorridorLabel->setText("Predictor corridor: 3.0x");
 	predCorridorLabel->setPosition(kRightX, 292);
 	predCorridorLabel->setTextSize(12);
 	predCorridorLabel->getRenderer()->setTextColor(sf::Color::Black);
@@ -2679,11 +2816,19 @@ void Space::initSetup()
 	predCorridorSlider->setSize(kControlW, 16);
 	predCorridorSlider->setMinimum(0);
 	predCorridorSlider->setMaximum(100);
-	predCorridorSlider->setValue(30);
+	predCorridorSlider->setValue(static_cast<float>(config.predictor_corridor_factor * 10.0));
+	predCorridorSlider->onValueChange([this](float value) {
+		config.predictor_corridor_factor = std::clamp(static_cast<double>(value) / 10.0, 0.0, 10.0);
+		refreshOptionLabels();
+		saveOptions();
+	});
 	optionsMenu->add(predCorridorSlider);
 
 	optionsMenu->setPosition("50% - 190", "50% - 180");
 	optionsMenu->setSize(kMenuW, kMenuH);
+
+	// Apply loaded/current config to every option widget (also refreshes labels).
+	syncConfigToWidgets();
 
 	// Quit confirmation dialog
 	quitDialog->setSize(200, 80);
@@ -2740,7 +2885,7 @@ sf::Vector2f Space::random_vector(double magn)
 
 double Space::convertStringToDouble(std::string string)
 {
-	double result;
+	double result = 0.0;
 
 	std::stringstream convert;
 

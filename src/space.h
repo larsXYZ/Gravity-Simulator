@@ -151,6 +151,12 @@ class Space
 	tgui::Label::Ptr predMassRatioLabel = tgui::Label::create();
 	tgui::Slider::Ptr predCorridorSlider = tgui::Slider::create();
 	tgui::Label::Ptr predCorridorLabel = tgui::Label::create();
+	tgui::Slider::Ptr maxParticlesSlider = tgui::Slider::create();
+	tgui::Label::Ptr maxParticlesLabel = tgui::Label::create();
+
+	// While true, option widget callbacks update config but do not rewrite
+	// options.json (used for programmatic widget <-> config synchronization).
+	bool suppress_option_save{ false };
 
 	BloomEffect bloom;
 
@@ -236,6 +242,10 @@ public:
 	bool auto_bound_active() const;
 	const std::vector<Planet>& getPlanets() const { return planets; }
 	void syncConfigToWidgets();
+	void refreshOptionLabels();
+	// Persistent Options-menu settings (%APPDATA%/Gravity-Simulator/options.json).
+	void loadOptions();
+	void saveOptions();
 
 	SimConfig config;
 
