@@ -80,7 +80,6 @@ public:
 	[[nodiscard]] const Life& getLife() const noexcept { return life; }
 	[[nodiscard]] double getSupportedBiomass() const noexcept { return supportedBiomass; }
 	[[nodiscard]] GoldilockInfo getGoldilockInfo() const noexcept;
-	[[nodiscard]] bool hasGoldilocksZone() const noexcept;
 	[[nodiscard]] double getFuel() const noexcept { return fuel; }
 	[[nodiscard]] double maxFuel() const noexcept;
 	[[nodiscard]] double fuelFraction() const noexcept;

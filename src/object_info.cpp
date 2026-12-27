@@ -414,35 +414,6 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 	if (space.get_iteration() % TRAILFREQ == 0)
 		space.addTrail(pos, TRAILLIFE);
 
-	// Restored green habitable-zone ("goldilocks") ring for emitters with a
-	// meaningful thermal habitable zone (stars, brown dwarfs, white dwarfs,
-	// neutron stars; black holes and worlds are excluded by the predicate).
-	auto drawGoldilocksRing = [&window](const Planet& body)
-	{
-		if (!body.hasGoldilocksZone())
-			return;
-		const auto goldilock_info = body.getGoldilockInfo();
-		const double inner = goldilock_info.min_rad;
-		const double outer = goldilock_info.max_rad;
-		if (!std::isfinite(inner) || !std::isfinite(outer) ||
-			!(inner > 0.0) || !(outer > inner))
-			return;
-		const float minRad = static_cast<float>(inner);
-		const float maxRad = static_cast<float>(outer);
-		if (!std::isfinite(minRad) || !std::isfinite(maxRad) ||
-			!(minRad > 0.0f) || !(maxRad > minRad))
-			return;
-
-		sf::CircleShape g(minRad);
-		g.setPointCount(100);
-		g.setPosition(sf::Vector2f(body.getx(), body.gety()));
-		g.setOrigin(minRad, minRad);
-		g.setOutlineThickness(maxRad - minRad);
-		g.setFillColor(sf::Color(0, 0, 0, 0));
-		g.setOutlineColor(sf::Color(0, 200, 0, goldi_strength));
-		window.draw(g);
-	};
-
 	// When the Life Drawing layer is active it already draws all life visuals;
 	// otherwise show them for the selected body only.
 	if (!space.config.layer_life)
@@ -450,8 +421,6 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 		space.drawLifeVisuals(window, *target);
 		space.drawCivConnections(window, *target, true);
 	}
-
-	drawGoldilocksRing(*target);
 
 	Planet* target_parent = space.findPlanetPtr(target->getStrongestAttractorId());
 	if (target_parent)
@@ -485,8 +454,6 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 		middle.setPosition(target->getx() + dist * cos(angleb),
 			target->gety() + dist * sin(angleb));
 		window.draw(middle);
-
-		drawGoldilocksRing(*target_parent);
 	}
 
 	// Thin connector line from the closest corner of the Object Info window to

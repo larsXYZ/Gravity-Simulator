@@ -184,22 +184,6 @@ void CelestialBody::setType(BodyType t) noexcept
 	updateRadius();
 }
 
-bool CelestialBody::hasGoldilocksZone() const noexcept
-{
-	// Thermal emitters with a meaningful habitable zone. Black holes are
-	// non-thermal and worlds are not heat sources, so they are excluded.
-	switch (planetType)
-	{
-	case STAR:
-	case BROWNDWARF:
-	case WHITEDWARF:
-	case NEUTRONSTAR:
-		return true;
-	default:
-		return false;
-	}
-}
-
 std::string CelestialBody::getFlavorTextLife() const
 {
 	std::string baseText = "";

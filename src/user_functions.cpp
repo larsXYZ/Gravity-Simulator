@@ -501,34 +501,6 @@ public:
 
 				Planet temp_planet(context.mass_slider->getValue());
 
-				// Placement-preview habitable-zone ring around the clicked parent.
-				// Uses the emitter predicate so stars, brown dwarfs and compact
-				// remnants show it, while black holes and worlds do not.
-				if (target->hasGoldilocksZone())
-				{
-					const auto goldilock_info = target->getGoldilockInfo();
-					const double inner = goldilock_info.min_rad;
-					const double outer = goldilock_info.max_rad;
-					if (std::isfinite(inner) && std::isfinite(outer) &&
-						inner > 0.0 && outer > inner)
-					{
-						const float goldiMin = static_cast<float>(inner);
-						const float goldiMax = static_cast<float>(outer);
-						if (std::isfinite(goldiMin) && std::isfinite(goldiMax) &&
-							goldiMin > 0.0f && goldiMax > goldiMin)
-						{
-							sf::CircleShape goldilock_visualizer(goldiMin);
-							goldilock_visualizer.setPointCount(60);
-							goldilock_visualizer.setPosition(sf::Vector2f(target->getx(), target->gety()));
-							goldilock_visualizer.setOrigin(goldiMin, goldiMin);
-							goldilock_visualizer.setOutlineThickness(goldiMax - goldiMin);
-							goldilock_visualizer.setFillColor(sf::Color(0, 0, 0, 0));
-							goldilock_visualizer.setOutlineColor(sf::Color(0, 200, 0, goldi_strength));
-							context.window.draw(goldilock_visualizer);
-						}
-					}
-				}
-
 				sf::CircleShape orbit_visualizer(rad);
 				orbit_visualizer.setPosition(sf::Vector2f(target->getx(), target->gety()));
 				orbit_visualizer.setRadius(rad);
