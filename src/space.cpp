@@ -2507,7 +2507,7 @@ void Space::initSetup()
 		it.loadFromPixelData(insightButtonTexture.getSize(), insightButtonTexture.copyToImage().getPixelsPtr());
 		insightButton->setImage(it);
 		insightButton->setSize(25, 25);
-		insightButton->setPosition("100% - 95", "100% - 33");
+		insightButton->setPosition("100% - 103", "100% - 33");
 		insightButton->getRenderer()->setBackgroundColor(sf::Color::Transparent);
 		insightButton->getRenderer()->setBorderColor(sf::Color::Transparent);
 		insightButton->getRenderer()->setBackgroundColorHover(sf::Color(255, 255, 255, 50));
