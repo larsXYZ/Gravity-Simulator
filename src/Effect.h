@@ -80,26 +80,28 @@ public:
 			w.draw(vertexArr);
 		}
 
+        // SFML's default of 30 points shows as a polygon on large explosions
+        constexpr std::size_t CIRCLE_POINTS = 120;
         float life_ratio = (float)getAge(0) / maxLifeTime();
         float expansion = getsize() * life_ratio;
 
 		// Main Body - Layered
         // Inner (White/Hot)
-		sf::CircleShape core(expansion * 0.5f);
+		sf::CircleShape core(expansion * 0.5f, CIRCLE_POINTS);
 		core.setFillColor(sf::Color(255, 255, 220, static_cast<sf::Uint8>(255 * (1.0f - life_ratio))));
 		core.setPosition(getpos());
 		core.setOrigin(expansion * 0.5f, expansion * 0.5f);
 		w.draw(core);
 
         // Middle (Yellow/Orange)
-		sf::CircleShape mid(expansion * 0.8f);
+		sf::CircleShape mid(expansion * 0.8f, CIRCLE_POINTS);
 		mid.setFillColor(sf::Color(255, 150, 0, static_cast<sf::Uint8>(150 * (1.0f - life_ratio))));
 		mid.setPosition(getpos());
 		mid.setOrigin(expansion * 0.8f, expansion * 0.8f);
 		w.draw(mid);
 
         // Shockwave Ring
-        sf::CircleShape shockwave(expansion * 1.2f);
+        sf::CircleShape shockwave(expansion * 1.2f, CIRCLE_POINTS);
         shockwave.setFillColor(sf::Color::Transparent);
         shockwave.setOutlineColor(sf::Color(200, 200, 255, static_cast<sf::Uint8>(100 * (1.0f - life_ratio))));
         shockwave.setOutlineThickness(2.0f);

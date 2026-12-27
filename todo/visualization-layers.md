@@ -1,6 +1,6 @@
 # Visualization layer system
 
-Status: **implemented, uncommitted** — built and runtime-verified in `build_layers` (see results below). Background subagent finished; no commit made yet.
+Status: **Implemented & committed** on `feature/v1.4` — expanded beyond the initial 3 layers to 6 (Gravity Potential F2, Temperature F3, Gravity Vectors F6, Life F4, Trails F8, Habitability F10), with a single compact comma-separated layer indicator; see `CLAUDE.md` for current behavior. Notes below cover the original implementation/investigation.
 User request: new "layer" tool starting with three independently toggleable layers, any combination online at once, clean/expandable interface.
 
 ## Implementation result (2026-12-27)

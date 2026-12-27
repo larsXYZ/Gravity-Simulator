@@ -14,7 +14,7 @@ private:
 	std::string name = generate_name();
 
 	//PHYSICAL
-	BodyType planetType;
+	BodyType planetType = ROCKY;
 
 		//ATMOSPHERE
 	double atmoCur = 0;
@@ -63,6 +63,7 @@ public:
 	[[nodiscard]] BodyType getType() const noexcept { return planetType; }
 	[[nodiscard]] static std::string getTypeString(BodyType type) noexcept;
 	[[nodiscard]] std::string getDisplayName() const noexcept;
+	[[nodiscard]] std::string getObjectDescription() const;
 	[[nodiscard]] int getId() const noexcept override { return id; }
 	[[nodiscard]] int getStrongestAttractorId() const noexcept { return strongestAttractorId; }
 	[[nodiscard]] int getStrongestAttractorIdRef() const noexcept { return strongestAttractorId; }
@@ -97,12 +98,13 @@ public:
 	void setLifeLevel(lType level) noexcept { life.setLifeLevel(level); }
 	void setFuel(double f) noexcept { fuel = f; }
 	void setSubType(StellarSubType st) noexcept { subType = st; }
-	void setType(BodyType t) noexcept { planetType = t; }
+	void setType(BodyType t) noexcept;
 
 	// Type classification helpers
 	[[nodiscard]] bool isMainSequenceStar() const noexcept { return planetType == STAR; }
 	[[nodiscard]] bool isAnyStarType() const noexcept;
 	[[nodiscard]] bool isCompactRemnant() const noexcept;
+	[[nodiscard]] bool isMagnetar() const noexcept { return planetType == NEUTRONSTAR && subType == MAGNETAR; }
 	[[nodiscard]] bool canTidallyDisrupt() const noexcept { return isCompactRemnant(); }
 	[[nodiscard]] bool isFuelDepleted() const noexcept { return planetType == STAR && fuel <= 0.0; }
 	[[nodiscard]] bool hasFuel() const noexcept { return (planetType == STAR || planetType == BROWNDWARF) && fuel > 0.0; }
@@ -119,7 +121,7 @@ public:
 	void clearIgnores() noexcept { ignore_ids.clear(); }
 	void becomeAbsorbedBy(CelestialBody& absorbing_planet);
 	void updateRadiAndType() noexcept;
-	void initializeRemnantTemperature() noexcept;
+	void initializeRemnantTemperature(bool force = false) noexcept;
 	void resetAttractorMeasure() noexcept { strongestAttractorStrength = 0; }
 	void incMass(double m) noexcept;
 	void collision(const CelestialBody& p);

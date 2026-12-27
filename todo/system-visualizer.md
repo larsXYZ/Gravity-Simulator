@@ -1,6 +1,6 @@
 # System Visualizer (object browser GUI)
 
-Status: **sketched only** — not implemented; open design questions below.
+Status: **Implemented** as the "System Insight" panel (`src/system_insight.h/.cpp`, owned by `Space`, toggled by F9 / table-icon button / UDP `system_insight`). Current UI (v1.4): single-row controls (search, Type, Life, right-aligned `Showing N / total`), no Focus/Info buttons, clickable column headers, double-click row focuses + opens Object Info, thin cyan connector line from panel corner to selected body (no world marker). Older concept/update notes below are historical.
 
 ## Concept
 
@@ -61,3 +61,13 @@ A floating/dockable TGUI window listing every body in the sim in a sortable, fil
 ## Concurrency note
 
 Touches `space.h/.cpp` and `runsim.cpp` — wait until the two in-progress subagents (system generation, visualization layers) have finished and their changes are reviewed/committed.
+
+## Implementation (done)
+
+- Module: `SystemInsight` (`src/system_insight.h/.cpp`) is a member of `Space`, set up in `Space::runSim` after `ObjectInfo`, updated before render, and rendered post-scene before the TGUI overlay.
+- Window: floating white/light TGUI `ChildWindow` "System Insight" (640×330 client, resizable), draggable, close button hides and clears `config.system_insight`. Toggle via `F9` (`Space::hotkeys`), the table-icon `BitmapButton` beside the Options cog, and UDP `SET/GET system_insight`.
+- Table: `tgui::ListView` with columns Name, Type (`getDisplayName()`), Mass, Radius, Temp (`temperature_info_string` using the Options temperature unit), Speed, Parent, Dist, Life/civ. Refreshes on a 5 Hz time-based throttle, immediately on sort/filter changes and structural changes (body add/remove/reset/load), and while paused.
+- Sorting: clickable headers (with `^`/`v` indicator), Sort dropdown covering Name/Type/Mass/Radius/Temperature/Speed/Parent/Distance/Life/ID, Asc/Desc button; stable ID tie-breaker. Parent/Distance puts parentless bodies at the bottom.
+- Filtering: search (name + civ name, case-insensitive), Type dropdown, Life dropdown (Any/Lifeless/Living/Civilization), Moons only, Habitable (`supportedBiomass > 0`); "Showing N / total" counter. `Moons only` requires both the body and its strongest attractor to be planet-sized (ROCKY/TERRESTRIAL/GASGIANT), so stars are not mistaken for moons when a nearby planet is their strongest attractor. When cached `strongestAttractorId` is missing (freshly loaded / paused), it is derived from current positions so Parent/Dist/Moons only still work before the first physics step.
+- Selection: single-click selects a row (no world-space marker/indicator is drawn); double-click a row pans the camera to the body and opens the Object Info panel. Selection id survives re-sorts, filters and reloads, and clears when the body disappears. Focus button deactivates tracking and pans the view once; on small windows where the floating panel covers the screen centre, the body is centred in the largest unobstructed region. Info button opens the existing Object Info panel. (Earlier pulsing ring/brackets/name pill/edge arrow visuals were removed during review.)
+- Verified on 800×600 and resized larger windows: F9/UDP/button/close toggles, paused/running, LOAD/DUMP/RESET/REMOVE, sorting, search, all filters, Moons only on a generated star/planet/moon system, selection highlight and off-screen pointer.

@@ -1,34 +1,38 @@
 #include "BloomEffect.h"
+#include "diagnostics.h"
 
 bool BloomEffect::init(unsigned int w, unsigned int h)
 {
 	if (!sf::Shader::isAvailable())
 	{
-		std::cerr << "BloomEffect: Shaders not available on this system" << std::endl;
+		diag::warn("Bloom", "Bloom disabled: shaders not available");
 		return false;
 	}
 
-	if (!brightExtract.loadFromFile("resources/shaders/bright_extract.frag", sf::Shader::Fragment))
+	if (!brightExtract.loadFromFile(diag::resolveResourcePath("resources/shaders/bright_extract.frag"), sf::Shader::Fragment))
 	{
-		std::cerr << "BloomEffect: Failed to load bright_extract.frag" << std::endl;
+		diag::warn("Bloom", "Bloom disabled: failed to load bright_extract.frag",
+			diag::resolveResourcePath("resources/shaders/bright_extract.frag"));
 		return false;
 	}
 
-	if (!blur.loadFromFile("resources/shaders/blur.frag", sf::Shader::Fragment))
+	if (!blur.loadFromFile(diag::resolveResourcePath("resources/shaders/blur.frag"), sf::Shader::Fragment))
 	{
-		std::cerr << "BloomEffect: Failed to load blur.frag" << std::endl;
+		diag::warn("Bloom", "Bloom disabled: failed to load blur.frag",
+			diag::resolveResourcePath("resources/shaders/blur.frag"));
 		return false;
 	}
 
-	if (!combine.loadFromFile("resources/shaders/bloom_combine.frag", sf::Shader::Fragment))
+	if (!combine.loadFromFile(diag::resolveResourcePath("resources/shaders/bloom_combine.frag"), sf::Shader::Fragment))
 	{
-		std::cerr << "BloomEffect: Failed to load bloom_combine.frag" << std::endl;
+		diag::warn("Bloom", "Bloom disabled: failed to load bloom_combine.frag",
+			diag::resolveResourcePath("resources/shaders/bloom_combine.frag"));
 		return false;
 	}
 
 	resize(w, h);
 	available = true;
-	std::cout << "BloomEffect: Initialized (" << w << "x" << h << ")" << std::endl;
+	diag::info("Bloom", "Initialized " + std::to_string(w) + "x" + std::to_string(h));
 	return true;
 }
 
@@ -41,18 +45,22 @@ void BloomEffect::resize(unsigned int w, unsigned int h)
 	height = h;
 
 	// Scene at full resolution
-	sceneTexture.create(w, h);
+	const bool sceneOk = sceneTexture.create(w, h);
 	sceneTexture.setSmooth(true);
 
 	// Bloom textures at half resolution for performance + wider blur
 	unsigned int bw = w / 2;
 	unsigned int bh = h / 2;
-	brightTexture.create(bw, bh);
+	const bool brightOk = brightTexture.create(bw, bh);
 	brightTexture.setSmooth(true);
-	blurTempA.create(bw, bh);
+	const bool tempAOk = blurTempA.create(bw, bh);
 	blurTempA.setSmooth(true);
-	blurTempB.create(bw, bh);
+	const bool tempBOk = blurTempB.create(bw, bh);
 	blurTempB.setSmooth(true);
+
+	if (!sceneOk || !brightOk || !tempAOk || !tempBOk)
+		diag::warn("Bloom", "Failed to create bloom render textures",
+			std::to_string(w) + "x" + std::to_string(h));
 }
 
 void BloomEffect::apply(sf::RenderWindow& window, float threshold, float intensity, int passes)

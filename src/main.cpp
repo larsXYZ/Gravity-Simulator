@@ -1,6 +1,8 @@
 #include "space.h"
 #include "StringConstants.h"
 #include "rng.h"
+#include "diagnostics.h"
+#include <exception>
 #include <fstream>
 #include <filesystem>
 #include <cstdlib>
@@ -63,6 +65,7 @@ std::string getSettingsPath()
 		}
 		catch (...)
 		{
+			diag::warn("Settings", "Could not create settings directory", dir.string());
 			return "settings.txt";
 		}
 	}
@@ -70,32 +73,66 @@ std::string getSettingsPath()
 	return (dir / "settings.txt").string();
 }
 
+struct SavedLauncherSettings
+{
+	bool valid{ false };
+	bool fullscreen{ false };
+	int width{ 0 };
+	int height{ 0 };
+};
+
+SavedLauncherSettings readSavedSettings()
+{
+	SavedLauncherSettings out;
+	const std::string path = getSettingsPath();
+	std::ifstream file(path);
+	if (file.fail())
+	{
+		std::error_code ec;
+		if (std::filesystem::exists(path, ec) && !ec)
+			diag::warn("Settings", "settings.txt could not be read; using defaults", path);
+		return out;
+	}
+
+	std::string m, x, y;
+	if (!(file >> m >> x >> y))
+	{
+		diag::warn("Settings", "settings.txt could not be parsed; using defaults", path);
+		return out;
+	}
+
+	char* endX = nullptr;
+	char* endY = nullptr;
+	const long w = std::strtol(x.c_str(), &endX, 10);
+	const long h = std::strtol(y.c_str(), &endY, 10);
+	if (endX == x.c_str() || endY == y.c_str() || w <= 0 || h <= 0 || w > 100000 || h > 100000)
+	{
+		diag::warn("Settings", "Invalid settings.txt values; using defaults", path);
+		return out;
+	}
+
+	out.valid = true;
+	out.fullscreen = (m == "f");
+	out.width = static_cast<int>(w);
+	out.height = static_cast<int>(h);
+	return out;
+}
+
 void getPrevSettings(tgui::EditBox::Ptr& customResX, tgui::EditBox::Ptr& customResY, tgui::ListBox::Ptr& resolutionList, tgui::ListBox::Ptr& windowModeList)
 {
-	std::ifstream file;
-	file.open(getSettingsPath());
-
-	if (file.fail())
+	const SavedLauncherSettings saved = readSavedSettings();
+	if (!saved.valid)
 		return;
-	
-	std::string m;
-	std::string x;
-	std::string y;
-	
-	file >> m;
-	file >> x;
-	file >> y;
 
-	file.close();
+	windowModeList->setSelectedItemByIndex(saved.fullscreen ? 0 : 1);
 
-	if (m == "w")
-		windowModeList->setSelectedItemByIndex(1);
-
+	const std::string x = std::to_string(saved.width);
+	const std::string y = std::to_string(saved.height);
 	customResX->setText(x);
 	customResY->setText(y);
 
 	const auto& items = resolutionList->getItems();
-	if (auto match = std::find(items.begin(), items.end(), x + " x " + y); 
+	if (auto match = std::find(items.begin(), items.end(), x + " x " + y);
 		match != items.end())
 		resolutionList->setSelectedItem(*match);
 	else
@@ -104,11 +141,15 @@ void getPrevSettings(tgui::EditBox::Ptr& customResX, tgui::EditBox::Ptr& customR
 
 void saveSettings(int x, int y, bool fullscreen)
 {
+	const std::string path = getSettingsPath();
 	std::ofstream file;
-	file.open(getSettingsPath());
+	file.open(path);
 
 	if (file.fail())
+	{
+		diag::error("Settings", "Could not save settings", path);
 		return;
+	}
 
 	if (fullscreen) 
 		file << "f" << " " << x << " " << y;
@@ -116,11 +157,13 @@ void saveSettings(int x, int y, bool fullscreen)
 		file << "w" << " " << x << " " << y;
 
 	file.close();
+	if (file.fail())
+		diag::error("Settings", "Could not save settings", path);
 }
 
 void setup(sf::RenderWindow& s, sf::Text& t, sf::Font& tf, sf::Text& v, tgui::ListBox::Ptr& resolutionList, tgui::ListBox::Ptr& windowModeList, tgui::EditBox::Ptr& customResX, tgui::EditBox::Ptr& customResY, tgui::Button::Ptr& b, tgui::Gui& sg)
 {
-	tf.loadFromFile(LauncherConfig::FontPath);
+	diag::loadAppFont(tf, LauncherConfig::FontPath);
 
 	//WINDOW
 	s.setFramerateLimit(LauncherConfig::FramerateLimit);
@@ -214,8 +257,10 @@ void start(sf::RenderWindow& settingScreen, tgui::ListBox::Ptr resolutionList, t
 	}
 	else if (resolutionList->getSelectedItem() == StringConstants::RES_CUSTOM)
 	{
-		x = Space::convertStringToDouble(customResX->getText().toStdString());
-		y = Space::convertStringToDouble(customResY->getText().toStdString());
+		x = static_cast<int>(Space::convertStringToDouble(customResX->getText().toStdString()));
+		y = static_cast<int>(Space::convertStringToDouble(customResY->getText().toStdString()));
+		if (x <= 0) x = LauncherConfig::Resolution::DEFAULT_WIDTH;
+		if (y <= 0) y = LauncherConfig::Resolution::DEFAULT_HEIGHT;
 	}
 
 	//STARTING
@@ -226,6 +271,7 @@ void start(sf::RenderWindow& settingScreen, tgui::ListBox::Ptr resolutionList, t
 
 	Space space;
 	space.runSim({x, y}, fullscreen);
+	diag::flush();
 	exit(0);
 }
 
@@ -254,6 +300,15 @@ void runLauncher()
 {
 	sf::RenderWindow settingScreen;
 	settingScreen.create(sf::VideoMode(LauncherConfig::WindowSize.x, LauncherConfig::WindowSize.y), "", sf::Style::None);
+	if (!settingScreen.isOpen())
+	{
+		const std::string detail = std::to_string(LauncherConfig::WindowSize.x) + "x" + std::to_string(LauncherConfig::WindowSize.y);
+		diag::error("Window", "Failed to create launcher window", detail);
+		diag::flush();
+		diag::fatalMessageBox("Gravity Simulator - Error",
+			"Could not create the launcher window (" + detail + ").");
+		return;
+	}
 	tgui::Gui settingGUI{ settingScreen };
 	sf::Event event;
 	sf::Text title;
@@ -274,9 +329,11 @@ void runLauncher()
 		{
 			settingGUI.handleEvent(event);
 
-			if (event.type == sf::Event::Closed || sf::Keyboard::isKeyPressed(sf::Keyboard::Escape))
+			if (event.type == sf::Event::Closed ||
+				(settingScreen.hasFocus() && sf::Keyboard::isKeyPressed(sf::Keyboard::Escape)))
 			{
 				settingScreen.close();
+				diag::flush();
 				exit(0);
 			}
 		}
@@ -290,15 +347,17 @@ void runLauncher()
 		settingGUI.draw();
 		settingScreen.display();
 
-		if (startButton->isVisible() && sf::Keyboard::isKeyPressed(sf::Keyboard::Return))
+		if (startButton->isVisible() && settingScreen.hasFocus() && sf::Keyboard::isKeyPressed(sf::Keyboard::Return))
 			start(settingScreen, resSetup, modeSetup, customResX, customResY);
 	}
 }
 
 void runDirect(int width, int height, bool fullscreen, int udp_port = 0, int seed = -1)
 {
-    saveSettings(width, height, fullscreen);
-
+    // Direct/CLI launches only read saved launcher settings as fallbacks; they
+    // never overwrite the launcher's remembered choices (only the launcher
+    // START button saves settings.txt).
+    //
     // Initialize TGUI backend before Space construction (Space creates TGUI widgets in member initializers)
     sf::RenderWindow tempWin;
     tempWin.create(sf::VideoMode(1, 1), "", sf::Style::None);
@@ -319,6 +378,7 @@ void runWithArgs(int argc, char** argv)
     // Usage: Gravity-Simulator [--skip-launcher] [--width W] [--height H] [--fullscreen|--windowed] [--udp-server PORT] [--seed N]
     int width = 0, height = 0;
     bool fullscreen = false;
+    bool fullscreenExplicit = false;
     bool skip = false;
     int udp_port = 0;
     int seed = -1;
@@ -327,8 +387,8 @@ void runWithArgs(int argc, char** argv)
     {
         std::string arg = argv[i];
         if (arg == "--skip-launcher") skip = true;
-        else if (arg == "--fullscreen") fullscreen = true;
-        else if (arg == "--windowed") fullscreen = false;
+        else if (arg == "--fullscreen") { fullscreen = true; fullscreenExplicit = true; }
+        else if (arg == "--windowed") { fullscreen = false; fullscreenExplicit = true; }
         else if (arg == "--width" && i + 1 < argc) width = std::atoi(argv[++i]);
         else if (arg == "--height" && i + 1 < argc) height = std::atoi(argv[++i]);
         else if (arg == "--udp-server" && i + 1 < argc) udp_port = std::atoi(argv[++i]);
@@ -337,18 +397,14 @@ void runWithArgs(int argc, char** argv)
 
     if (skip)
     {
-        // Use saved settings as fallback
-        if (width == 0 || height == 0)
+        // Use saved settings as fallback for anything not explicitly passed on
+        // the command line (width/height/window mode).
+        const SavedLauncherSettings saved = readSavedSettings();
+        if (saved.valid)
         {
-            std::ifstream file(getSettingsPath());
-            if (file.is_open())
-            {
-                std::string m, x, y;
-                file >> m >> x >> y;
-                if (width == 0) width = std::atoi(x.c_str());
-                if (height == 0) height = std::atoi(y.c_str());
-                if (m == "f") fullscreen = true;
-            }
+            if (width <= 0) width = saved.width;
+            if (height <= 0) height = saved.height;
+            if (!fullscreenExplicit) fullscreen = saved.fullscreen;
         }
         if (width <= 0) width = 1366;
         if (height <= 0) height = 768;
@@ -363,53 +419,92 @@ void runWithArgs(int argc, char** argv)
 #ifdef _DEBUG
 int main(int argc, char** argv)
 {
-    runWithArgs(argc, argv);
+    diag::init();
+    try
+    {
+        runWithArgs(argc, argv);
+        return 0;
+    }
+    catch (const std::exception& e)
+    {
+        diag::error("Startup", "Fatal error", e.what());
+        diag::flush();
+        diag::fatalMessageBox("Gravity Simulator - Error",
+            std::string("Gravity Simulator encountered a fatal error:\n\n") + e.what());
+        return 1;
+    }
+    catch (...)
+    {
+        diag::error("Startup", "Fatal unknown error");
+        diag::flush();
+        diag::fatalMessageBox("Gravity Simulator - Error",
+            "Gravity Simulator encountered an unknown fatal error.");
+        return 1;
+    }
 }
 #else
 #include <windows.h>
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
 {
-    std::string cmdLine(lpCmdLine);
-    if (cmdLine.find("--skip-launcher") != std::string::npos)
+    diag::init();
+    try
     {
-        int width = 0, height = 0;
-        bool fullscreen = false;
-        int udp_port = 0;
-
-        if (cmdLine.find("--fullscreen") != std::string::npos) fullscreen = true;
-
-        auto parseValue = [&](const std::string& key) -> int {
-            auto pos = cmdLine.find(key);
-            if (pos == std::string::npos) return 0;
-            pos += key.size();
-            while (pos < cmdLine.size() && cmdLine[pos] == ' ') pos++;
-            return std::atoi(cmdLine.c_str() + pos);
-        };
-        width = parseValue("--width");
-        height = parseValue("--height");
-        udp_port = parseValue("--udp-server");
-        int seed = (cmdLine.find("--seed") != std::string::npos) ? parseValue("--seed") : -1;
-
-        if (width <= 0 || height <= 0)
+        std::string cmdLine(lpCmdLine ? lpCmdLine : "");
+        if (cmdLine.find("--skip-launcher") != std::string::npos)
         {
-            std::ifstream file(getSettingsPath());
-            if (file.is_open())
+            int width = 0, height = 0;
+            bool fullscreen = false;
+            bool fullscreenExplicit = false;
+            int udp_port = 0;
+
+            if (cmdLine.find("--fullscreen") != std::string::npos) { fullscreen = true; fullscreenExplicit = true; }
+            else if (cmdLine.find("--windowed") != std::string::npos) { fullscreen = false; fullscreenExplicit = true; }
+
+            auto parseValue = [&](const std::string& key) -> int {
+                auto pos = cmdLine.find(key);
+                if (pos == std::string::npos) return 0;
+                pos += key.size();
+                while (pos < cmdLine.size() && cmdLine[pos] == ' ') pos++;
+                return std::atoi(cmdLine.c_str() + pos);
+            };
+            width = parseValue("--width");
+            height = parseValue("--height");
+            udp_port = parseValue("--udp-server");
+            int seed = (cmdLine.find("--seed") != std::string::npos) ? parseValue("--seed") : -1;
+
+            const SavedLauncherSettings saved = readSavedSettings();
+            if (saved.valid)
             {
-                std::string m, x, y;
-                file >> m >> x >> y;
-                if (width <= 0) width = std::atoi(x.c_str());
-                if (height <= 0) height = std::atoi(y.c_str());
-                if (m == "f" && cmdLine.find("--windowed") == std::string::npos) fullscreen = true;
+                if (width <= 0) width = saved.width;
+                if (height <= 0) height = saved.height;
+                if (!fullscreenExplicit) fullscreen = saved.fullscreen;
             }
+            if (width <= 0) width = 1366;
+            if (height <= 0) height = 768;
+            runDirect(width, height, fullscreen, udp_port, seed);
         }
-        if (width <= 0) width = 1366;
-        if (height <= 0) height = 768;
-        runDirect(width, height, fullscreen, udp_port, seed);
+        else
+        {
+            runLauncher();
+        }
+        return 0;
     }
-    else
+    catch (const std::exception& e)
     {
-        runLauncher();
+        diag::error("Startup", "Fatal error", e.what());
+        diag::flush();
+        diag::fatalMessageBox("Gravity Simulator - Error",
+            std::string("Gravity Simulator encountered a fatal error:\n\n") + e.what());
+        return 1;
+    }
+    catch (...)
+    {
+        diag::error("Startup", "Fatal unknown error");
+        diag::flush();
+        diag::fatalMessageBox("Gravity Simulator - Error",
+            "Gravity Simulator encountered an unknown fatal error.");
+        return 1;
     }
 }
 #endif

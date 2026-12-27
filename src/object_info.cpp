@@ -1,10 +1,43 @@
 #include "object_info.h"
 
+#include <algorithm>
+#include <cmath>
 #include <iostream>
 #include "Space.h"
+#include "diagnostics.h"
+#include "input.h"
 #include "roche_limit.h"
 #include <iomanip>
+#include <limits>
 #include <sstream>
+
+namespace
+{
+	// Fixed-width, auto-height Object Info layout. The width never depends on the
+	// live values or text length, so numeric digits changing cannot make it jitter.
+	constexpr float kInfoTextPadding = 6.0f;
+	constexpr float kInfoClientWidth = 296.0f;
+	constexpr float kInfoContentWidth = kInfoClientWidth - 2.0f * kInfoTextPadding; // 284
+	constexpr float kInfoLabelColumnWidth = 84.0f;
+	constexpr float kInfoValueX = kInfoTextPadding + kInfoLabelColumnWidth;           // 90
+	constexpr float kInfoValueWidth = kInfoClientWidth - kInfoValueX - kInfoTextPadding; // 200
+	constexpr float kInfoRowHeight = 17.0f;
+	constexpr float kInfoSeparatorHeight = 1.0f;
+	constexpr float kInfoGapAfterName = 4.0f;
+	constexpr float kInfoGapAfterDesc = 4.0f;
+	constexpr float kInfoGapAroundSeparator = 4.0f;
+	constexpr float kInfoGapBeforeFlavor = 3.0f;
+	constexpr float kInfoBottomMargin = 78.0f; // clears the 3-row event ticker (top edge at 100% - 64)
+	constexpr size_t kInfoMaxRows = 10;        // 7 stat rows + up to 3 atmosphere/life rows
+
+	void setInfoLabelText(tgui::Label::Ptr& label, std::string& cache, const std::string& text)
+	{
+		if (cache == text)
+			return;
+		cache = text;
+		label->setText(cache);
+	}
+}
 
 // Helper for double to string with precision
 static std::string d2s(double d, int precision = 2) {
@@ -15,12 +48,7 @@ static std::string d2s(double d, int precision = 2) {
 
 ObjectInfo::ObjectInfo()
 {
-    std::cout << "ObjectInfo: Loading font..." << std::endl;
-	if (!font.loadFromFile("sansation.ttf")) {
-        std::cerr << "ObjectInfo: Failed to load sansation.ttf" << std::endl;
-    } else {
-        std::cout << "ObjectInfo: Font loaded successfully" << std::endl;
-    }
+	diag::loadAppFont(font);
 	text.setFont(font);
 }
 
@@ -65,12 +93,51 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 	m_infoWindow->onClose([this]() { deactivate(); });
 	gui.add(m_infoWindow);
 
-	m_infoLabel = tgui::Label::create();
-	m_infoLabel->setPosition(5, 5);
-	m_infoLabel->setSize("100% - 10", "100% - 10");
-	m_infoLabel->setTextSize(13);
-	m_infoLabel->getRenderer()->setTextColor(sf::Color::Black);
-	m_infoWindow->add(m_infoLabel);
+	const sf::Color labelColor(70, 70, 70);
+	const sf::Color valueColor(0, 0, 0);
+	const sf::Color bodyColor(45, 45, 45);
+	const sf::Color separatorColor(205, 205, 205);
+
+	auto makeLabel = [&](int textSize, const sf::Color& color, bool bold, float maxWidth) {
+		auto label = tgui::Label::create();
+		label->setTextSize(textSize);
+		label->setAutoSize(true);
+		if (maxWidth > 0.0f)
+			label->setMaximumTextWidth(maxWidth);
+		if (bold)
+			label->getRenderer()->setTextStyle(tgui::TextStyle::Bold);
+		label->getRenderer()->setTextColor(color);
+		m_infoWindow->add(label);
+		return label;
+	};
+
+	m_infoNameLabel = makeLabel(13, valueColor, true, kInfoContentWidth);
+	m_infoDescLabel = makeLabel(12, bodyColor, false, kInfoContentWidth);
+
+	auto makeSeparator = [&]() {
+		auto sep = tgui::Panel::create();
+		sep->setSize(kInfoContentWidth, kInfoSeparatorHeight);
+		sep->getRenderer()->setBackgroundColor(separatorColor);
+		sep->setVisible(false);
+		m_infoWindow->add(sep);
+		return sep;
+	};
+	m_infoSepStats = makeSeparator();
+	m_infoSepLife = makeSeparator();
+
+	m_infoRows.reserve(kInfoMaxRows);
+	for (size_t i = 0; i < kInfoMaxRows; ++i)
+	{
+		InfoRow row;
+		row.label = makeLabel(12, labelColor, false, kInfoLabelColumnWidth);
+		row.value = makeLabel(12, valueColor, false, kInfoValueWidth);
+		row.label->setVisible(false);
+		row.value->setVisible(false);
+		m_infoRows.push_back(std::move(row));
+	}
+
+	m_infoFlavorLabel = makeLabel(12, bodyColor, false, kInfoContentWidth);
+	m_infoFlavorLabel->setVisible(false);
 
 	panel = tgui::ChildWindow::create("Object Editor");
 	panel->setPosition("100% - 230", 100);
@@ -119,7 +186,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 				try {
 					p->setMass(std::stod(val.toStdString()));
 					p->updateRadiAndType(); // Update radius and type based on mass
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Mass"); }
 			}
 		}
 	});
@@ -130,7 +197,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
 				try {
 					p->setTemp(std::stod(val.toStdString()));
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Temp"); }
 			}
 		}
 	});
@@ -143,7 +210,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 					sf::Vector2f pos = p->getPosition();
 					pos.x = std::stod(val.toStdString());
 					p->setPosition(pos);
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Pos X"); }
 			}
 		}
 	});
@@ -156,7 +223,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 					sf::Vector2f pos = p->getPosition();
 					pos.y = std::stod(val.toStdString());
 					p->setPosition(pos);
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Pos Y"); }
 			}
 		}
 	});
@@ -169,7 +236,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 					sf::Vector2f vel = p->getVelocity();
 					vel.x = std::stod(val.toStdString());
 					p->setVelocity(vel);
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Vel X"); }
 			}
 		}
 	});
@@ -182,7 +249,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 					sf::Vector2f vel = p->getVelocity();
 					vel.y = std::stod(val.toStdString());
 					p->setVelocity(vel);
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Vel Y"); }
 			}
 		}
 	});
@@ -193,7 +260,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
 				try {
 					p->setAtmosphere(std::stod(val.toStdString()));
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Atmo"); }
 			}
 		}
 	});
@@ -204,7 +271,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
 				try {
 					p->setAtmospherePotensial(std::stod(val.toStdString()));
-				} catch (...) {}
+				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Atmo Pot"); }
 			}
 		}
 	});
@@ -252,7 +319,7 @@ bool ObjectInfo::is_focused(sf::RenderWindow& window) const
 {
 	if (!panel || !panel->isVisible()) return false;
 
-	if (sf::Mouse::isButtonPressed(sf::Mouse::Left))
+	if (input::isMouseDown(sf::Mouse::Left))
 		m_lastInteractionClock.restart();
 
 	if (nameBox && nameBox->isFocused()) return true;
@@ -314,52 +381,180 @@ void ObjectInfo::update_ui_values(Space& space, sf::RenderWindow& window)
 
 void ObjectInfo::update_info_text()
 {
-	if (!m_infoLabel || !m_space || target_id == -1) return;
+	if (!m_infoNameLabel || !m_space || target_id == -1) return;
 
 	Planet* target = m_space->findPlanetPtr(target_id);
 	if (!target) return;
 
 	const auto selected_temp_unit = static_cast<TemperatureUnit>(m_space->temperatureUnitSelector->getSelectedIndex());
 
-	std::string info = target->getName() +
-		"\nType: " + target->getDisplayName() +
-		"\nRadius: " + std::to_string(static_cast<int>(target->getRadius())) +
-		"\nMass: " + std::to_string(static_cast<int>(target->getMass())) +
-		"\nSpeed: " + ([&]() { std::ostringstream s; s << std::fixed << std::setprecision(2) << std::hypot(target->getxv(), target->getyv()); return s.str(); })() +
-		"\nTemperature: " + Space::temperature_info_string(target->getTemp(), selected_temp_unit);
+	struct RowData
+	{
+		std::string label;
+		std::string value;
+	};
+	std::vector<RowData> statRows;
+	std::vector<RowData> lifeRows;
+	statRows.reserve(7);
+	lifeRows.reserve(3);
+
+	statRows.push_back({ "Type", target->getDisplayName() });
+	statRows.push_back({ "Radius", std::to_string(static_cast<int>(target->getRadius())) });
+	statRows.push_back({ "Mass", std::to_string(static_cast<int>(target->getMass())) });
+	{
+		std::ostringstream s;
+		s << std::fixed << std::setprecision(2) << std::hypot(target->getxv(), target->getyv());
+		statRows.push_back({ "Speed", s.str() });
+	}
+	statRows.push_back({ "Temperature", Space::temperature_info_string(target->getTemp(), selected_temp_unit) });
 
 	Planet* target_parent = m_space->findPlanetPtr(target->getStrongestAttractorId());
 	if (target_parent)
-		info += "\nDistance: " + std::to_string(static_cast<int>(std::hypot(target->getx() - target_parent->getx(),
-			target->gety() - target_parent->gety())));
+		statRows.push_back({ "Distance", std::to_string(static_cast<int>(std::hypot(target->getx() - target_parent->getx(),
+			target->gety() - target_parent->gety()))) });
 
 	if (target->hasFuel() || target->isFuelDepleted())
 	{
 		int pct = static_cast<int>(target->fuelFraction() * 100.0);
-		info += "\nFuel: " + std::to_string(pct) + "%";
+		statRows.push_back({ "Fuel", std::to_string(pct) + "%" });
 	}
 
-	if (target->getType() == TERRESTRIAL)
+	const bool hasLife = target->getLife().getTypeEnum() != 0;
+	const bool isTerrestrial = target->getType() == TERRESTRIAL;
+	if (isTerrestrial)
 	{
-		info += "\n\nAtmo: " + std::to_string((int)target->getCurrentAtmosphere()) + " / " + std::to_string((int)target->getAtmospherePotensial()) + "kPa";
-		if (target->getLife().getTypeEnum() == 0)
-			info += "\n\n" + target->getFlavorTextLife();
+		lifeRows.push_back({ "Atmosphere", std::to_string((int)target->getCurrentAtmosphere()) + " / " +
+			std::to_string((int)target->getAtmospherePotensial()) + " kPa" });
 	}
-
-	if (target->getLife().getTypeEnum() != 0)
+	if (hasLife)
 	{
-		info += "\n\nBiomass: " + std::to_string((int)target->getLife().getBmass()) + "MT";
-		info += "\n" + target->getLife().getTypeString() + "\n" + target->getFlavorTextLife();
+		lifeRows.push_back({ "Biomass", std::to_string((int)target->getLife().getBmass()) + " MT" });
+		lifeRows.push_back({ "Life", target->getLife().getTypeString() });
 	}
 
-	m_infoLabel->setText(info);
+	// Existing flavor behavior is preserved: lifeless terrestrial worlds keep the
+	// generic "Lifeless planet..." text and living worlds keep their life/civ text.
+	std::string flavorText;
+	if (hasLife || isTerrestrial)
+		flavorText = target->getFlavorTextLife();
 
-	// Count newlines to determine height
-	int lines = 1;
-	for (char c : info) if (c == '\n') lines++;
-	float lineHeight = m_infoLabel->getTextSize() * 1.4f;
-	float contentHeight = std::max(32.0f, lines * lineHeight + 15.0f);
-	m_infoWindow->setSize(200, contentHeight + 50);
+	setInfoLabelText(m_infoNameLabel, m_infoNameText, target->getName());
+	setInfoLabelText(m_infoDescLabel, m_infoDescText, target->getObjectDescription());
+	setInfoLabelText(m_infoFlavorLabel, m_infoFlavorText, flavorText);
+
+	const size_t totalRows = statRows.size() + lifeRows.size();
+	for (size_t i = 0; i < m_infoRows.size(); ++i)
+	{
+		InfoRow& row = m_infoRows[i];
+		if (i >= totalRows)
+		{
+			row.label->setVisible(false);
+			row.value->setVisible(false);
+			continue;
+		}
+		const RowData& data = (i < statRows.size()) ? statRows[i] : lifeRows[i - statRows.size()];
+		setInfoLabelText(row.label, row.labelText, data.label);
+		setInfoLabelText(row.value, row.valueText, data.value);
+		row.label->setVisible(true);
+		row.value->setVisible(true);
+	}
+
+	// --- Layout: fixed client width, content-driven height -------------------
+	float y = kInfoTextPadding;
+
+	m_infoNameLabel->setPosition(kInfoTextPadding, y);
+	y += m_infoNameLabel->getSize().y + kInfoGapAfterName;
+
+	m_infoDescLabel->setPosition(kInfoTextPadding, y);
+	y += m_infoDescLabel->getSize().y + kInfoGapAfterDesc;
+
+	// Separator between the description header and the stats block.
+	m_infoSepStats->setPosition(kInfoTextPadding, std::floor(y));
+	m_infoSepStats->setSize(kInfoContentWidth, kInfoSeparatorHeight);
+	m_infoSepStats->setVisible(true);
+	y += kInfoSeparatorHeight + kInfoGapAroundSeparator;
+
+	auto placeRows = [&](size_t startIndex, const std::vector<RowData>& rows) {
+		for (size_t i = 0; i < rows.size(); ++i)
+		{
+			InfoRow& row = m_infoRows[startIndex + i];
+			row.label->setPosition(kInfoTextPadding, y);
+			row.value->setPosition(kInfoValueX, y);
+			const float rowH = std::max(kInfoRowHeight, std::max(row.label->getSize().y, row.value->getSize().y));
+			y += rowH;
+		}
+	};
+	placeRows(0, statRows);
+
+	const bool hasLifeSection = !lifeRows.empty() || !flavorText.empty();
+	if (hasLifeSection)
+	{
+		y += kInfoGapAroundSeparator;
+		m_infoSepLife->setPosition(kInfoTextPadding, std::floor(y));
+		m_infoSepLife->setSize(kInfoContentWidth, kInfoSeparatorHeight);
+		m_infoSepLife->setVisible(true);
+		y += kInfoSeparatorHeight + kInfoGapAroundSeparator;
+
+		placeRows(statRows.size(), lifeRows);
+
+		if (!flavorText.empty())
+		{
+			if (!lifeRows.empty())
+				y += kInfoGapBeforeFlavor;
+			m_infoFlavorLabel->setPosition(kInfoTextPadding, y);
+			m_infoFlavorLabel->setVisible(true);
+			y += m_infoFlavorLabel->getSize().y;
+		}
+		else
+		{
+			m_infoFlavorLabel->setVisible(false);
+		}
+	}
+	else
+	{
+		m_infoSepLife->setVisible(false);
+		m_infoFlavorLabel->setVisible(false);
+	}
+
+	const float clientHeight = std::ceil(y + kInfoTextPadding);
+	const sf::Vector2f desiredClientSize(kInfoClientWidth, clientHeight);
+
+	// Only resize/re-anchor when the client size changes, so dragging the window
+	// stays possible during live value updates (width never changes).
+	const sf::Vector2f currentClientSize = m_infoWindow->getClientSize();
+	if (std::abs(currentClientSize.x - desiredClientSize.x) > 0.01f ||
+		std::abs(currentClientSize.y - desiredClientSize.y) > 0.01f)
+	{
+		const sf::Vector2f oldPos = m_infoWindow->getPosition();
+		const sf::Vector2f oldAbsPos = m_infoWindow->getAbsolutePosition();
+		const float oldBottom = oldAbsPos.y + m_infoWindow->getSize().y;
+
+		bool atDefaultAnchor = !m_infoLaidOut;
+		if (!atDefaultAnchor && m_infoWindow->getParent())
+		{
+			const sf::Vector2f parentSize = m_infoWindow->getParent()->getSize();
+			atDefaultAnchor = std::abs(oldAbsPos.x - 5.0f) < 0.5f &&
+				std::abs(oldBottom - (parentSize.y - kInfoBottomMargin)) < 0.5f;
+		}
+
+		m_infoWindow->setClientSize(tgui::Vector2f(desiredClientSize.x, desiredClientSize.y));
+
+		if (atDefaultAnchor)
+		{
+			// Anchor bottom-left above the event ticker; the layout expression keeps it pinned on window resize.
+			const int bottomOffset = static_cast<int>(std::lround(kInfoBottomMargin + m_infoWindow->getSize().y));
+			const std::string yExpr = "100% - " + std::to_string(bottomOffset);
+			m_infoWindow->setPosition(5.0f, tgui::Layout(tgui::String(yExpr)));
+		}
+		else
+		{
+			// Dragged window: preserve the user's x and bottom edge so height changes
+			// expand upward instead of jumping horizontally.
+			const float newY = oldBottom - m_infoWindow->getSize().y;
+			m_infoWindow->setPosition(oldPos.x, newY);
+		}
+		m_infoLaidOut = true;
+	}
 	m_infoWindow->setVisible(true);
 }
 
@@ -377,18 +572,6 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 	update_ui_values(space, window);
 	
 	sf::Vector2f pos(target->getx(), target->gety());
-	
-    // Draw indicator square
-    float rectSize = target->getRadius() * 2.2f;
-    if (rectSize < 10.0f) rectSize = 10.0f; // Minimum size for visibility
-
-    sf::RectangleShape indicator(sf::Vector2f(rectSize, rectSize));
-    indicator.setOrigin(rectSize / 2.0f, rectSize / 2.0f);
-    indicator.setPosition(pos);
-    indicator.setFillColor(sf::Color::Transparent);
-    indicator.setOutlineColor(sf::Color(0, 255, 255, 100)); // Faint Cyan
-    indicator.setOutlineThickness(1.0f);
-    window.draw(indicator);
 	
 	sf::Vertex v[] =
 	{
@@ -408,20 +591,6 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 		space.drawCivConnections(window, *target, true);
 	}
 
-	if (target->fusionEnergy() > 0)
-	{
-		const auto goldilock_info = target->getGoldilockInfo();
-
-		sf::CircleShape g(goldilock_info.min_rad);
-		g.setPointCount(100);
-		g.setPosition(sf::Vector2f(target->getx(), target->gety()));
-		g.setOrigin(goldilock_info.min_rad, goldilock_info.min_rad);
-		g.setOutlineThickness(goldilock_info.max_rad - goldilock_info.min_rad);
-		g.setFillColor(sf::Color(0, 0, 0, 0));
-		g.setOutlineColor(sf::Color(0, 200, 0, goldi_strength));
-		window.draw(g);
-	}
-
 	Planet* target_parent = space.findPlanetPtr(target->getStrongestAttractorId());
 	if (target_parent)
 	{
@@ -432,12 +601,12 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 		};
 		window.draw(g, 2, sf::Lines);
 
-		double rocheRad = RocheLimit::calculateLimitRadius(target_parent->getRadius() + target->getRadius(), target_parent->isCompactRemnant());
+		double rocheRad = RocheLimit::calculateLimitRadius(target_parent->getRadius() + target->getRadius(), target_parent->isCompactRemnant(), target_parent->isMagnetar());
 		sf::CircleShape omr(rocheRad);
 		omr.setPosition(sf::Vector2f(target_parent->getx(), target_parent->gety()));
 		omr.setOrigin(rocheRad, rocheRad);
 		omr.setFillColor(sf::Color(0, 0, 0, 0));
-		omr.setOutlineColor(sf::Color(255, 140, 0, 80));
+		omr.setOutlineColor(target_parent->isMagnetar() ? sf::Color(190, 110, 255, 100) : sf::Color(255, 140, 0, 80));
 		window.draw(omr);
 
 		//CENTER OF MASS
@@ -454,19 +623,48 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 		middle.setPosition(target->getx() + dist * cos(angleb),
 			target->gety() + dist * sin(angleb));
 		window.draw(middle);
-		
-		if (target_parent->fusionEnergy() > 0)
-		{
-			const auto goldilock_info = target_parent->getGoldilockInfo();
+	}
 
-			sf::CircleShape g(goldilock_info.min_rad);
-			g.setPointCount(100);
-			g.setPosition(sf::Vector2f(target_parent->getx(), target_parent->gety()));
-			g.setOrigin(goldilock_info.min_rad, goldilock_info.min_rad);
-			g.setOutlineThickness(goldilock_info.max_rad - goldilock_info.min_rad);
-			g.setFillColor(sf::Color(0, 0, 0, 0));
-			g.setOutlineColor(sf::Color(0, 200, 0, goldi_strength));
-			window.draw(g);
+	// Thin connector line from the closest corner of the Object Info window to
+	// the selected body. Drawn in pixel space under the TGUI window (gui.draw
+	// happens later), so the window itself naturally occludes the line if needed.
+	if (m_infoWindow && m_infoWindow->isVisible())
+	{
+		const sf::Vector2f winPos = m_infoWindow->getAbsolutePosition();
+		const sf::Vector2f winSize = m_infoWindow->getSize();
+		const sf::Vector2i objectPx = window.mapCoordsToPixel(sf::Vector2f(target->getx(), target->gety()), window.getView());
+		const sf::Vector2f objectScreen(static_cast<float>(objectPx.x), static_cast<float>(objectPx.y));
+
+		const sf::Vector2f corners[4] = {
+			winPos,
+			{ winPos.x + winSize.x, winPos.y },
+			{ winPos.x, winPos.y + winSize.y },
+			{ winPos.x + winSize.x, winPos.y + winSize.y }
+		};
+		sf::Vector2f closest = corners[0];
+		float bestDistSq = std::numeric_limits<float>::max();
+		for (const auto& corner : corners)
+		{
+			const sf::Vector2f d = corner - objectScreen;
+			const float distSq = d.x * d.x + d.y * d.y;
+			if (distSq < bestDistSq)
+			{
+				bestDistSq = distSq;
+				closest = corner;
+			}
 		}
+
+		const sf::Color lineColor(0, 255, 255, 105); // faint cyan
+		sf::VertexArray line(sf::PrimitiveType::Lines, 2);
+		line[0] = sf::Vertex(closest, lineColor);
+		line[1] = sf::Vertex(objectScreen, lineColor);
+
+		// Use an explicit pixel-space view sized to the current window so the line
+		// stays accurate after the window has been resized (default view can be stale).
+		const sf::View previousView = window.getView();
+		const sf::Vector2u windowSize = window.getSize();
+		window.setView(sf::View(sf::FloatRect(0.0f, 0.0f, static_cast<float>(windowSize.x), static_cast<float>(windowSize.y))));
+		window.draw(line);
+		window.setView(previousView);
 	}
 }

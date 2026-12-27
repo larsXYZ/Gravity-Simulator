@@ -1,9 +1,12 @@
 #include "udp_server.h"
 #include "space.h"
 #include "rng.h"
+#include "diagnostics.h"
 #include <sstream>
 #include <iostream>
 #include <fstream>
+#include <cmath>
+#include <optional>
 
 UdpCommandServer::UdpCommandServer(unsigned short port) : port(port) {}
 
@@ -17,13 +20,13 @@ bool UdpCommandServer::start()
     recvSocket.setBlocking(false);
     if (recvSocket.bind(port) != sf::Socket::Done)
     {
-        std::cerr << "UDP server: failed to bind port " << port << std::endl;
+        diag::error("UDP", "Failed to bind UDP port " + std::to_string(port), "Port may already be in use");
         return false;
     }
 
     running = true;
     listenerThread = std::thread(&UdpCommandServer::listenerLoop, this);
-    std::cout << "UDP server listening on port " << port << std::endl;
+    diag::info("UDP", "Listening on port " + std::to_string(port));
     return true;
 }
 
@@ -70,7 +73,10 @@ void UdpCommandServer::listenerLoop()
         }
         else
         {
-            // Error or disconnected — exit loop
+            // Error or disconnected — exit loop. Only warn if this was not an
+            // intentional stop() (which sets running=false and unbinds).
+            if (running)
+                diag::warn("UDP", "UDP listener stopped", "Socket error");
             break;
         }
     }
@@ -161,7 +167,119 @@ static sf::Keyboard::Key parseKeyName(const std::string& name)
     if (name == "F6") return sf::Keyboard::F6;
     if (name == "F7") return sf::Keyboard::F7;
     if (name == "F8") return sf::Keyboard::F8;
+    if (name == "F9") return sf::Keyboard::F9;
+    if (name == "F10") return sf::Keyboard::F10;
     return sf::Keyboard::Unknown;
+}
+
+// Trailing "[seconds] [ease]" arguments of the CAM moves.
+static bool parseCameraTiming(std::istringstream& iss, double& seconds, CameraEase& ease)
+{
+    seconds = 2.0;
+    ease = CameraEase::SMOOTH;
+
+    std::string token;
+    if (!(iss >> token)) return true;
+    std::istringstream number(token);
+    if (!(number >> seconds) || !number.eof() || !std::isfinite(seconds) || seconds < 0.0 || seconds > 3600.0)
+        return false;
+
+    if (!(iss >> token)) return true;
+    if (token == "SMOOTH") ease = CameraEase::SMOOTH;
+    else if (token == "LINEAR") ease = CameraEase::LINEAR;
+    else if (token == "IN") ease = CameraEase::IN;
+    else if (token == "OUT") ease = CameraEase::OUT;
+    else return false;
+    return !(iss >> token);
+}
+
+static std::string handleCameraCommand(std::istringstream& iss, Space& space, const sf::View& view)
+{
+    const std::string timingError = "ERR expected [seconds 0..3600] [SMOOTH|LINEAR|IN|OUT]";
+    const auto validWidth = [](double w) { return std::isfinite(w) && w >= 1.0 && w <= 1e7; };
+    const auto validCoord = [](double v) { return std::isfinite(v) && std::abs(v) <= 1e9; };
+
+    CameraDirector& camera = space.camera_director;
+    double seconds;
+    CameraEase ease;
+    std::string action;
+
+    if (!(iss >> action))
+    {
+        std::ostringstream out;
+        out.precision(9);
+        out << view.getCenter().x << " " << view.getCenter().y << " "
+            << view.getSize().x << " " << view.getSize().y << " " << camera.status();
+        return out.str();
+    }
+    if (action == "PAN" || action == "TO")
+    {
+        double x, y, w = 0.0;
+        if (!(iss >> x >> y) || !validCoord(x) || !validCoord(y)) return "ERR invalid position";
+        std::optional<double> width;
+        if (action == "TO")
+        {
+            if (!(iss >> w) || !validWidth(w)) return "ERR width range 1..1e7";
+            width = w;
+        }
+        if (!parseCameraTiming(iss, seconds, ease)) return timingError;
+        CameraDirector::Target target;
+        target.point = { static_cast<float>(x), static_cast<float>(y) };
+        camera.moveTo(space, view, target, width, seconds, ease);
+        return "OK";
+    }
+    if (action == "ZOOM")
+    {
+        double w;
+        if (!(iss >> w) || !validWidth(w)) return "ERR width range 1..1e7";
+        if (!parseCameraTiming(iss, seconds, ease)) return timingError;
+        camera.zoomTo(space, view, w, seconds, ease);
+        return "OK";
+    }
+    if (action == "FOLLOW")
+    {
+        // FOLLOW <id|SHIP> [width, 0 = keep] [seconds] [ease]
+        std::string who;
+        if (!(iss >> who)) return "ERR missing id";
+        CameraDirector::Target target;
+        if (who == "SHIP")
+        {
+            target.kind = CameraDirector::Target::SHIP;
+            if (!space.shipExists()) return "ERR not found";
+        }
+        else
+        {
+            std::istringstream number(who);
+            if (!(number >> target.id) || !number.eof()) return "ERR invalid id";
+            target.kind = CameraDirector::Target::BODY;
+            if (!space.findPlanetPtr(target.id)) return "ERR not found";
+        }
+        std::optional<double> width;
+        std::string token;
+        if (iss >> token)
+        {
+            double w;
+            std::istringstream number(token);
+            if (!(number >> w) || !number.eof() || (w != 0.0 && !validWidth(w))) return "ERR width range 1..1e7, or 0 to keep";
+            if (w != 0.0) width = w;
+        }
+        if (!parseCameraTiming(iss, seconds, ease)) return timingError;
+        camera.moveTo(space, view, target, width, seconds, ease);
+        return "OK";
+    }
+    if (action == "ANCHOR")
+    {
+        float fx, fy;
+        if (!(iss >> fx >> fy) || !(fx >= 0.f && fx <= 1.f && fy >= 0.f && fy <= 1.f)) return "ERR range 0..1";
+        camera.setAnchor({ fx, fy });
+        return "OK";
+    }
+    if (action == "STOP")
+    {
+        camera.stop();
+        return "OK";
+    }
+    return "ERR unknown camera action";
 }
 
 std::string UdpCommandServer::handleCommand(const std::string& line, Space& space, sf::View& view, sf::RenderWindow& window)
@@ -191,7 +309,10 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
                 return "ERR unknown type";
             p.setType(type);
             p.updateRadiAndType();
-            p.initializeRemnantTemperature();
+            // Force-seed remnant temperatures: masses that initially classify as
+            // STAR/BROWNDWARF already have a non-zero temperature, which the
+            // conditional (<1 K) initialization would leave unchanged.
+            p.initializeRemnantTemperature(true);
 
             // Optional subtype: ADD <x> <y> <xv> <yv> <mass> <TYPE> [SUBTYPE]
             std::string subTypeName;
@@ -294,7 +415,11 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         std::string json = space.dumpState(&view);
         if (path.empty()) return json;
         std::ofstream out(path, std::ios::trunc);
-        if (!out) return "ERR cannot write " + path;
+        if (!out)
+        {
+            diag::info("UDP", "DUMP failed: cannot write " + path);
+            return "ERR cannot write " + path;
+        }
         out << json;
         return "OK " + path + " " + std::to_string(json.size()) + " " + std::to_string(space.getPlanets().size());
     }
@@ -303,11 +428,23 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         std::string path;
         if (!(iss >> path)) return "ERR missing path";
         std::ifstream in(path);
-        if (!in) return "ERR cannot read " + path;
+        if (!in)
+        {
+            diag::info("UDP", "LOAD failed: cannot read " + path);
+            return "ERR cannot read " + path;
+        }
         std::string json((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         std::string err;
-        if (!space.loadState(json, &view, err)) return "ERR " + err;
+        if (!space.loadState(json, &view, err))
+        {
+            diag::info("UDP", "LOAD failed: " + err, path);
+            return "ERR " + err;
+        }
         return "OK " + std::to_string(space.getPlanets().size());
+    }
+    else if (cmd == "CAM")
+    {
+        return handleCameraCommand(iss, space, view);
     }
     else if (cmd == "EVENTS")
     {
@@ -363,25 +500,30 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
             return "ERR missing key";
 
         auto& c = space.config;
-        if (key == "gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.gravity_enabled = (v != 0); return "OK"; }
-        if (key == "heat") { int v; if (!(iss >> v)) return "ERR missing value"; c.heat_enabled = (v != 0); return "OK"; }
-        if (key == "bloom") { int v; if (!(iss >> v)) return "ERR missing value"; c.bloom_enabled = (v != 0); return "OK"; }
+        if (key == "gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.gravity_enabled = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "heat") { int v; if (!(iss >> v)) return "ERR missing value"; c.heat_enabled = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "bloom") { int v; if (!(iss >> v)) return "ERR missing value"; c.bloom_enabled = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "gui") { int v; if (!(iss >> v)) return "ERR missing value"; c.show_gui = (v != 0); return "OK"; }
-        if (key == "autobound") { int v; if (!(iss >> v)) return "ERR missing value"; c.autobound = (v != 0); return "OK"; }
-        if (key == "fuel_burn") { double v; if (!(iss >> v)) return "ERR missing value"; c.fuel_burn_rate = v; return "OK"; }
-        if (key == "layer_gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity = (v != 0); return "OK"; }
-        if (key == "layer_temp" || key == "layer_temperature") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_temperature = (v != 0); return "OK"; }
-        if (key == "layer_gravity_vectors" || key == "layer_grav_vectors") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity_vectors = (v != 0); return "OK"; }
+        if (key == "system_insight") { int v; if (!(iss >> v)) return "ERR missing value"; c.system_insight = (v != 0); return "OK"; }
+        if (key == "autobound") { int v; if (!(iss >> v)) return "ERR missing value"; c.autobound = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "fuel_burn") { double v; if (!(iss >> v)) return "ERR missing value"; c.fuel_burn_rate = v; space.saveOptions(); return "OK"; }
+        if (key == "layer_gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "layer_temp" || key == "layer_temperature") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_temperature = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "layer_gravity_vectors" || key == "layer_grav_vectors") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity_vectors = (v != 0); space.saveOptions(); return "OK"; }
         // "layer_life" is canonical; "render_life" is the legacy alias for the same toggle.
-        if (key == "layer_life" || key == "render_life") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_life = (v != 0); return "OK"; }
-        if (key == "viz_density") { int v; if (!(iss >> v) || v < VIZ_DENSITY_MIN || v > VIZ_DENSITY_MAX) return "ERR range 0..100"; c.viz_density = v; return "OK"; }
-        if (key == "layer_trails") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_trails = (v != 0); return "OK"; }
+        if (key == "layer_life" || key == "render_life") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_life = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "viz_density") { int v; if (!(iss >> v) || v < VIZ_DENSITY_MIN || v > VIZ_DENSITY_MAX) return "ERR range 0..100"; c.viz_density = v; space.saveOptions(); return "OK"; }
+        if (key == "layer_trails") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_trails = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "layer_habitability") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_habitability = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "temperature_unit") { int v; if (!(iss >> v) || v < 0 || v > 2) return "ERR range 0..2"; c.temperature_unit = v; space.saveOptions(); return "OK"; }
+        if (key == "max_particles") { int v; if (!(iss >> v) || v < MAX_PARTICLES_MIN || v > MAX_PARTICLES_MAX) return "ERR range 0..20000"; c.max_particles = v; space.saveOptions(); return "OK"; }
         if (key == "timestep") { float v; if (!(iss >> v)) return "ERR missing value"; c.timestep_slider_value = v; return "OK"; }
         if (key == "paused") { int v; if (!(iss >> v)) return "ERR missing value"; c.paused = (v != 0); return "OK"; }
         if (key == "seed") { unsigned long long s; if (!(iss >> s) || s > 0xFFFFFFFFull) return "ERR invalid value"; c.rng_seed = static_cast<uint32_t>(s); simrng::seed(static_cast<uint32_t>(s)); return "OK"; }
-        if (key == "pred_bodies") { int v; if (!(iss >> v) || v < 1 || v > 200) return "ERR range 1..200"; c.predictor_max_bodies = v; return "OK"; }
-        if (key == "pred_mass_ratio") { double v; if (!(iss >> v) || v < 0.0 || v > 0.5) return "ERR range 0..0.5"; c.predictor_mass_ratio = v; return "OK"; }
-        if (key == "pred_corridor") { double v; if (!(iss >> v) || v < 0.0 || v > 10.0) return "ERR range 0..10"; c.predictor_corridor_factor = v; return "OK"; }
+        if (key == "pred_bodies") { int v; if (!(iss >> v) || v < 1 || v > 200) return "ERR range 1..200"; c.predictor_max_bodies = v; space.saveOptions(); return "OK"; }
+        if (key == "pred_mass_ratio") { double v; if (!(iss >> v) || v < 0.0 || v > 0.5) return "ERR range 0..0.5"; c.predictor_mass_ratio = v; space.saveOptions(); return "OK"; }
+        if (key == "pred_corridor") { double v; if (!(iss >> v) || v < 0.0 || v > 10.0) return "ERR range 0..10"; c.predictor_corridor_factor = v; space.saveOptions(); return "OK"; }
+        if (key == "show_console") { int v; if (!(iss >> v)) return "ERR missing value"; c.show_console = (v != 0); space.saveOptions(); return "OK"; }
 
         return "ERR unknown setting";
     }
@@ -396,6 +538,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "heat") return std::to_string(c.heat_enabled ? 1 : 0);
         if (key == "bloom") return std::to_string(c.bloom_enabled ? 1 : 0);
         if (key == "gui") return std::to_string(c.show_gui ? 1 : 0);
+        if (key == "system_insight") return std::to_string(c.system_insight ? 1 : 0);
         if (key == "autobound") return std::to_string(c.autobound ? 1 : 0);
         if (key == "fuel_burn") { std::ostringstream out; out << c.fuel_burn_rate; return out.str(); }
         if (key == "layer_gravity") return std::to_string(c.layer_gravity ? 1 : 0);
@@ -404,12 +547,16 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "layer_life" || key == "render_life") return std::to_string(c.layer_life ? 1 : 0);
         if (key == "viz_density") return std::to_string(c.viz_density);
         if (key == "layer_trails") return std::to_string(c.layer_trails ? 1 : 0);
+        if (key == "layer_habitability") return std::to_string(c.layer_habitability ? 1 : 0);
+        if (key == "temperature_unit") return std::to_string(c.temperature_unit);
+        if (key == "max_particles") return std::to_string(c.max_particles);
         if (key == "timestep") { std::ostringstream out; out << c.timestep_slider_value; return out.str(); }
         if (key == "paused") return std::to_string(c.paused ? 1 : 0);
         if (key == "seed") return std::to_string(c.rng_seed);
         if (key == "pred_bodies") return std::to_string(c.predictor_max_bodies);
         if (key == "pred_mass_ratio") { std::ostringstream out; out << c.predictor_mass_ratio; return out.str(); }
         if (key == "pred_corridor") { std::ostringstream out; out << c.predictor_corridor_factor; return out.str(); }
+        if (key == "show_console") return std::to_string(c.show_console ? 1 : 0);
 
         return "ERR unknown setting";
     }

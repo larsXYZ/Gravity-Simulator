@@ -73,8 +73,25 @@ taskkill //F //IM Gravity-Simulator.exe
 | COUNT | `COUNT` | `<N>` |
 | STATE | `STATE` | `<paused\|running> <timestep> <count> <iteration>` |
 | EVENTS | `EVENTS` | last life-sim events, newest first |
+| CAM | `CAM [action ...]` | camera state / `OK` — smooth pans and zooms, see below |
 | SET | `SET <key> <value>` | `OK` |
 | GET | `GET <key>` | `<value>` |
+
+### CAM smooth camera
+
+Implemented in `src/camera_director.h/.cpp`. Moves run on real time, so they are independent of the timestep and also work while paused. `width` is the visible width in world units (smaller = closer).
+
+| Syntax | Effect |
+|--------|--------|
+| `CAM` | `<cx> <cy> <width> <height> <moving\|following\|idle>` |
+| `CAM TO <x> <y> <width> [seconds] [ease]` | pan and zoom together |
+| `CAM PAN <x> <y> [seconds] [ease]` | pan, zoom unchanged |
+| `CAM ZOOM <width> [seconds] [ease]` | zoom about the anchor point; keeps following a followed body |
+| `CAM FOLLOW <id\|SHIP> [width] [seconds] [ease]` | glide to a body and stay locked on it (`width` 0 = keep zoom) |
+| `CAM ANCHOR <fx> <fy>` | screen position (0..1) where the target of later moves sits, e.g. `0.618 0.5`; default `0.5 0.5` |
+| `CAM STOP` | stop moving/following where it is |
+
+`seconds` defaults to 2, `0` cuts. `ease`: `SMOOTH` (default, soft start and stop), `LINEAR`, `IN`, `OUT`. A new move replaces the running one from the current view, but `ZOOM` during a pan/follow and `PAN` during a zoom run side by side. Dragging or wheel zooming, `RESET`, `LOAD` and the Follow tool cancel a move; `RESET` also resets the anchor. Poll `CAM` until it is no longer `moving` to chain moves. Test: `python trailer2/test_camera.py`.
 
 ### ADD type override
 
@@ -84,15 +101,67 @@ Example: `ADD 0 0 0 0 100 WHITEDWARF`
 
 ### SET/GET keys
 
-`gravity`, `heat`, `bloom`, `gui`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `viz_density`
+`gravity`, `heat`, `bloom`, `gui`, `system_insight`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `layer_habitability`, `viz_density`, `temperature_unit`, `max_particles`, `show_console`
 
 Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
-`viz_density` is an integer 0..100 controlling the sampling fineness of spatial visualization layers (gravity potential / steady-state temperature heatmaps, and future grid layers). Default `50` (24 px sampling cells); `25` = 48 px, `75` = 12 px, `100` = 6 px (grid clamped to 200x150). Example: `SET viz_density 100`
+`viz_density` is an integer 0..100 controlling the sampling fineness of spatial visualization layers (gravity potential / steady-state temperature / habitability heatmaps, and future grid layers). Default `50` (24 px sampling cells); `25` = 48 px, `75` = 12 px, `100` = 6 px (grid clamped to 200x150). Example: `SET viz_density 100`
+
+`temperature_unit` is `0` (K), `1` (°C) or `2` (°F); maps to the Options menu Temperature unit tabs.
+
+`max_particles` is an integer 0..20000 (default `10000`) capping dust particles spawned by collisions, disintegrations, explosions and generated stable systems. Existing particles are not deleted when lowered; they expire naturally or are capped from further spawning. Example: `SET max_particles 500`
+
+### Persistent Options menu settings
+
+Options-menu choices are saved automatically whenever changed (widget callbacks, F2/F3/F4/F6/F8/F10 layer hotkeys, and UDP `SET` for option keys) to `%APPDATA%/Gravity-Simulator/options.json` and loaded on startup before the widgets are initialized. Persisted fields: `gravity_enabled`, `heat_enabled`, `bloom_enabled`, `autobound`, `fuel_burn_rate`, `temperature_unit`, `layer_gravity`, `layer_temperature`, `layer_gravity_vectors`, `layer_life`, `layer_trails`, `layer_habitability`, `viz_density`, `predictor_max_bodies`, `predictor_mass_ratio`, `predictor_corridor_factor`, `max_particles`, `show_console`. Session state (`paused`, `timestep`, `seed`, `gui`, `system_insight`, camera) is not persisted. Missing/corrupt/partial files fall back to defaults and out-of-range values are clamped; delete `options.json` to reset to defaults. Loading a save state (F7/`LOAD`) applies that scene's config for the session without rewriting `options.json`.
+
+Launcher window mode/resolution are remembered separately in `%APPDATA%/Gravity-Simulator/settings.txt` (written only by the launcher START button). `--skip-launcher` runs only read this file as a fallback for unspecified `--width`/`--height`/window-mode flags and never overwrite it.
+
+### Diagnostics & console
+
+In-game error/warning reporting (`src/diagnostics.h/.cpp` core, `src/diagnostics_ui.h/.cpp` TGUI overlay, `src/console.h/.cpp` Windows console toggle):
+
+- Diagnostics are kept **in memory only — no log file is written**. The logger is thread-safe, keeps a ~200-entry ring buffer with dedup/cooldown (`xN` counts), writes `[HH:MM:SS.mmm] [LEVEL] [Source] message | detail` to stderr only when a console is attached, and tees SFML's `sf::err()` output as `[SFML]` entries (shown in window only, no toast).
+- Warnings/Errors appear as a top-center toast (amber warning ~4 s, red error ~8 s, click to dismiss, hover pauses timer). Unseen warnings/errors collect on a small badge above the Options cog (red if any error, amber otherwise); clicking opens the white `Diagnostics` ChildWindow (also via Options > `Diagnostics...`) with newest-first entries, `Copy` (clipboard) and `Clear`. With the HUD hidden (F1) a minimal SFML alert strip still shows the active toast. Info entries are window/console only.
+- Routed failure sites include Bloom shader/render-texture failures, font loads, UDP bind/listener errors, F5/F7 save/load failures (full `err` detail; `saveStateInfo` label and UDP `ERR ...` strings unchanged), `options.json` read/save failures, launcher `settings.txt` read/save failures and startup fatal exceptions (`MessageBoxA` + exit code 1).
+- `Show console window` checkbox lives inside the Diagnostics ChildWindow (`show_console`, default 0; also UDP `SET show_console 0|1` / `GET show_console`): in Release builds enabling it calls `AllocConsole()` (title `Gravity Simulator Console`, stdout/stderr redirected via `freopen_s`) and unchecking hides only the console the app allocated; later re-enabling shows it again. Debug builds inherit the terminal/IDE console, which is never hidden or freed, so toggling is a no-op there. Applied at startup in `Space::runSim` and on change/`syncConfigToWidgets`.
+
+### Visualization layers
+
+Toggleable via the Options menu checkboxes, UDP `SET layer_* 0|1`, or hotkeys. All enabled layers are listed together in a single compact white layer-indicator window anchored at the bottom right, immediately left of the bottom-right icon cluster (bottom edge aligned with the icon buttons; it hugs the icons whether or not the edit pencil is visible), titles comma-separated on one line in layer registration order; hidden when no layer is active or the HUD is hidden (F1). Toggles are persisted in `options.json`.
+
+The Options menu also has a `Max particles` slider (left column, under Temperature unit, 0..20000, default 10000) controlling the dust particle cap; it is persisted in `options.json` and mirrored by UDP `max_particles`.
+
+- Gravity Potential (`layer_gravity`, F2): log gravity potential heatmap.
+- Temperature (`layer_temperature` / `layer_temp`, F3): log ambient equilibrium temperature heatmap.
+- Gravity Vectors (`layer_gravity_vectors`, F6): acceleration-direction arrow field.
+- Life (`layer_life`, F4): life rings and civilization connection lines.
+- Trails (`layer_trails`, F8): long orbital trails for all bodies.
+- Habitability (`layer_habitability`, F10): spatial habitability heatmap for a hypothetical TERRESTRIAL planet showing the union/max envelope across all attainable atmospheres A in [0, maxAtmo] (0..600 kPa). Ambient equilibrium temperature T_eq from heat-emitting bodies is heated with the game's greenhouse formula T_body(A) = T_eq * (1 + greenHouseEffectMult*A); the supported-biomass formula (with both temperature and atmosphere comfort terms) is maximized analytically over A at each point (denominator is a convex quadratic in A, best A clamped to [0, maxAtmo], O(1) per sample) and log-compressed for visibility; inhospitable areas are transparent, fading into a translucent orange/yellow fringe and brighter green where strongly habitable.
 
 ### KEY names
 
-`P` (pause), `R` (reset), `N`, `O`, `A`, `D`, `C`, `G`, `S`, `Q`, `I`, `F`, `B`, `COMMA`, `PERIOD`, `F1` (toggle GUI), `F2` (gravity potential layer), `F3` (steady-state temp layer), `F4` (life drawing layer), `F5` (save state), `F6` (gravity vectors layer), `F7` (load state), `F8` (trails layer)
+`P` (pause), `R` (reset), `N`, `O`, `A`, `D`, `C`, `G`, `S`, `Q`, `I`, `F`, `B`, `COMMA`, `PERIOD`, `F1` (toggle GUI), `F2` (gravity potential layer), `F3` (steady-state temp layer), `F4` (life drawing layer), `F5` (save state), `F6` (gravity vectors layer), `F7` (load state), `F8` (trails layer), `F9` (toggle System Insight panel), `F10` (habitability layer)
+
+### System Insight panel
+
+Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()` in a live multi-column `ListView` (Name, Type, Mass, Radius, Temp, Speed, Life/civ). Toggle with `F9`, the table-icon button left of the Options cog, the panel close button, or UDP `SET system_insight 0|1` / `GET system_insight`.
+
+- Controls: one compact row containing the search box (name / civilization name, case-insensitive), Type dropdown, Life dropdown (Any / Lifeless / Living / Civilization), and the right-aligned `Showing N / total` count beside the Life dropdown; clickable column headers sort/toggle ascending/descending (`^`/`v` indicator; default Mass descending); double-click a row to pan the camera to the body and open Object Info (there are no Focus/Info buttons).
+- Selecting a row draws a thin faint cyan connector line from the panel's nearest corner to the selected body (no square or other world marker); double-clicking a row jumps the camera to the body (into the largest unobstructed area if the panel covers screen centre) and opens the Object Info panel. Selection is preserved across sorts/filters/reloads and cleared when the body is removed. The table takes a periodic snapshot (~0.5 Hz) and patches only changed cells in small per-frame batches; it also refreshes immediately on sort/filter/structure changes and while paused.
+
+### v1.4 simulation notes
+
+- **Colony ships**: use a Lambert orbital-transfer planner around the common central body (star, shared parent for moons, etc.) with a small N-body target predictor and receding-horizon guidance; timeout 80,000 time units; cadence/16-ship cap/retargeting/particle trail preserved.
+- **Player ship landing**: `SpaceShip` lands on `ROCKY`/`TERRESTRIAL` worlds below `TERRESTRIALLIMIT` when relative speed <= `maxCollisionSpeed` (0.5); it snaps to the surface and rides the planet, locks controls for ~60 frames, and `Up` takes off along the outward normal. Fast impacts/non-landable bodies keep the existing shield/explosion behavior.
+- **Remnant cooling**: `WHITEDWARF`/`NEUTRONSTAR` radiative cooling is divided by `REMNANT_COOLING_SLOWDOWN` (400; ~18-22 h time constant at 1x, no floor). Habitable distance is shown by the **Habitability** / **Temperature** layers — do NOT render goldilocks/HZ rings in Object Info or tool previews.
+- **Magnetar Roche limit**: `NEUTRONSTAR` + `MAGNETAR` subtype uses `RocheLimit::MAGNETAR_DIST_MULTIPLIER` (10× radiusSum) instead of normal 1.5× / compact remnant 3×; all Roche call sites (simulation, predictor, placement preview, Object Info parent ring) pass `isMagnetar()` and magnetar rings are purple.
+- **Warm worlds radiate**: `CelestialBody::emitsHeat()` is true for any world with positive temp/radius (luminosity `SBconst*r²*T`), so large warm gas giants/terrestrials contribute to the shared heat loop, particles, `thermalEnergyAtPosition`, and Temperature/Habitability layers (cold/small worlds negligible). Field sampling clamps emitter distance to `max(dist, bodyRadius, 1)` so a sample inside a body stays at its surface value (continuous, no transparent/hot blinking grid point).
+- **Runtime resources**: shaders/fonts are resolved via `diag::resolveResourcePath()` relative to the executable directory (plus cwd/install layouts), so launching from another working directory does not disable Bloom or break fonts.
+
+### Input focus
+
+`src/input.h/.cpp`: use `input::isMouseDown` / `input::isKeyDown` instead of `sf::Mouse::isButtonPressed` / `sf::Keyboard::isKeyPressed`, which report the whole desktop. While the game is not focused everything reads as released, a drag in progress is cancelled, and the click that focuses the window is not a tool click. Scripts sending real clicks/keys must focus the game first. Test: `python trailer2/test_focus.py`.
 
 ## Tips
 

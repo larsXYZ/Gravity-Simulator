@@ -1,9 +1,12 @@
 #include "user_functions.h"
 
 #include "space.h"
+#include "diagnostics.h"
+#include "input.h"
 #include "physics_utils.h"
 #include "roche_limit.h"
 #include <algorithm>
+#include <cmath>
 
 
 FunctionType getSelectedFunction(tgui::ListBox::Ptr listbox)
@@ -31,12 +34,12 @@ void fillFunctionGUIDropdown(tgui::ListBox::Ptr listbox)
 
 void setFunctionGUIFromHotkeys(tgui::ListBox::Ptr listbox)
 {
-	if (sf::Keyboard::isKeyPressed(sf::Keyboard::LControl) || sf::Keyboard::isKeyPressed(sf::Keyboard::RControl))
+	if (input::isKeyDown(sf::Keyboard::LControl) || input::isKeyDown(sf::Keyboard::RControl))
 		return;
 
 	for (const auto& function : function_info)
 	{
-		if (sf::Keyboard::isKeyPressed(function.hotkey))
+		if (input::isKeyDown(function.hotkey))
 			listbox->setSelectedItem(function.label);
 	}
 }
@@ -145,12 +148,13 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 		double mass;
 		double radius;
 		BodyType type;
+		StellarSubType subtype;
 	};
 	std::vector<SimBody> bodies;
 	for (size_t i = 0; i < planets_orig.size(); ++i) {
 		if (!isSelected[i]) continue;
 		const auto& p = planets_orig[i];
-		bodies.push_back({ p.getPosition(), p.getVelocity(), p.getMass(), p.getRadius(), p.getType() });
+		bodies.push_back({ p.getPosition(), p.getVelocity(), p.getMass(), p.getRadius(), p.getType(), p.getSubType() });
 	}
 
 	sf::Vector2f pos = subjPos0;
@@ -213,7 +217,9 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 			const double rad_dist = subj_radius + a.radius;
 
 			if (RocheLimit::hasMinimumBreakupSize(subj_mass) &&
-				RocheLimit::isBreached(dist, rad_dist, subj_mass, a.mass, a.type == BLACKHOLE || a.type == NEUTRONSTAR || a.type == WHITEDWARF))
+				RocheLimit::isBreached(dist, rad_dist, subj_mass, a.mass,
+					a.type == BLACKHOLE || a.type == NEUTRONSTAR || a.type == WHITEDWARF,
+					a.type == NEUTRONSTAR && a.subtype == MAGNETAR))
 			{
 				disintegration = true;
 				break;
@@ -284,18 +290,20 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 
 void updateGuiSize(tgui::TextArea::Ptr textbox, int = 0)
 {
-    // Use TGUI's wrapped line count so long single-line hints don't get clipped.
-    const float lineHeight = textbox->getTextSize() * 1.4f;
+    // Fit the box tightly around the wrapped text. TGUI's TextArea line height
+    // is the font line spacing (~1.17x text size), so keep only a tiny margin.
+    const float textSize = static_cast<float>(textbox->getTextSize());
+    const float lineHeight = std::ceil(textSize * 1.17f);
     const float lines = static_cast<float>(std::max<std::size_t>(1, textbox->getLinesCount()));
-    const float newHeight = std::max(32.0f, lines * lineHeight + 12.0f);
+    const float newHeight = std::max(20.0f, lines * lineHeight + 4.0f);
     if (textbox->getSize().y != newHeight)
         textbox->setSize(textbox->getSize().x, newHeight);
 }
 
 class IUserFunction
 {
-	virtual void reset() {}
 public:
+	virtual void reset() {}
 	virtual ~IUserFunction() = default;
 	virtual void on_selection(FunctionContext& context)
 	{
@@ -318,6 +326,11 @@ class NewObjectFunction : public IUserFunction
 {
 	bool mouseToggle{ false };
 	sf::Vector2f start_pos;
+
+	void reset() override
+	{
+		mouseToggle = false;
+	}
 public:
 	void on_selection(FunctionContext& context) override
 	{
@@ -336,7 +349,7 @@ public:
 
 
 
-		if (sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+		if (input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 		{
 			if (!mouseToggle)
 			{
@@ -466,7 +479,7 @@ public:
 		{
 		case InOrbitFunctionState::INACTIVE:
 			{
-				if (!sf::Mouse::isButtonPressed(sf::Mouse::Left) || context.is_mouse_on_widgets)
+				if (!input::isMouseDown(sf::Mouse::Left) || context.is_mouse_on_widgets)
 					break;
 
 				for (const auto & planet : context.space.planets)
@@ -496,21 +509,7 @@ public:
 													context.mouse_pos_world.y - target->gety());
 
 				Planet temp_planet(context.mass_slider->getValue());
-				
-				if (target->getType() == STAR)
-				{
-					const auto goldilock_info = target->getGoldilockInfo();
 
-					sf::CircleShape goldilock_visualizer(goldilock_info.min_rad);
-					goldilock_visualizer.setPointCount(60);
-					goldilock_visualizer.setPosition(sf::Vector2f(target->getx(), target->gety()));
-					goldilock_visualizer.setOrigin(goldilock_info.min_rad, goldilock_info.min_rad);
-					goldilock_visualizer.setOutlineThickness(goldilock_info.max_rad - goldilock_info.min_rad);
-					goldilock_visualizer.setFillColor(sf::Color(0, 0, 0, 0));
-					goldilock_visualizer.setOutlineColor(sf::Color(0, 200, 0, goldi_strength));
-					context.window.draw(goldilock_visualizer);
-				}
-				
 				sf::CircleShape orbit_visualizer(rad);
 				orbit_visualizer.setPosition(sf::Vector2f(target->getx(), target->gety()));
 				orbit_visualizer.setRadius(rad);
@@ -536,13 +535,13 @@ public:
 				if (RocheLimit::hasMinimumBreakupSize(context.mass_slider->getValue())
 					&& RocheLimit::checkMassRatio(context.mass_slider->getValue(), target->getMass(), target->canTidallyDisrupt()))
 				{
-					double rocheRad = RocheLimit::calculateLimitRadius(temp_planet.getRadius() + target->getRadius(), target->isCompactRemnant());
+					double rocheRad = RocheLimit::calculateLimitRadius(temp_planet.getRadius() + target->getRadius(), target->isCompactRemnant(), target->isMagnetar());
 
 					sf::CircleShape viz(rocheRad);
 					viz.setPosition(sf::Vector2f(target->getx(), target->gety()));
 					viz.setOrigin(rocheRad, rocheRad);
 					viz.setFillColor(sf::Color(0, 0, 0, 0));
-					viz.setOutlineColor(sf::Color(255, 140, 0));
+					viz.setOutlineColor(target->isMagnetar() ? sf::Color(190, 110, 255) : sf::Color(255, 140, 0));
 					viz.setOutlineThickness(context.zoom);
 					context.window.draw(viz);
 
@@ -555,7 +554,7 @@ public:
 				bump.setPosition(context.mouse_pos_world);
 				context.window.draw(bump);
 
-				if (!sf::Mouse::isButtonPressed(sf::Mouse::Left))
+				if (!input::isMouseDown(sf::Mouse::Left))
 				{
 
 					const auto speed = sqrt(G * (target->getMass() + context.mass_slider->getValue()) / rad);
@@ -596,7 +595,7 @@ public:
 
 	void execute(FunctionContext& context) override
 	{
-		if (!sf::Mouse::isButtonPressed(sf::Mouse::Left) || context.is_mouse_on_widgets)
+		if (!input::isMouseDown(sf::Mouse::Left) || context.is_mouse_on_widgets)
 			return;
 
 		for (auto& planet : context.space.planets)
@@ -624,7 +623,7 @@ public:
 
 	void execute(FunctionContext& context) override
 	{
-		if (sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+		if (input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			context.spaceship.reset(context.mouse_pos_world);
 	}
 };
@@ -662,7 +661,7 @@ public:
 		{
 		case AddRingsFunctionState::INACTIVE:
 		{
-			if (!sf::Mouse::isButtonPressed(sf::Mouse::Left) || context.is_mouse_on_widgets)
+			if (!input::isMouseDown(sf::Mouse::Left) || context.is_mouse_on_widgets)
 				return;
 
 			for (const auto& planet : context.space.planets)
@@ -693,7 +692,7 @@ public:
 
 				if (rad < parent->getRadius())
 				{
-					if (!sf::Mouse::isButtonPressed(sf::Mouse::Left))
+					if (!input::isMouseDown(sf::Mouse::Left))
 						reset();
 					break;
 				}
@@ -706,7 +705,7 @@ public:
 				indicator.setOutlineThickness(context.zoom);
 				context.window.draw(indicator);
 
-				if (!sf::Mouse::isButtonPressed(sf::Mouse::Left))
+				if (!input::isMouseDown(sf::Mouse::Left))
 				{
 					state = AddRingsFunctionState::INNER_CREATED;
 					inner_rad = rad;
@@ -727,7 +726,7 @@ public:
 
 				if (rad < inner_rad)
 				{
-					if (sf::Mouse::isButtonPressed(sf::Mouse::Left))
+					if (input::isMouseDown(sf::Mouse::Left))
 						reset();
 					break;
 				}
@@ -744,7 +743,7 @@ public:
 				indicator.setOrigin(rad, rad);
 				context.window.draw(indicator);
 
-				if (sf::Mouse::isButtonPressed(sf::Mouse::Left))
+				if (input::isMouseDown(sf::Mouse::Left))
 				{
 					context.space.giveRings(*parent, inner_rad, rad);
 					reset();
@@ -775,7 +774,7 @@ class ProtoSystemFunction : public IUserFunction
 public:
 	ProtoSystemFunction()
 	{
-		font.loadFromFile("sansation.ttf");
+		diag::loadAppFont(font);
 	}
 
     void on_selection(FunctionContext& context) override
@@ -791,7 +790,7 @@ public:
 		{
 		case RandomSystemState::INACTIVE:
 			{
-				if (sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+				if (input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 				{
 					location = context.mouse_pos_world;
 					state = RandomSystemState::LOCATION_FOUND;
@@ -837,7 +836,7 @@ public:
 			context.window.draw(t);
 			context.window.setView(worldView);
 
-			if (!sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+			if (!input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
 				context.space.randomPlanets(MASS_MULTIPLIER * cbrt(rad), NUMBER_OF_OBJECT_MULTIPLIER * rad, rad, location);
 				reset();
@@ -868,7 +867,7 @@ class GenerateSystemFunction : public IUserFunction
 public:
 	GenerateSystemFunction()
 	{
-		font.loadFromFile("sansation.ttf");
+		diag::loadAppFont(font);
 	}
 
 	void on_selection(FunctionContext& context) override
@@ -883,7 +882,7 @@ public:
 		switch (state)
 		{
 		case State::INACTIVE:
-			if (sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+			if (input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
 				location = context.mouse_pos_world;
 				state = State::LOCATION_FOUND;
@@ -935,7 +934,7 @@ public:
 			context.window.draw(t);
 			context.window.setView(worldView);
 
-			if (!sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+			if (!input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
 				context.space.generateStableSystem(starMassHint, requestedPlanets, rad, location);
 				reset();
@@ -1008,7 +1007,7 @@ public:
 
 	void execute(FunctionContext& context) override
 	{
-		if (sf::Mouse::isButtonPressed(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+		if (input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 		{
 			for (const auto& planet : context.space.planets)
 			{
@@ -1064,7 +1063,7 @@ public:
 				}
 			}
 
-			if (sf::Keyboard::isKeyPressed(sf::Keyboard::LControl))
+			if (input::isKeyDown(sf::Keyboard::LControl))
 			{
 				const auto massCenterInfoVector(context.space.centerOfMass(object_ids));
 				const auto massCenterVelocity = context.space.centerOfMassVelocity(object_ids);
@@ -1126,14 +1125,14 @@ public:
 			context.window.draw(indicator);
 		}
 
-		if (sf::Keyboard::isKeyPressed(sf::Keyboard::LControl))
+		if (input::isKeyDown(sf::Keyboard::LControl))
 		{
 			const auto massCenterInfoVector(context.space.centerOfMass(object_ids));
 			const auto massCenterVelocity = context.space.centerOfMassVelocity(object_ids);
 			const auto rad = std::hypot(context.mouse_pos_world.x - massCenterInfoVector.x,
 				context.mouse_pos_world.y - massCenterInfoVector.y);
 			//DRAWING NEW PLANET AND ORBIT
-			if (sf::Mouse::isButtonPressed(sf::Mouse::Left))
+			if (input::isMouseDown(sf::Mouse::Left))
 			{
 				//DRAWING ORBIT
 				sf::CircleShape indicator(rad);
@@ -1205,7 +1204,7 @@ public:
 			return;
 		}
 
-		if (!sf::Mouse::isButtonPressed(sf::Mouse::Left))
+		if (!input::isMouseDown(sf::Mouse::Left))
 		{
 			if (has_center && context.bound.getRadius() > BOUND_MIN_RAD)
 			{
@@ -1286,6 +1285,12 @@ public:
 		prev_type = context.type;
 	}
 
+	void cancel()
+	{
+		if (auto current = prev_function.lock())
+			current->reset();
+	}
+
 	void handle_event(FunctionContext& context, sf::Event event)
 	{
 		auto match = executioners.find(context.type);
@@ -1302,6 +1307,11 @@ ExecutionerContainer executioners;
 void executeFunction(FunctionContext& context)
 {
 	executioners.execute(context);
+}
+
+void cancelFunction()
+{
+	executioners.cancel();
 }
 
 void giveFunctionEvent(FunctionContext& context, sf::Event event)

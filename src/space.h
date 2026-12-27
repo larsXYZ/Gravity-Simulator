@@ -18,8 +18,10 @@
 #include "CONSTANTS.h"
 #include "Bound.h"
 #include "click_and_drag.h"
+#include "camera_director.h"
 #include "object_info.h"
 #include "object_tracker.h"
+#include "system_insight.h"
 #include "particles/particle_container.h"
 #include "BloomEffect.h"
 
@@ -39,8 +41,14 @@ struct Missile {
 	sf::Color color;
 };
 
+class DiagnosticsUi;
+
 class Space
 {
+public:
+	~Space();
+
+private:
 	double total_mass{0.0};
 	int next_id{0};
 	float timestep{ TIMESTEP_VALUE_START };
@@ -63,6 +71,13 @@ class Space
 		std::string civDesc;
 		sf::Color color;
 		double launchedAt{0};
+		int centralId{-1};
+		double arrivalTime{0};
+		double nextGuidanceTime{0};
+		sf::Vector2f steerAccel{0.f, 0.f};
+		bool guiding{false};
+		bool needsPlan{false};
+		bool directMode{false};
 	};
 	std::vector<ColonyShip> colony_ships;
 	std::unordered_map<int, double> colony_launch_cooldown;
@@ -129,13 +144,19 @@ class Space
 	tgui::ChildWindow::Ptr optionsMenu = tgui::ChildWindow::create("Options Menu");
 	tgui::BitmapButton::Ptr optionsButton = tgui::BitmapButton::create();
 	sf::Texture optionsButtonTexture;
+	tgui::BitmapButton::Ptr insightButton = tgui::BitmapButton::create();
+	sf::Texture insightButtonTexture;
+	tgui::BitmapButton::Ptr clearButton = tgui::BitmapButton::create();
+	sf::Texture clearButtonTexture;
+	bool resetRequested{ false };
 	tgui::CheckBox::Ptr gravityCheckBox = tgui::CheckBox::create("Gravity Enabled");
 	tgui::CheckBox::Ptr heatCheckBox = tgui::CheckBox::create("Heat Enabled");
 	tgui::CheckBox::Ptr gravityLayerCheckBox = tgui::CheckBox::create("Gravity Potential");
-	tgui::CheckBox::Ptr temperatureLayerCheckBox = tgui::CheckBox::create("Steady-State Temp");
+	tgui::CheckBox::Ptr temperatureLayerCheckBox = tgui::CheckBox::create("Temperature");
 	tgui::CheckBox::Ptr gravityVectorsLayerCheckBox = tgui::CheckBox::create("Gravity Vectors");
-	tgui::CheckBox::Ptr lifeLayerCheckBox = tgui::CheckBox::create("Life Drawing");
+	tgui::CheckBox::Ptr lifeLayerCheckBox = tgui::CheckBox::create("Life");
 	tgui::CheckBox::Ptr trailsLayerCheckBox = tgui::CheckBox::create("Trails");
+	tgui::CheckBox::Ptr habitabilityLayerCheckBox = tgui::CheckBox::create("Habitability");
 	tgui::CheckBox::Ptr bloomCheckBox = tgui::CheckBox::create("Bloom");
 	tgui::Slider::Ptr vizDensitySlider = tgui::Slider::create();
 	tgui::Label::Ptr vizDensityLabel = tgui::Label::create();
@@ -147,12 +168,23 @@ class Space
 	tgui::Label::Ptr predMassRatioLabel = tgui::Label::create();
 	tgui::Slider::Ptr predCorridorSlider = tgui::Slider::create();
 	tgui::Label::Ptr predCorridorLabel = tgui::Label::create();
+	tgui::Slider::Ptr maxParticlesSlider = tgui::Slider::create();
+	tgui::Label::Ptr maxParticlesLabel = tgui::Label::create();
+	tgui::Button::Ptr diagnosticsButton = tgui::Button::create("Diagnostics...");
+
+	// Created in runSim once the real GUI exists; drives toasts/badge/log window.
+	std::unique_ptr<DiagnosticsUi> diagnostics_ui;
+
+	// While true, option widget callbacks update config but do not rewrite
+	// options.json (used for programmatic widget <-> config synchronization).
+	bool suppress_option_save{ false };
 
 	BloomEffect bloom;
 
 	ClickAndDragHandler click_and_drag_handler;
 	ObjectTracker object_tracker;
 	ObjectInfo object_info;
+	SystemInsight system_insight;
 
 	void renderMST(sf::RenderTarget& window, const std::vector<size_t>& members);
 
@@ -229,10 +261,18 @@ public:
 	int get_iteration() const;
 	int getSimEpoch() const { return sim_epoch; }
 	bool auto_bound_active() const;
+	bool shipExists() const { return ship.isExist(); }
 	const std::vector<Planet>& getPlanets() const { return planets; }
 	void syncConfigToWidgets();
+	void refreshOptionLabels();
+	// Persistent Options-menu settings (%APPDATA%/Gravity-Simulator/options.json).
+	void loadOptions();
+	void saveOptions();
 
 	SimConfig config;
+
+	// Smooth scripted camera moves (UDP CAM command).
+	CameraDirector camera_director;
 
 	void set_ambient_temperature(Planet& planet);
 	
@@ -262,4 +302,6 @@ public:
 	friend class ExplodeObjectFunction;
 	friend class SpaceShip;
 	friend class ObjectTracker;
+	friend class CameraDirector;
+	friend class SystemInsight;
 };

@@ -122,6 +122,59 @@ std::string CelestialBody::getDisplayName() const noexcept
 	}
 }
 
+std::string CelestialBody::getObjectDescription() const
+{
+	// Keep in sync with getDisplayName() so every classified variant has a short
+	// educational blurb. Plain ASCII only to stay encoding-safe.
+	const std::string displayName = getDisplayName();
+
+	if (displayName == "Asteroid")
+		return "A small airless rocky body left over from system formation.";
+	if (displayName == "Dwarf planet")
+		return "A round rocky body too small to clear its orbital neighborhood.";
+	if (displayName == "Earth-like")
+		return "A rocky world with oceans and an atmosphere, a prime candidate for life.";
+	if (displayName == "Super-Earth")
+		return "A rocky world heavier than Earth, often with a thicker atmosphere.";
+	if (displayName == "Neptune-like")
+		return "A cold ice giant with a deep atmosphere and no solid surface.";
+	if (displayName == "Jupiter-like")
+		return "A gas giant of hydrogen and helium with a thick atmosphere.";
+	if (displayName == "Super-Jupiter")
+		return "A massive gas giant near the threshold where fusion could begin.";
+	if (displayName == "Brown dwarf")
+		return "A failed star, too light for hydrogen fusion, glowing from leftover heat.";
+	if (displayName == "Red dwarf")
+		return "A cool, low-mass star; the most common and longest-lived kind.";
+	if (displayName == "Orange dwarf")
+		return "A stable, medium-cool star with a long and steady life.";
+	if (displayName == "Yellow dwarf")
+		return "A Sun-like star steadily fusing hydrogen in its core.";
+	if (displayName == "White star")
+		return "A hot, bright main-sequence star more massive than the Sun.";
+	if (displayName == "Blue giant")
+		return "A massive hot star that burns fuel fast and dies young.";
+	if (displayName == "Blue supergiant")
+		return "A rare, extremely massive and luminous star nearing the end of its life.";
+	if (displayName == "Red giant")
+		return "A swollen, cooling star that expands as its core fuel runs low.";
+	if (displayName == "Red supergiant")
+		return "An enormous dying star destined to explode as a supernova.";
+	if (displayName == "White dwarf")
+		return "The dense cooling core left behind by a dying star.";
+	if (displayName == "Pulsar")
+		return "A rapidly spinning compact star sweeping lighthouse-like beams across space.";
+	if (displayName == "Magnetar")
+		return "A compact star with an extraordinarily powerful magnetic field.";
+	if (displayName == "Neutron star")
+		return "The ultra-dense collapsed core of a massive star.";
+	if (displayName == "Supermassive black hole")
+		return "A giant gravitational sink anchoring the center of a galaxy, where not even light escapes.";
+	if (displayName == "Black hole")
+		return "A region so dense that not even light can escape its gravity.";
+	return "Its nature has not been classified yet.";
+}
+
 const std::string& CelestialBody::getName() const noexcept
 {
 	return name;
@@ -144,7 +197,11 @@ bool CelestialBody::emitsHeat() const noexcept
 	case BLACKHOLE:
 		return true;
 	default:
-		return false;
+		// Warm/large worlds radiate too: luminosity scales with r^2 * T, so a
+		// warm gas giant or heated terrestrial world contributes to the shared
+		// heat field (and thus Temperature/Habitability layers and particle heat)
+		// while cold small worlds contribute negligibly. Zero-temp worlds emit nothing.
+		return getTemp() > 0.0 && getRadius() > 0.0;
 	}
 }
 
@@ -171,6 +228,17 @@ bool CelestialBody::isCompactRemnant() const noexcept
 	default:
 		return false;
 	}
+}
+
+void CelestialBody::setType(BodyType t) noexcept
+{
+	planetType = t;
+	// Keep density and radius consistent with the assigned type. Callers such as
+	// save loading and UDP type overrides set the type directly without going
+	// through updateRadiAndType(), and remnants need their compact-remnant
+	// density for cooling, luminosity and habitable-zone calculations.
+	updateVisualProperties();
+	updateRadius();
 }
 
 std::string CelestialBody::getFlavorTextLife() const
@@ -273,7 +341,20 @@ double CelestialBody::thermalEnergy() const noexcept
 void CelestialBody::coolDown(int t) noexcept
 {
 	// Thermal radiation loss (Stefan-Boltzmann law)
-	tEnergy -= calculate_cooling(getTemp(), radius, t);
+	double cooling = calculate_cooling(getTemp(), radius, t);
+
+	// Compact remnants (white dwarfs and neutron stars, including pulsar and
+	// magnetar subtypes which share the NEUTRONSTAR type) have a much larger
+	// heat reservoir than the toy single-temperature capacity. Slow their
+	// radiative cooling by REMNANT_COOLING_SLOWDOWN so T(t) = T0 * exp(-t/tau)
+	// has an hours-long time constant (WD600 ~18.1 h, NS600 ~22.3 h at 1x)
+	// instead of freezing worlds within minutes. No artificial temperature
+	// floor is applied: the remnant keeps cooling and its habitable zone
+	// shrinks slowly with it. Stars, brown dwarfs and planets are unchanged.
+	if (planetType == WHITEDWARF || planetType == NEUTRONSTAR)
+		cooling /= REMNANT_COOLING_SLOWDOWN;
+
+	tEnergy -= cooling;
 	
 	// Add energy from fusion
 	tEnergy += t * fusionEnergy();
@@ -385,11 +466,15 @@ void CelestialBody::updateRadiAndType() noexcept
 	updateRadius();
 }
 
-void CelestialBody::initializeRemnantTemperature() noexcept
+void CelestialBody::initializeRemnantTemperature(bool force) noexcept
 {
-	if (planetType == WHITEDWARF && getTemp() < 1.0)
+	// force=true seeds remnants created via type overrides (e.g. UDP ADD with
+	// a mass that initially classified as STAR or BROWNDWARF, where getTemp()
+	// is already non-zero); force=false only fills uninitialised (near-zero)
+	// temperatures and preserves cooled states loaded from saves.
+	if (planetType == WHITEDWARF && (force || getTemp() < 1.0))
 		setTemp(INITIAL_TEMP_WHITEDWARF);
-	else if (planetType == NEUTRONSTAR && getTemp() < 1.0)
+	else if (planetType == NEUTRONSTAR && (force || getTemp() < 1.0))
 		setTemp(INITIAL_TEMP_NEUTRONSTAR);
 }
 
@@ -999,7 +1084,16 @@ std::string convertDoubleToString(double number)
 
 CelestialBody::GoldilockInfo CelestialBody::getGoldilockInfo() const noexcept
 {
-	const auto goldilock_inner_rad = (tempConstTwo * getRadius() * getRadius() * getTemp()) / inner_goldi_temp;
-	const auto goldilock_outer_rad = (tempConstTwo * getRadius() * getRadius() * getTemp()) / outer_goldi_temp;
+	const double radius = getRadius();
+	const double temp = getTemp();
+	if (!std::isfinite(radius) || !(radius > 0.0) ||
+		!std::isfinite(temp) || !(temp > 0.0))
+		return { 0.0, 0.0 };
+
+	const auto goldilock_inner_rad = (tempConstTwo * radius * radius * temp) / inner_goldi_temp;
+	const auto goldilock_outer_rad = (tempConstTwo * radius * radius * temp) / outer_goldi_temp;
+	if (!std::isfinite(goldilock_inner_rad) || !std::isfinite(goldilock_outer_rad) ||
+		!(goldilock_inner_rad > 0.0) || !(goldilock_outer_rad > goldilock_inner_rad))
+		return { 0.0, 0.0 };
 	return { goldilock_inner_rad, goldilock_outer_rad };
 }

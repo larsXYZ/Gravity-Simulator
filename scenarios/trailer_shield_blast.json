@@ -1,0 +1,57 @@
+{
+ "format": "gravity-simulator-save",
+ "version": 1,
+ "curr_time": 0,
+ "iteration": 0,
+ "config": {
+  "paused": 0,
+  "gravity_enabled": 1,
+  "heat_enabled": 1,
+  "show_gui": 0,
+  "bloom_enabled": 1,
+  "autobound": 0,
+  "layer_gravity": 0,
+  "layer_temperature": 0,
+  "layer_gravity_vectors": 0,
+  "layer_life": 0,
+  "layer_trails": 0,
+  "layer_habitability": 0,
+  "render_life_always": 0,
+  "viz_density": 75,
+  "timestep": 10,
+  "fuel_burn_rate": 1.0,
+  "rng_seed": 42,
+  "predictor_max_bodies": 30,
+  "predictor_mass_ratio": 0.05,
+  "predictor_corridor": 3.0,
+  "temperature_unit": 0,
+  "max_particles": 18000
+ },
+ "camera": {
+  "cx": 0,
+  "cy": 0,
+  "w": 640,
+  "h": 360
+ },
+ "bodies": [
+  {
+   "id": 0,
+   "name": "Vagrant",
+   "x": -130.0,
+   "y": 12.0,
+   "xv": 0.7,
+   "yv": 0.0,
+   "mass": 60.0,
+   "type": "TERRESTRIAL",
+   "subtype": "NONE",
+   "temp": 600.0,
+   "fuel": 0.0,
+   "age": 0.0,
+   "atmo_cur": 100.0,
+   "atmo_pot": 100.0,
+   "life_level": 0,
+   "life_biomass": 0.0
+  }
+ ],
+ "particles": []
+}

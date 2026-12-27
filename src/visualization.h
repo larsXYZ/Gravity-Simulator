@@ -37,6 +37,14 @@ struct LayerContext
 	unsigned int screenHeight{ 0 };
 	int vizDensity{ VIZ_DENSITY_DEFAULT };
 
+	// Placement of the unified screen-space layer indicator panel (the compact
+	// white box listing all active layer titles), expressed as insets in pixels
+	// from the window's right/bottom edges. Runsim computes these each frame from
+	// the live bottom-right icon cluster so the panel hugs the leftmost visible
+	// icon (and shares its bottom edge) whether or not the edit pencil is shown.
+	float layerIndicatorRightInset{ 109.0f };
+	float layerIndicatorBottomInset{ 8.0f };
+
 	// Convenience grid dimensions for layers that sample a screen-space grid.
 	VizGridSize gridSize() const
 	{
@@ -64,7 +72,7 @@ public:
 
 	// Stable identifier (matches the config/UDP/persistence key, e.g. "layer_gravity").
 	virtual const char* id() const = 0;
-	// Human readable name (used for legends).
+	// Human readable name (listed in the unified layer indicator panel).
 	virtual const char* displayName() const = 0;
 	virtual bool isEnabled(const SimConfig& config) const = 0;
 	virtual void setEnabled(SimConfig& config, bool enabled) const = 0;
@@ -78,15 +86,6 @@ public:
 	// World-space overlay drawn onto the window after bloom/black-hole discs
 	// (crisp, on top of planets, in world view).
 	virtual void drawOverlay(const LayerContext& ctx) {}
-	// Height in pixels of the screen-space legend box; 0 = no legend.
-	virtual float legendHeight() const { return 0.0f; }
-	// Draw legend content inside the panel at topLeft with the given width.
-	// The window is already in its default (pixel) view.
-	virtual void drawLegend(sf::RenderWindow& window, const sf::Font& font,
-		const sf::Vector2f& topLeft, float width) const
-	{
-		(void)window; (void)font; (void)topLeft; (void)width;
-	}
 };
 
 // Owns all visualization layers and runs the per-frame hook points.
@@ -103,7 +102,10 @@ public:
 	void update(const LayerContext& ctx);
 	void drawScene(const LayerContext& ctx);    // scene target, world view, before planets
 	void drawOverlay(const LayerContext& ctx);  // window, world view, after bloom/discs
-	void drawLegends(const LayerContext& ctx);  // window, default view, screen-space UI
+	// Window, default view, screen-space UI: draws one compact panel at the
+	// bottom right (left of the icon cluster) listing every active layer's
+	// displayName(). Hidden when no layer is active.
+	void drawLegends(const LayerContext& ctx);
 
 private:
 	std::vector<std::unique_ptr<IVisualizationLayer>> layers_;
@@ -129,9 +131,11 @@ protected:
 	virtual void computeRange(const std::vector<float>& raw) = 0;
 	// Map a raw value into [0, 1] using the range computed above.
 	virtual float normalize(float rawValue) const = 0;
-	// Map a normalized value into a color (alpha is applied by the base class).
+	// Map a normalized value into a color (alpha is applied by the base class
+	// unless usesOwnColorAlpha() is overridden).
 	virtual sf::Color colorForNormalized(float t) const = 0;
 	virtual sf::Uint8 fieldAlpha() const { return 165; }
+	virtual bool usesOwnColorAlpha() const { return false; }
 
 	std::vector<float> raw_;      // last sampled grid (kept for legend/debug)
 	sf::VertexArray mesh_{ sf::PrimitiveType::Quads };

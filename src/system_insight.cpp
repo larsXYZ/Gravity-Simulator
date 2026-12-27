@@ -1,0 +1,658 @@
+#include "system_insight.h"
+
+#include "space.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <iomanip>
+#include <limits>
+#include <sstream>
+#include <unordered_map>
+
+namespace
+{
+	constexpr float kRefreshIntervalSeconds = 2.0f; // ~0.5 Hz periodic snapshot, independent of frame rate
+	constexpr size_t kCellPatchesPerFrame = 24;    // spread TGUI text updates across frames to avoid stalls
+	constexpr int kColumnCount = 7;
+	constexpr const char* kBaseHeaders[kColumnCount] = {
+		"Name", "Type", "Mass", "Radius", "Temp", "Speed", "Life"
+	};
+	constexpr float kColumnWidths[kColumnCount] = {
+		100.0f, 80.0f, 48.0f, 44.0f, 52.0f, 48.0f, 160.0f
+	};
+
+	std::string toLowerAscii(std::string s)
+	{
+		for (char& c : s)
+			c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+		return s;
+	}
+
+	std::string fmtFixed(double v, int precision, const char* fallback = "-")
+	{
+		if (!std::isfinite(v))
+			return fallback;
+		std::ostringstream ss;
+		ss << std::fixed << std::setprecision(precision) << v;
+		return ss.str();
+	}
+
+	double finiteOr(double v, double fallback)
+	{
+		return std::isfinite(v) ? v : fallback;
+	}
+
+	std::string shortLifeLabel(lType type)
+	{
+		switch (type)
+		{
+		case NONE: return "-";
+		case SINGLECELL: return "Unicellular";
+		case MULTICELL_SIMPLE: return "Multicellular";
+		case MULTICELL_COMPLEX: return "Complex";
+		case INTELLIGENT_TRIBAL: return "Tribal";
+		case INTELLIGENT_GLOBAL: return "Global";
+		case INTELLIGENT_INTERPLANETARY: return "Interplan.";
+		case COLONY: return "Colony";
+		default: return "-";
+		}
+	}
+
+	bool defaultAscendingFor(SystemInsight::SortKey key)
+	{
+		switch (key)
+		{
+		// "Biggest/hottest/fastest first" is the useful default for numeric columns.
+		case SystemInsight::SortKey::Mass:
+		case SystemInsight::SortKey::Radius:
+		case SystemInsight::SortKey::Temperature:
+		case SystemInsight::SortKey::Speed:
+		case SystemInsight::SortKey::Life:
+			return false;
+		default:
+			return true;
+		}
+	}
+
+	int compareStrings(const std::string& a, const std::string& b)
+	{
+		const int cmp = a.compare(b);
+		return cmp < 0 ? -1 : (cmp > 0 ? 1 : 0);
+	}
+
+	int compareDoubles(double a, double b)
+	{
+		return a < b ? -1 : (a > b ? 1 : 0);
+	}
+
+}
+
+SystemInsight::SystemInsight()
+{
+}
+
+bool SystemInsight::is_open() const
+{
+	return panel && panel->isVisible();
+}
+
+bool SystemInsight::is_focused() const
+{
+	return panel && panel->isVisible() && searchBox && searchBox->isFocused();
+}
+
+void SystemInsight::set_open(bool open)
+{
+	if (!panel)
+		return;
+
+	if (open)
+	{
+		if (!panel->isVisible())
+		{
+			panel->setVisible(true);
+			dirty = true;
+		}
+	}
+	else
+	{
+		if (panel->isVisible())
+			panel->setVisible(false);
+		pendingFocusId = -1;
+	}
+}
+
+void SystemInsight::toggle(Space& space)
+{
+	space.config.system_insight = !space.config.system_insight;
+	space.syncConfigToWidgets();
+}
+
+void SystemInsight::clear_selection()
+{
+	selected_id = -1;
+	pendingFocusId = -1;
+	pendingInfoId = -1;
+	if (listView)
+		listView->deselectItems();
+}
+
+void SystemInsight::setup(Space& space, tgui::Gui& gui)
+{
+	m_space = &space;
+
+	panel = tgui::ChildWindow::create("System Insight");
+	panel->setResizable(true);
+	panel->setClientSize({ 640, 330 });
+	panel->setMinimumSize({ 560, 250 });
+	panel->setPosition("100% - 660", 70);
+	panel->setVisible(false);
+	panel->setCloseBehavior(tgui::ChildWindow::CloseBehavior::Hide);
+	panel->onClose([this]() {
+		if (m_space)
+			m_space->config.system_insight = false;
+		pendingFocusId = -1;
+	});
+	gui.add(panel);
+
+	auto styleLabel = [](const tgui::Label::Ptr& lbl, const std::string& text, float x, float y, unsigned int size) {
+		lbl->setText(text);
+		lbl->setPosition(x, y);
+		lbl->setTextSize(size);
+		lbl->getRenderer()->setTextColor(sf::Color::Black);
+	};
+
+	// --- Single control row: search, type filter, life filter, count -------
+	searchBox = tgui::EditBox::create();
+	searchBox->setPosition(10, 8);
+	searchBox->setSize(168, 24);
+	searchBox->setTextSize(12);
+	searchBox->setDefaultText("Search name / civ...");
+	searchBox->onTextChange([this](const tgui::String&) {
+		resetViewOnNextRefresh = true;
+		dirty = true;
+	});
+	panel->add(searchBox);
+
+	typeFilter = tgui::ComboBox::create();
+	typeFilter->setPosition(184, 8);
+	typeFilter->setSize(126, 24);
+	typeFilter->setTextSize(12);
+	typeFilter->addItem("All types");
+	for (int t = 0; t < 8; ++t)
+		typeFilter->addItem(CelestialBody::getTypeString(static_cast<BodyType>(t)));
+	typeFilter->setSelectedItemByIndex(0);
+	typeFilter->onItemSelect([this](int) {
+		resetViewOnNextRefresh = true;
+		dirty = true;
+	});
+	panel->add(typeFilter);
+
+	lifeFilter = tgui::ComboBox::create();
+	lifeFilter->setPosition(316, 8);
+	lifeFilter->setSize(126, 24);
+	lifeFilter->setTextSize(12);
+	lifeFilter->addItem("Any life");
+	lifeFilter->addItem("Lifeless");
+	lifeFilter->addItem("Living");
+	lifeFilter->addItem("Civilization");
+	lifeFilter->setSelectedItemByIndex(0);
+	lifeFilter->onItemSelect([this](int) {
+		resetViewOnNextRefresh = true;
+		dirty = true;
+	});
+	panel->add(lifeFilter);
+
+	// Result count sits at the top right, right-aligned so it follows panel resizes.
+	countLabel = tgui::Label::create();
+	styleLabel(countLabel, "Showing 0 / 0", 446, 12, 11);
+	countLabel->setSize("100% - 456", 16);
+	countLabel->setHorizontalAlignment(tgui::HorizontalAlignment::Right);
+	countLabel->setVerticalAlignment(tgui::VerticalAlignment::Center);
+	panel->add(countLabel);
+
+	// --- Table ---------------------------------------------------------------
+	listView = tgui::ListView::create();
+	listView->setPosition(10, 40);
+	listView->setSize("100% - 20", "100% - 50");
+	listView->setAutoScroll(false);
+	listView->setTextSize(11);
+	listView->setHeaderTextSize(11);
+	listView->setItemHeight(21);
+	listView->setResizableColumns(false);
+	for (int c = 0; c < kColumnCount; ++c)
+	{
+		const bool numeric = (c == 2 || c == 3 || c == 4 || c == 5 || c == 7);
+		listView->addColumn(kBaseHeaders[c], kColumnWidths[c],
+			numeric ? tgui::HorizontalAlignment::Right : tgui::HorizontalAlignment::Left);
+	}
+	listView->setColumnExpanded(0, true);
+	listView->onItemSelect([this](int index) {
+		if (rebuilding)
+			return;
+		if (index >= 0 && static_cast<size_t>(index) < visibleIds.size())
+			selected_id = visibleIds[static_cast<size_t>(index)];
+		else
+			selected_id = -1;
+	});
+	listView->onDoubleClick([this](int index) {
+		if (index >= 0 && static_cast<size_t>(index) < visibleIds.size())
+		{
+			selected_id = visibleIds[static_cast<size_t>(index)];
+			pendingFocusId = selected_id;
+			pendingInfoId = selected_id;
+		}
+	});
+	listView->onHeaderClick([this](int column) { onHeaderClicked(column); });
+	panel->add(listView);
+
+	// Reflect the default sort (Mass, descending) in the table headers.
+	updateHeaders();
+}
+
+SystemInsight::SortKey SystemInsight::sortKeyForColumn(int column) const
+{
+	switch (column)
+	{
+	case 0: return SortKey::Name;
+	case 1: return SortKey::Type;
+	case 2: return SortKey::Mass;
+	case 3: return SortKey::Radius;
+	case 4: return SortKey::Temperature;
+	case 5: return SortKey::Speed;
+	case 6: return SortKey::Life;
+	default: return SortKey::Name;
+	}
+}
+
+int SystemInsight::columnForSortKey(SortKey key) const
+{
+	switch (key)
+	{
+	case SortKey::Name: return 0;
+	case SortKey::Type: return 1;
+	case SortKey::Mass: return 2;
+	case SortKey::Radius: return 3;
+	case SortKey::Temperature: return 4;
+	case SortKey::Speed: return 5;
+	case SortKey::Life: return 6;
+	default: return -1;
+	}
+}
+
+void SystemInsight::updateHeaders()
+{
+	if (!listView)
+		return;
+	const int sortColumn = columnForSortKey(sortKey);
+	for (int c = 0; c < kColumnCount; ++c)
+	{
+		std::string caption = kBaseHeaders[c];
+		if (c == sortColumn)
+			caption += ascending ? " ^" : " v";
+		listView->setColumnText(static_cast<size_t>(c), caption);
+	}
+}
+
+void SystemInsight::onHeaderClicked(int column)
+{
+	if (column < 0 || column >= kColumnCount)
+		return;
+	const SortKey key = sortKeyForColumn(column);
+	if (key == sortKey)
+		ascending = !ascending;
+	else
+	{
+		sortKey = key;
+		ascending = defaultAscendingFor(key);
+	}
+	updateHeaders();
+	resetViewOnNextRefresh = true;
+	dirty = true;
+}
+
+void SystemInsight::rebuildList(bool revealSelection)
+{
+	rebuilding = true;
+
+	unsigned int oldScroll = 0;
+	if (auto* vsb = listView->getVerticalScrollbar())
+		oldScroll = vsb->getValue();
+
+	listView->removeAllItems();
+	if (!displayedCells.empty())
+		listView->addMultipleItems(displayedCells);
+
+	int selectedRow = -1;
+	for (size_t i = 0; i < visibleIds.size(); ++i)
+	{
+		if (visibleIds[i] == selected_id)
+		{
+			selectedRow = static_cast<int>(i);
+			break;
+		}
+	}
+	if (selectedRow >= 0)
+		listView->setSelectedItem(static_cast<size_t>(selectedRow));
+	else
+		listView->deselectItems();
+
+	if (!revealSelection)
+	{
+		// Data-driven rebuild (a body appeared/vanished): keep the viewport
+		// where the user left it instead of snapping to the selection/top.
+		if (auto* vsb = listView->getVerticalScrollbar())
+			vsb->setValue(oldScroll);
+	}
+
+	rebuilding = false;
+}
+
+void SystemInsight::refresh(Space& space)
+{
+	dirty = false;
+	refreshClock.restart();
+
+	const auto& planets = space.getPlanets();
+	lastPlanetCount = planets.size();
+	lastEpoch = space.getSimEpoch();
+
+	std::unordered_map<int, const CelestialBody*> byId;
+	byId.reserve(planets.size() * 2 + 1);
+	for (const auto& p : planets)
+		byId[p.getId()] = &p;
+
+	// Selection is dropped only when its body no longer exists; filters and
+	// re-sorts keep it so it can reappear when the filter is relaxed.
+	if (selected_id != -1 && byId.find(selected_id) == byId.end())
+	{
+		selected_id = -1;
+		if (pendingFocusId >= 0)
+			pendingFocusId = -1;
+	}
+
+	const std::string needle = toLowerAscii(searchBox->getText().toStdString());
+	const int typeIndex = typeFilter->getSelectedItemIndex();
+	const LifeFilter lifeMode = static_cast<LifeFilter>(std::max(0, lifeFilter->getSelectedItemIndex()));
+	const auto tempUnit = static_cast<TemperatureUnit>(std::max(0, space.temperatureUnitSelector->getSelectedIndex()));
+
+	std::vector<Row> rows;
+	rows.reserve(planets.size());
+
+	for (const auto& p : planets)
+	{
+		Row row;
+		row.id = p.getId();
+		row.name = p.getName();
+		row.nameLower = toLowerAscii(row.name);
+		row.type = p.getDisplayName();
+		row.typeLower = toLowerAscii(row.type);
+		row.bodyType = p.getType();
+		row.mass = finiteOr(p.getMass(), 0.0);
+		row.radius = finiteOr(p.getRadius(), 0.0);
+		row.tempK = finiteOr(p.getTemp(), 0.0);
+		row.speed = finiteOr(static_cast<double>(std::hypot(p.getxv(), p.getyv())), 0.0);
+		row.lifeLevel = static_cast<int>(p.getLife().getTypeEnum());
+
+		// --- filters ---
+		if (typeIndex > 0 && static_cast<int>(row.bodyType) != typeIndex - 1)
+			continue;
+		switch (lifeMode)
+		{
+		case LifeFilter::Lifeless:
+			if (row.lifeLevel != NONE) continue;
+			break;
+		case LifeFilter::Living:
+			if (row.lifeLevel < SINGLECELL || row.lifeLevel > MULTICELL_COMPLEX) continue;
+			break;
+		case LifeFilter::Civilization:
+			if (row.lifeLevel < INTELLIGENT_TRIBAL) continue;
+			break;
+		case LifeFilter::Any:
+		default:
+			break;
+		}
+		const std::string& civName = p.getLife().getCivName();
+		row.searchText = row.nameLower;
+		if (row.lifeLevel >= INTELLIGENT_TRIBAL && !civName.empty())
+			row.searchText += "\n" + toLowerAscii(civName);
+		if (!needle.empty() && row.searchText.find(needle) == std::string::npos)
+			continue;
+
+		// --- display cells ---
+		std::string lifeText = shortLifeLabel(static_cast<lType>(row.lifeLevel));
+		if (row.lifeLevel >= INTELLIGENT_TRIBAL && !civName.empty())
+			lifeText += " " + civName;
+
+		const std::string tempText = std::isfinite(p.getTemp())
+			? Space::temperature_info_string(p.getTemp(), tempUnit)
+			: "-";
+
+		row.cells = {
+			tgui::String(row.name),
+			tgui::String(row.type),
+			tgui::String(fmtFixed(row.mass, 2)),
+			tgui::String(fmtFixed(row.radius, 1)),
+			tgui::String(tempText),
+			tgui::String(fmtFixed(row.speed, 3)),
+			tgui::String(lifeText)
+		};
+		rows.push_back(std::move(row));
+	}
+
+	const SortKey key = sortKey;
+	const bool asc = ascending;
+	std::stable_sort(rows.begin(), rows.end(), [key, asc](const Row& a, const Row& b) {
+		int cmp = 0;
+		switch (key)
+		{
+		case SortKey::Name:        cmp = compareStrings(a.nameLower, b.nameLower); break;
+		case SortKey::Type:        cmp = compareStrings(a.typeLower, b.typeLower); break;
+		case SortKey::Mass:        cmp = compareDoubles(a.mass, b.mass); break;
+		case SortKey::Radius:      cmp = compareDoubles(a.radius, b.radius); break;
+		case SortKey::Temperature: cmp = compareDoubles(a.tempK, b.tempK); break;
+		case SortKey::Speed:       cmp = compareDoubles(a.speed, b.speed); break;
+		case SortKey::Life:        cmp = (a.lifeLevel < b.lifeLevel) ? -1 : (a.lifeLevel > b.lifeLevel ? 1 : 0); break;
+		case SortKey::Id:          cmp = (a.id < b.id) ? -1 : (a.id > b.id ? 1 : 0); break;
+		}
+		if (cmp == 0)
+			return a.id < b.id; // stable tie-breaker: rows never jitter between refreshes
+		return asc ? (cmp < 0) : (cmp > 0);
+	});
+
+	std::vector<int> newIds;
+	std::vector<std::vector<tgui::String>> newCells;
+	newIds.reserve(rows.size());
+	newCells.reserve(rows.size());
+	for (auto& row : rows)
+	{
+		newIds.push_back(row.id);
+		newCells.push_back(std::move(row.cells));
+	}
+
+	countLabel->setText("Showing " + std::to_string(newIds.size()) + " / " + std::to_string(planets.size()));
+
+	const bool resetView = resetViewOnNextRefresh;
+	resetViewOnNextRefresh = false;
+
+	if (newIds != visibleIds)
+	{
+		visibleIds = std::move(newIds);
+		displayedCells = std::move(newCells);
+		cellSyncPending = false;
+		rebuildList(resetView);
+	}
+	else
+	{
+		// Same rows in the same order: stage changed cells and apply them in small
+		// per-frame batches (see processPendingCellPatches) instead of stalling one
+		// frame with hundreds of TGUI text rebuilds.
+		targetCells = std::move(newCells);
+		cellSyncPending = true;
+		cellSyncRow = 0;
+		cellSyncCol = 0;
+	}
+}
+
+void SystemInsight::processPendingCellPatches()
+{
+	if (!cellSyncPending || !listView)
+		return;
+	size_t budget = kCellPatchesPerFrame;
+	while (budget > 0 && cellSyncRow < displayedCells.size())
+	{
+		if (cellSyncRow >= targetCells.size() ||
+			cellSyncCol >= displayedCells[cellSyncRow].size())
+		{
+			++cellSyncRow;
+			cellSyncCol = 0;
+			continue;
+		}
+		if (cellSyncCol < targetCells[cellSyncRow].size() &&
+			displayedCells[cellSyncRow][cellSyncCol] != targetCells[cellSyncRow][cellSyncCol])
+		{
+			displayedCells[cellSyncRow][cellSyncCol] = targetCells[cellSyncRow][cellSyncCol];
+			listView->changeSubItem(cellSyncRow, cellSyncCol,
+				displayedCells[cellSyncRow][cellSyncCol]);
+			--budget;
+		}
+		++cellSyncCol;
+		if (cellSyncCol >= displayedCells[cellSyncRow].size())
+		{
+			++cellSyncRow;
+			cellSyncCol = 0;
+		}
+	}
+	if (cellSyncRow >= displayedCells.size())
+		cellSyncPending = false;
+}
+
+void SystemInsight::update(Space& space, sf::View& view, const sf::RenderWindow& window)
+{
+	if (!panel)
+		return;
+
+	if (space.config.system_insight != panel->isVisible())
+		set_open(space.config.system_insight);
+
+	// Deferred actions (run here so the latest camera view is available).
+	if (pendingFocusId >= 0)
+	{
+		const int id = pendingFocusId;
+		pendingFocusId = -1;
+		if (const CelestialBody* target = space.findPlanetPtr(id))
+		{
+			space.object_tracker.deactivate();
+
+			const sf::Vector2f screenSize(static_cast<float>(window.getSize().x), static_cast<float>(window.getSize().y));
+			sf::Vector2f anchor = screenSize * 0.5f;
+			if (panel->isVisible() && screenSize.x > 0.0f && screenSize.y > 0.0f)
+			{
+				const sf::Vector2f p = panel->getAbsolutePosition();
+				const sf::Vector2f s = panel->getSize();
+				const bool centerCovered = anchor.x >= p.x - 4.0f && anchor.x <= p.x + s.x + 4.0f &&
+					anchor.y >= p.y - 4.0f && anchor.y <= p.y + s.y + 4.0f;
+				if (centerCovered)
+				{
+					// On small windows the floating panel can cover the screen center;
+					// center the body in the largest unobstructed region instead.
+					float bestArea = 0.0f;
+					sf::FloatRect best(anchor.x, anchor.y, 0.0f, 0.0f);
+					auto consider = [&](float left, float top, float right, float bottom) {
+						left = std::max(0.0f, left);
+						top = std::max(0.0f, top);
+						right = std::min(screenSize.x, right);
+						bottom = std::min(screenSize.y, bottom);
+						const float w = right - left;
+						const float h = bottom - top;
+						if (w > 40.0f && h > 40.0f && w * h > bestArea)
+						{
+							bestArea = w * h;
+							best = sf::FloatRect(left, top, w, h);
+						}
+					};
+					consider(0.0f, 0.0f, p.x - 4.0f, screenSize.y);
+					consider(p.x + s.x + 4.0f, 0.0f, screenSize.x, screenSize.y);
+					consider(0.0f, 0.0f, screenSize.x, p.y - 4.0f);
+					consider(0.0f, p.y + s.y + 4.0f, screenSize.x, screenSize.y);
+					if (bestArea > 0.0f)
+						anchor = { best.left + best.width * 0.5f, best.top + best.height * 0.5f };
+				}
+			}
+			if (screenSize.x > 0.0f && screenSize.y > 0.0f)
+			{
+				const float scaleX = view.getSize().x / screenSize.x;
+				const float scaleY = view.getSize().y / screenSize.y;
+				const float dx = (anchor.x - screenSize.x * 0.5f) * scaleX;
+				const float dy = (anchor.y - screenSize.y * 0.5f) * scaleY;
+				view.setCenter(target->getx() - dx, target->gety() - dy);
+			}
+			else
+			{
+				view.setCenter(target->getx(), target->gety());
+			}
+		}
+	}
+	if (pendingInfoId >= 0)
+	{
+		const int id = pendingInfoId;
+		pendingInfoId = -1;
+		if (space.findPlanetPtr(id))
+			space.object_info.activate(id);
+	}
+
+	if (!panel->isVisible())
+		return;
+
+	const bool structureChanged = space.getPlanets().size() != lastPlanetCount || space.getSimEpoch() != lastEpoch;
+	if (dirty || structureChanged || refreshClock.getElapsedTime().asSeconds() >= kRefreshIntervalSeconds)
+		refresh(space);
+	processPendingCellPatches();
+}
+
+void SystemInsight::render(Space& space, sf::RenderWindow& window, const sf::View& worldView)
+{
+	if (!panel || !panel->isVisible() || selected_id < 0)
+		return;
+
+	const CelestialBody* target = space.findPlanetPtr(selected_id);
+	if (!target)
+		return;
+
+	const sf::Vector2f panelPos = panel->getAbsolutePosition();
+	const sf::Vector2f panelSize = panel->getSize();
+	const sf::Vector2i objectPx = window.mapCoordsToPixel(
+		sf::Vector2f(static_cast<float>(target->getx()), static_cast<float>(target->gety())), worldView);
+	const sf::Vector2f objectScreen(static_cast<float>(objectPx.x), static_cast<float>(objectPx.y));
+
+	const sf::Vector2f corners[4] = {
+		panelPos,
+		{ panelPos.x + panelSize.x, panelPos.y },
+		{ panelPos.x, panelPos.y + panelSize.y },
+		{ panelPos.x + panelSize.x, panelPos.y + panelSize.y }
+	};
+	sf::Vector2f closest = corners[0];
+	float bestDistSq = std::numeric_limits<float>::max();
+	for (const auto& corner : corners)
+	{
+		const sf::Vector2f d = corner - objectScreen;
+		const float distSq = d.x * d.x + d.y * d.y;
+		if (distSq < bestDistSq)
+		{
+			bestDistSq = distSq;
+			closest = corner;
+		}
+	}
+
+	const sf::Color lineColor(0, 255, 255, 105); // faint cyan, matches the Object Info connector
+	sf::VertexArray line(sf::PrimitiveType::Lines, 2);
+	line[0] = sf::Vertex(closest, lineColor);
+	line[1] = sf::Vertex(objectScreen, lineColor);
+
+	const sf::View previousView = window.getView();
+	const sf::Vector2u windowSize = window.getSize();
+	window.setView(sf::View(sf::FloatRect(0.0f, 0.0f, static_cast<float>(windowSize.x), static_cast<float>(windowSize.y))));
+	window.draw(line);
+	window.setView(previousView);
+}
