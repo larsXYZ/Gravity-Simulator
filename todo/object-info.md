@@ -1,6 +1,6 @@
 # Object Info polish: stable width, educational descriptions, better layout
 
-Status: **requested / not implemented** (user feedback during v1.4 testing, 2026-12-27).
+Status: **in progress** (pulled ahead of trailer, 2026-12-27; user feedback during v1.4 testing).
 
 User feedback:
 > Currently the object info is as small as possible which is nice (ish) but some things lack..
