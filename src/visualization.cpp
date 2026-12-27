@@ -26,7 +26,42 @@ namespace
 	constexpr float kGravityVectorMaxLengthPx = 10.0f;
 	constexpr float kGravityVectorHeadLengthPx = 3.0f;
 	constexpr float kGravityVectorHeadHalfWidthPx = 1.8f;
-	const sf::Color kGravityVectorColor(235, 240, 250, 200);
+	constexpr sf::Uint8 kGravityVectorAlpha = 215;
+
+	// Direction -> hue color wheel (0..1 hue, saturation, value, alpha).
+	sf::Color hsvColor(float h, float s, float v, sf::Uint8 alpha)
+	{
+		h -= std::floor(h);
+		const float h6 = h * 6.0f;
+		const int sector = static_cast<int>(h6) % 6;
+		const float f = h6 - std::floor(h6);
+		const float p = v * (1.0f - s);
+		const float q = v * (1.0f - s * f);
+		const float t = v * (1.0f - s * (1.0f - f));
+		float r = 0.0f, g = 0.0f, b = 0.0f;
+		switch (sector)
+		{
+		case 0: r = v; g = t; b = p; break;
+		case 1: r = q; g = v; b = p; break;
+		case 2: r = p; g = v; b = t; break;
+		case 3: r = p; g = q; b = v; break;
+		case 4: r = t; g = p; b = v; break;
+		default: r = v; g = p; b = q; break;
+		}
+		return sf::Color(
+			static_cast<sf::Uint8>(r * 255.0f),
+			static_cast<sf::Uint8>(g * 255.0f),
+			static_cast<sf::Uint8>(b * 255.0f),
+			alpha);
+	}
+
+	sf::Color gravityDirectionColor(float ux, float uy)
+	{
+		constexpr float kTwoPi = 6.28318530717958647692f;
+		float hue = std::atan2(uy, ux) / kTwoPi;
+		if (hue < 0.0f) hue += 1.0f;
+		return hsvColor(hue, 0.78f, 1.0f, kGravityVectorAlpha);
+	}
 
 	// --- small drawing / formatting helpers ---------------------------------
 
@@ -597,12 +632,13 @@ namespace
 				const sf::Vector2f wing1 = back + perp * headHalfW;
 				const sf::Vector2f wing2 = back - perp * headHalfW;
 
-				mesh_[vi++] = sf::Vertex(tail, kGravityVectorColor);
-				mesh_[vi++] = sf::Vertex(tip, kGravityVectorColor);
-				mesh_[vi++] = sf::Vertex(tip, kGravityVectorColor);
-				mesh_[vi++] = sf::Vertex(wing1, kGravityVectorColor);
-				mesh_[vi++] = sf::Vertex(tip, kGravityVectorColor);
-				mesh_[vi++] = sf::Vertex(wing2, kGravityVectorColor);
+				const sf::Color arrowColor = gravityDirectionColor(a.ux, a.uy);
+				mesh_[vi++] = sf::Vertex(tail, arrowColor);
+				mesh_[vi++] = sf::Vertex(tip, arrowColor);
+				mesh_[vi++] = sf::Vertex(tip, arrowColor);
+				mesh_[vi++] = sf::Vertex(wing1, arrowColor);
+				mesh_[vi++] = sf::Vertex(tip, arrowColor);
+				mesh_[vi++] = sf::Vertex(wing2, arrowColor);
 			}
 		}
 

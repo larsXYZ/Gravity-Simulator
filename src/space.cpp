@@ -960,7 +960,8 @@ void Space::update()
 		{
 			double& nextLaunch = colony_launch_cooldown[planet.getId()];
 			if (curr_time >= nextLaunch)
-				nextLaunch = curr_time + (launchColonyShip(planet) ? 3000.0 : 1000.0);
+				nextLaunch = curr_time + (launchColonyShip(planet)
+					? global_civ_colony_success_cooldown : global_civ_colony_cooldown);
 		}
 	}
 
@@ -1858,6 +1859,11 @@ Planet* Space::findPlanetPtr(int id)
 
 int Space::findBestPlanetByRef(const Planet& query_planet)
 {
+	return findBestPlanetByPosition(query_planet.getPosition(), query_planet.getId());
+}
+
+int Space::findBestPlanetByPosition(sf::Vector2f queryPos, int queryId)
+{
 	// Colony target: the CLOSEST colonizable world (rocky or terrestrial,
 	// life below civilization level) that no ship is already heading to.
 	// Technological colonies can settle any solid world, even ones that
@@ -1872,13 +1878,13 @@ int Space::findBestPlanetByRef(const Planet& query_planet)
 		{
 			const int nr = planets[i].getLife().getTypeEnum();
 			if (nr >= 4) continue;
-			if (&planets[i] == &query_planet) continue;
+			if (planets[i].getId() == queryId) continue;
 			bool alreadyTargeted = false;
 			for (const auto& ship : colony_ships)
 				if (ship.targetId == planets[i].getId()) { alreadyTargeted = true; break; }
 			if (alreadyTargeted) continue;
-			const double dx = (double)planets[i].getPosition().x - query_planet.getPosition().x;
-			const double dy = (double)planets[i].getPosition().y - query_planet.getPosition().y;
+			const double dx = (double)planets[i].getPosition().x - queryPos.x;
+			const double dy = (double)planets[i].getPosition().y - queryPos.y;
 			const double dist2 = dx * dx + dy * dy;
 			if (dist2 < nearest)
 			{
@@ -1909,7 +1915,9 @@ bool Space::launchColonyShip(Planet& source)
 	const sf::Vector2f tgtVel = target.getVelocity();
 
 	const double dist0 = std::hypot(tgtPos.x - srcPos.x, tgtPos.y - srcPos.y);
-	double speed = std::clamp(dist0 / 3000.0, 0.15, 8.0);
+	// Colony ships travel slowly so gravity visibly bends their trajectories.
+	constexpr double colonyShipSpeedScale = 0.5;
+	double speed = std::clamp(dist0 / 3000.0, 0.15, 8.0) * colonyShipSpeedScale;
 
 	// Launch from altitude at above escape velocity, or the ship just
 	// falls back onto its homeworld.
@@ -1922,7 +1930,7 @@ bool Space::launchColonyShip(Planet& source)
 		srcPos.x + toTgt.x * (float)launchR,
 		srcPos.y + toTgt.y * (float)launchR);
 	const double vEsc = std::sqrt(2.0 * G * source.getMass() / std::max(launchR, 0.01));
-	speed = std::max(speed, 1.3 * vEsc);
+	speed = std::max(speed, 1.05 * vEsc);
 
 	// Lead pursuit: aim where the target will be (iterated, no added error).
 	sf::Vector2f aim = tgtPos;
@@ -1955,6 +1963,17 @@ void Space::updateColonyShips()
 	for (size_t i = 0; i < colony_ships.size(); )
 	{
 		ColonyShip& ship = colony_ships[i];
+		// Retarget if the destination vanished or developed its own civilization
+		// while the slow ship was in flight.
+		{
+			Planet* currentTarget = findPlanetPtr(ship.targetId);
+			if (!currentTarget || static_cast<int>(currentTarget->getLife().getTypeEnum()) >= 4)
+			{
+				const int newIdx = findBestPlanetByPosition(ship.pos, -1);
+				if (newIdx >= 0)
+					ship.targetId = planets[newIdx].getId();
+			}
+		}
 		// Guidance: steer toward the predicted intercept point with limited
 		// acceleration (speed magnitude preserved). Ballistic-only shots
 		// miss orbiting targets by hundreds of units at range.
@@ -1979,7 +1998,8 @@ void Space::updateColonyShips()
 							desired.y / (float)dLen * (float)speedMag);
 						sf::Vector2f dv = desired - ship.vel;
 						const double dvMag = std::hypot(dv.x, dv.y);
-						const double maxDv = 0.0008 * dt;
+						// Weak steering: gravity does most of the bending, giving visibly curved flights.
+						const double maxDv = 0.00002 * dt;
 						if (dvMag > maxDv && dvMag > 0) {
 							const float scale = (float)(maxDv / dvMag);
 							dv.x *= scale;
