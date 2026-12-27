@@ -116,12 +116,11 @@ namespace
 		window.draw(t);
 	}
 
-	// Plain white intensity bar: dim on the left, bright on the right.
+	// Plain intensity bar for the light legend panels: dim gray on the left, black on the right.
 	void drawLegendBar(sf::RenderTarget& target, float x, float y, float w, float h)
 	{
-		constexpr sf::Uint8 kLowAlpha = 60;
-		const sf::Color c0(255, 255, 255, kLowAlpha);
-		const sf::Color c1(255, 255, 255, 255);
+		const sf::Color c0(165, 165, 165, 255);
+		const sf::Color c1(0, 0, 0, 255);
 		sf::VertexArray quad(sf::PrimitiveType::Quads, 4);
 		quad[0] = sf::Vertex({ x, y }, c0);
 		quad[1] = sf::Vertex({ x + w, y }, c1);
@@ -130,8 +129,8 @@ namespace
 		target.draw(quad);
 	}
 
-	const sf::Color kLegendTitleColor(255, 255, 255, 255);
-	const sf::Color kLegendBodyColor(255, 255, 255, 190);
+	const sf::Color kLegendTitleColor(0, 0, 0, 255);
+	const sf::Color kLegendBodyColor(40, 40, 40, 255);
 
 	inline void hashMix(std::size_t& h, std::uint64_t v)
 	{
@@ -345,7 +344,7 @@ namespace
 			sf::RectangleShape habBand({ std::max(2.0f, (tWarm - tCold) * barW), 11.0f });
 			habBand.setPosition(std::round(barX + tCold * barW), barY - 3.0f);
 			habBand.setFillColor(sf::Color::Transparent);
-			habBand.setOutlineColor(sf::Color::White);
+			habBand.setOutlineColor(sf::Color::Black);
 			habBand.setOutlineThickness(1.0f);
 			window.draw(habBand);
 
@@ -849,9 +848,9 @@ namespace
 			const sf::Vector2f& topLeft, float width) const override
 		{
 			(void)width;
-			drawText(window, font, "Trails", 12, sf::Color::White,
+			drawText(window, font, "Trails", 12, kLegendTitleColor,
 				topLeft.x + 10.0f, topLeft.y + 6.0f);
-			drawText(window, font, "Long orbital trails, all bodies", 10, sf::Color(210, 210, 210),
+			drawText(window, font, "Long orbital trails, all bodies", 10, kLegendBodyColor,
 				topLeft.x + 10.0f, topLeft.y + 20.0f);
 		}
 
@@ -1166,10 +1165,11 @@ void VisualizationManager::drawLegends(const LayerContext& ctx)
 		bottom -= height;
 		const sf::Vector2f topLeft(right - width, bottom);
 
+		// Match the light TGUI window style used by the rest of the app.
 		sf::RectangleShape panel({ width, height });
 		panel.setPosition(topLeft);
-		panel.setFillColor(sf::Color(0, 0, 0, 215));
-		panel.setOutlineColor(sf::Color(255, 255, 255, 190));
+		panel.setFillColor(sf::Color(230, 230, 230, 238));
+		panel.setOutlineColor(sf::Color(110, 110, 110, 255));
 		panel.setOutlineThickness(1.0f);
 		ctx.window.draw(panel);
 
