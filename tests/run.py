@@ -18,7 +18,7 @@ from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
 ROOT = TESTS.parent
-SLOWEST = ["scenarios", "repeatable", "saved_scenes"]
+SLOWEST = ["pictures", "scenario_menu", "lagrange", "orbit_layer", "roche", "repeatable", "roche_layer", "saved_scenes"]
 
 
 def run(name, command, env):

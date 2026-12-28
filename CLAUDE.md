@@ -76,6 +76,7 @@ To show the user a running game instead: `Gravity-Simulator.exe --skip-launcher 
 | `tests/test_repeatable.py` | Same seed gives the same result, on any number of threads |
 | `tests/test_udp.py` | Commands, save files, leaving the user alone |
 | `tests/test_interface.py` | Every tool, option and panel, used with the mouse |
+| `tests/test_scenario_menu.py` | The scenario menu, its files and what they show, saving your own |
 | `tests/test_lagrange.py` | Lagrange points: light bodies staying there, the pair, the layer |
 | `tests/test_orbit_layer.py` | Orbit layer: bodies stay on the line drawn at the start |
 | `tests/test_roche_layer.py` | Roche limit layer: rings are where shedding and breakup start; the Options menu fits 800x600 |
@@ -106,6 +107,7 @@ To show the user a running game instead: `Gravity-Simulator.exe --skip-launcher 
 | DUMP | `DUMP [path]` | JSON state (inline, or writes savefile to path: `OK <path> <bytes> <count>`) |
 | LOAD | `LOAD <path>` | `OK <count>` / `ERR ...` — loads a DUMP savefile (validates bodies and particles; life-internal state not saved) |
 | RESET | `RESET` | `OK` |
+| SCENARIO | `SCENARIO LIST`, `SCENARIO <title or file>`, `SCENARIO SAVE [REPLACE] <title>`, `SCENARIO FOLDER` | JSON list / `OK <count>` / `OK` / path of the player's folder |
 | KEY | `KEY <key_name>` | `OK` |
 | GET_OBJECT | `GET_OBJECT <id>` | `<id> <x> <y> <xv> <yv> <mass> <radius> <type>` |
 | LIST | `LIST` | `<id1> <id2> ...` |
@@ -178,6 +180,14 @@ In-game error/warning reporting (`src/diagnostics.h/.cpp` core, `src/diagnostics
 - Warnings/Errors appear as a top-center toast (amber warning ~4 s, red error ~8 s, click to dismiss, hover pauses timer). Unseen warnings/errors collect on a small badge above the Options cog (red if any error, amber otherwise); clicking opens the white `Diagnostics` ChildWindow (also via Options > `Diagnostics...`) with newest-first entries, `Copy` (clipboard) and `Clear`. With the HUD hidden (F1) a minimal SFML alert strip still shows the active toast. Info entries are window/console only.
 - Routed failure sites include Bloom shader/render-texture failures, font loads, UDP bind/listener errors, F5/F7 save/load failures (full `err` detail; `saveStateInfo` label and UDP `ERR ...` strings unchanged), `options.json` read/save failures, launcher `settings.txt` read/save failures and startup fatal exceptions (`MessageBoxA` + exit code 1).
 - `Show console window` checkbox lives inside the Diagnostics ChildWindow (`show_console`, default 0; also UDP `SET show_console 0|1` / `GET show_console`): in Release builds enabling it calls `AllocConsole()` (title `Gravity Simulator Console`, stdout/stderr redirected via `freopen_s`) and unchecking hides only the console the app allocated; later re-enabling shows it again. Debug builds inherit the terminal/IDE console, which is never hidden or freed, so toggling is a no-op there. Applied at startup in `Space::runSim` and on change/`syncConfigToWidgets`.
+
+### Scenarios
+
+`src/scenarios.h/.cpp`. The menu lists every save file in `resources/scenarios/` (comes with the game) and `%APPDATA%/Gravity-Simulator/scenarios/` (the player's own), read again each time it opens. To add one: drop a save file (F5, `DUMP`) in a folder, or use "Save as scenario..." in the menu. An optional block in front describes it, all fields optional:
+
+`{"scenario": {"title": "Trojans", "description": "...", "order": 6, "timestep": 10, "layers": "life trails", "enlarge": 2, "names": 1, "select": "Jupiter"}, ...`
+
+`enlarge` draws bodies with at least that radius in pixels (drawing only), `names` writes their names, `select` opens Object Info. What a scenario sets (layers, gravity, heat, fuel burn, auto bound, max particles) lasts until the scene is cleared or another is loaded and is never written to `options.json`. `solar_system.json` and the Lagrange scenarios are computed by `tools/make_solar_system.py` and `tools/make_lagrange.py`: change those, not the files.
 
 ### Visualization layers
 

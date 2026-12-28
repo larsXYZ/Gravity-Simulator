@@ -1,0 +1,511 @@
+"""The scenario menu, the files in it, and saving your own."""
+import json
+import math
+import re
+import shutil
+import tempfile
+from pathlib import Path
+
+import pytest
+
+from sim import ROOT, Sim
+
+BUILT_IN = {p.stem: json.loads(p.read_text(encoding="utf8")) for p in (ROOT / "resources" / "scenarios").glob("*.json")}
+LAYERS = re.findall(r"bool layer_(\w+)", (ROOT / "src" / "sim_config.h").read_text(encoding="utf8"))
+PLANETS = ["Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune"]
+
+
+@pytest.fixture
+def folder(game):
+    """The player's scenario folder, empty before and after. Closes what is open."""
+    path = Path(game.cmd("SCENARIO FOLDER"))
+    assert Path(tempfile.gettempdir()).resolve() in path.resolve().parents, "never the user's own folder"
+    path.mkdir(parents=True, exist_ok=True)
+
+    def clear():
+        for file in path.iterdir():
+            file.unlink()
+    clear()
+    yield path
+    clear()
+    game.release_all()
+    game.cmd("SET gui 1")
+    while windows := [name for name, w in game.ui().items() if w["kind"] == "ChildWindow"]:
+        game.ui_close(windows[-1])
+
+
+def start(sim, name):
+    sim.cmd(f"SCENARIO {name}")
+    sim.cmd("PAUSE")
+    sim.flush()
+
+
+def view(sim):
+    return [float(v) for v in sim.cmd("CAM").split()[:4]]
+
+
+def listed(sim, own=None):
+    entries = json.loads(sim.cmd("SCENARIO LIST"))
+    return [e["title"] for e in entries if own is None or (e["folder"] == "player") == own]
+
+
+def rows(sim):
+    """Buttons in the list, from top to bottom."""
+    found = [(w["y"], name) for name, w in sim.ui().items() if name.startswith("scenario_") and w["kind"] == "Button"]
+    return [name for _, name in sorted(found) if name not in ("scenario_replace", "scenario_cancel")]
+
+
+def layers(sim):
+    return {name for name in LAYERS if sim.cmd(f"GET layer_{name}") == "1"}
+
+
+def named(sim):
+    return {o["name"]: o for o in sim.objects()}
+
+
+def distance(a, b):
+    return math.hypot(a["x"] - b["x"], a["y"] - b["y"])
+
+
+# --- menu ---------------------------------------------------------------------
+
+@pytest.mark.parametrize("size", [(1280, 720), (1920, 1080), (800, 600)], ids=lambda s: f"{s[0]}x{s[1]}")
+def test_menu_covers_nothing(size):
+    with Sim(*size) as sim:
+        before = sim.ui()
+        icons = [before[n] for n in ("clear_button", "scenario_button", "insight_button", "options_button")]
+        assert [b["x"] - a["x"] for a, b in zip(icons, icons[1:])] == [33, 33, 33]
+        sim.ui_click("scenario_button")
+        menu = sim.ui()["scenarios"]
+        assert menu["x"] >= 0 and menu["y"] >= 0
+        for name, w in before.items():
+            apart = (w["x"] + w["width"] <= menu["x"] or menu["x"] + menu["width"] <= w["x"]
+                     or w["y"] + w["height"] <= menu["y"] or menu["y"] + menu["height"] <= w["y"])
+            assert apart, f"covers {name}"
+        sim.ui_click("scenario_button")
+        assert "scenarios" not in sim.ui()
+        # Beside the edit icon, which is there while Object Info is open.
+        start(sim, "trojans")
+        shown = sim.ui()
+        xs = [shown[n]["x"] for n in ("clear_button", "scenario_button", "insight_button", "edit_button", "options_button")]
+        assert [b - a for a, b in zip(xs, xs[1:])] == [33] * 4
+
+
+def test_each_file_is_listed_once_in_order(sim, folder):
+    order = sorted(BUILT_IN, key=lambda n: BUILT_IN[n]["scenario"]["order"])
+    assert listed(sim) == [BUILT_IN[n]["scenario"]["title"] for n in order]
+    sim.ui_click("scenario_button")
+    shown = rows(sim)
+    assert shown == [f"scenario_{n}" for n in order]
+    assert "scenarios_own" not in sim.ui()
+    sim.ui_close("scenarios")
+    assert "scenarios" not in sim.ui()
+
+
+def test_choosing_replaces_an_empty_space_at_once(sim, folder):
+    sim.ui_click("scenario_button")
+    sim.ui_click("scenario_figure_eight")
+    sim.flush()
+    assert not {"scenarios", "scenario_question"} & set(sim.ui())
+    assert {"Clotho", "Lachesis", "Atropos"} == set(named(sim))
+    assert sim.cmd("STATE").startswith("running")
+
+
+def test_question_when_something_is_there(sim, folder):
+    body = sim.add(0, 0, 0, 0, 10)
+    sim.flush()
+    for answer in ("scenario_cancel", "scenario_replace"):
+        sim.ui_click("scenario_button")
+        sim.ui_click("scenario_figure_eight")
+        sim.flush()
+        assert "scenario_question" in sim.ui() and "scenarios" not in sim.ui()
+        assert [o["id"] for o in sim.objects()] == [body]
+        sim.ui_click(answer)
+        sim.flush()
+        assert "scenario_question" not in sim.ui()
+        assert sim.metrics()["bodies"] == (1 if answer == "scenario_cancel" else 3)
+
+
+# --- the player's folder ------------------------------------------------------
+
+def test_a_dropped_file_appears_and_loads(sim, folder):
+    sim.ui_click("scenario_button")
+    sim.ui_click("scenario_button")
+    sim.add(5, 6, 0, 0, 7)
+    sim.batch(["SET timestep 3", "SET layer_trails 1", "CAM TO 5 6 400 0"])
+    sim.flush()
+    saved = view(sim)
+    sim.cmd(f"DUMP {(folder / 'my_system.json').as_posix()}")  # a plain save, like F5
+    sim.reset()
+    sim.ui_click("scenario_button")
+    assert rows(sim)[-1] == "scenario_my_system" and "scenarios_own" in sim.ui()
+    assert sim.ui()["scenario_my_system"]["text"] == "My system"
+    start(sim, "my system")
+    [body] = sim.objects()
+    assert (body["x"], body["y"], body["mass"]) == (5, 6, 7)
+    assert (sim.cmd("GET timestep"), layers(sim), view(sim)) == ("3", {"trails"}, pytest.approx(saved))
+
+
+def test_same_name_as_a_built_in_one(sim, folder):
+    sim.add(0, 0, 0, 0, 7)
+    sim.flush()
+    sim.cmd(f"DUMP {(folder / 'flower.json').as_posix()}")
+    assert [t.lower() for t in listed(sim)].count("flower") == 2
+    start(sim, "flower")
+    assert "Corolla" in named(sim), "the built-in one is preferred"
+
+
+def test_broken_files_are_left_out_with_one_warning(game, folder):
+    game.reset()
+    before = game.errors()
+    (folder / "broken.json").write_text('{"bodies": [{"x": 1', encoding="utf8")
+    (folder / "empty.json").write_text("", encoding="utf8")
+    (folder / "notes.txt").write_text("{}", encoding="utf8")
+    for _ in range(3):
+        assert listed(game, own=True) == []
+    new = [e for e in game.errors() if e not in before and "Not a save file" in e]
+    assert sorted(e.split(": ")[-1] for e in new) == ["broken.json", "empty.json"]
+    # Looks like a save file, but cannot be loaded: nothing is lost.
+    (folder / "bad_body.json").write_text('{"bodies": [{"x": 1}]}', encoding="utf8")
+    body = game.add(0, 0, 0, 0, 5)
+    game.flush()
+    assert game.ask("SCENARIO bad body").startswith("ERR")
+    assert [o["id"] for o in game.objects()] == [body]
+
+
+def test_many_files_scroll(sim, folder):
+    for i in range(30):
+        (folder / f"a_rather_long_file_name_that_does_not_fit_on_any_button_at_all_{i:02}.json").write_text('{"bodies": []}')
+    sim.ui_click("scenario_button")
+    shown = sim.ui()
+    menu, last = shown["scenarios"], shown[rows(sim)[-1]]
+    assert menu["y"] >= 0 and menu["y"] + menu["height"] < shown["scenario_button"]["y"]
+    assert last["name"].endswith("_29") and last["text"].endswith("...")
+    assert last["y"] > menu["y"] + menu["height"]
+    for _ in range(40):
+        sim.wheel(-1, menu["x"] + 200, menu["y"] + 100)
+    shown = sim.ui()
+    last = shown[last["name"]]
+    assert last["y"] + last["height"] <= shown["save_scenario_button"]["y"]
+    sim.ui_click(last["name"])
+    assert "scenarios" not in sim.ui()
+
+
+def test_an_installed_copy_and_no_scenarios_at_all(tmp_path):
+    with Sim() as original:
+        exe = original.exe
+    copy = tmp_path / "installed" / "bin"
+    copy.mkdir(parents=True)
+    for file in exe.parent.iterdir():
+        if file.suffix in (".exe", ".dll", ".ttf") and file.name != "UnitTests.exe":
+            shutil.copy(file, copy)
+    shutil.copytree(ROOT / "resources", copy / "resources")
+    with Sim(exe=copy / exe.name) as sim:
+        assert len(listed(sim)) == len(BUILT_IN)
+        start(sim, "solar_system")
+        assert "Saturn" in named(sim)
+    shutil.rmtree(copy / "resources" / "scenarios")
+    with Sim(exe=copy / exe.name) as sim:
+        sim.ui_click("scenario_button")
+        assert "No scenarios" in sim.ui_get("scenarios_empty") and rows(sim) == []
+        assert not sim.errors()
+
+
+def test_names_cannot_leave_the_folder(sim, folder):
+    outside = folder.parent / "outside.json"
+    outside.write_text('{"bodies": []}')
+    for name in ("../outside", "..\\outside", str(outside), "", "nope"):
+        assert sim.ask(f"SCENARIO {name}").startswith("ERR"), name
+
+
+# --- what a scenario changes --------------------------------------------------
+
+@pytest.mark.parametrize("name", BUILT_IN)
+def test_scenario_starts_and_runs(sim, name):
+    wanted = BUILT_IN[name]["scenario"]
+    start(sim, name)
+    assert float(sim.cmd("GET timestep")) == wanted["timestep"]
+    assert layers(sim) == set(wanted["layers"].split())
+    assert ("object_info" in sim.ui()) == ("select" in wanted)
+    if "select" in wanted:
+        assert sim.ui_get("object_info_name") == wanted["select"]
+    before = sim.metrics()["bodies"]
+    if name == "dying_star":  # slow afterwards, with hundreds of fragments
+        sim.step_until(lambda s: s.history("STAR_DEATH"), limit=800, chunk=10)
+        sim.step(1)
+        assert "BLACKHOLE" in [o["type"] for o in sim.objects()]
+    else:
+        sim.step(1000)
+        lost = {e["id"] for e in sim.history()}
+        assert sim.metrics()["bodies"] == before - len(lost)
+        assert not lost or name == "l1_and_l2"  # a station may fall onto the planet
+    assert sim.metrics()["invalid_bodies"] == 0
+
+
+def test_options_stay_the_users(sim, folder):
+    options = folder.parent / "options.json"
+    sim.batch(["SET layer_life 1", "SET fuel_burn 2"])
+    before = options.read_bytes()
+    for name in BUILT_IN:
+        start(sim, name)
+    assert options.read_bytes() == before
+
+    # Changing one option saves that one, not what the scenario chose.
+    start(sim, "flower")
+    sim.cmd("SET bloom 0")
+    saved = json.loads(options.read_text())
+    assert (saved["bloom_enabled"], saved["layer_life"], saved["layer_trails"], saved["fuel_burn_rate"]) == (0, 1, 0, 2)
+    sim.ui_click("clear_button")
+    sim.flush()
+    assert layers(sim) == {"life"} and (sim.cmd("GET heat"), sim.cmd("GET fuel_burn")) == ("1", "2")
+
+
+def test_dragging_after_loading(sim, folder):
+    """Loading set the view but not the zoom of the mouse, so a drag moved too far or too little."""
+    for load in (lambda: start(sim, "flower"), lambda: sim.load("trailer/scenes/flower.json")):
+        load()
+        point = sim.world_to_window(0, 0)
+        sim.drag(600, 400, 500, 350, button="RIGHT")
+        assert sim.world_to_window(0, 0) == (point[0] - 100, point[1] - 50)
+
+
+@pytest.mark.parametrize("size", [(1280, 720), (800, 600), (700, 900)], ids=lambda s: f"{s[0]}x{s[1]}")
+def test_view_is_not_stretched(size):
+    with Sim(*size) as sim:
+        for name, save in BUILT_IN.items():
+            start(sim, name)
+            x, y, w, h = view(sim)
+            assert w / h == pytest.approx(size[0] / size[1], rel=1e-3)
+            assert w >= save["camera"]["w"] * 0.999 and h >= save["camera"]["h"] * 0.999
+            assert (x, y) == pytest.approx((save["camera"]["cx"], save["camera"]["cy"]))
+
+
+# --- the scenarios themselves -------------------------------------------------
+
+def test_solar_system(sim):
+    start(sim, "solar_system")
+    first = named(sim)
+    assert set(first) == {"Sun", "Moon", *PLANETS}
+    grains = sim.metrics()["particles"]
+    sim.cmd("SET timestep 40")  # 8000 steps of the scenario; all 100,000: tools/make_solar_system.py --check
+    sim.step(4000)
+    now = named(sim)
+    assert {n: o["id"] for n, o in now.items()} == {n: o["id"] for n, o in first.items()}
+    far = [distance(now[n], now["Sun"]) for n in PLANETS]
+    assert far == sorted(far)
+    assert 14 < distance(now["Moon"], now["Earth"]) < 25
+    assert now["Earth"]["life_level"] >= 1
+    assert sim.metrics()["particles"] > 0.7 * grains
+
+
+@pytest.mark.parametrize("name", set(BUILT_IN) - {"dying_star", "figure_eight"})
+def test_no_scenario_starts_in_tidal_trouble(name):
+    k = float(re.search(r"STRETCH_K = ([\d.]+)", (ROOT / "src" / "roche_limit.h").read_text(encoding="utf8"))[1])
+    bodies = BUILT_IN[name]["bodies"]
+    density = dict(ROCKY=0.5, TERRESTRIAL=0.5, GASGIANT=0.3)
+    for b in bodies:
+        for heavy in bodies:
+            if b["mass"] >= 0.1 and heavy["mass"] > b["mass"]:
+                limit = k * b["mass"] ** (1 / 3) / density[b["type"]] * (heavy["mass"] / b["mass"]) ** (1 / 3)
+                assert distance(b, heavy) >= limit, (b["name"], heavy["name"])
+
+
+def test_trojans_stay_at_l4_and_l5(sim):
+    start(sim, "trojans")
+    for _ in range(2):
+        sim.step(5000)  # 5 orbits
+        bodies = named(sim)
+        sun, jupiter = bodies.pop("Sun"), bodies.pop("Jupiter")
+        assert len(bodies) == 40
+        ahead = math.atan2(jupiter["y"] - sun["y"], jupiter["x"] - sun["x"])
+        for name, b in bodies.items():
+            angle = math.degrees(math.atan2(b["y"] - sun["y"], b["x"] - sun["x"]) - ahead + math.pi) % 360 - 180
+            assert abs(angle - (60 if name.startswith("Greek") else -60)) < 25, name
+            assert distance(b, sun) == pytest.approx(distance(jupiter, sun), rel=0.1)
+
+
+def test_stations_leave_l1_and_l2_one_after_another(sim):
+    start(sim, "l1_and_l2")
+    left = {}
+    for step in range(0, 6000, 50):
+        bodies = named(sim)
+        sun, earth = bodies["Sun"], bodies["Earth"]
+        away = distance(sun, earth)
+        for i in (1, 2, 3):
+            for name, side in ((f"Dawn {i}", -1), (f"Dusk {i}", 1)):
+                if name in left:
+                    continue
+                if name in bodies:
+                    # L1 and L2 are about 80 from Earth, on the line from the Sun.
+                    x = earth["x"] + (earth["x"] - sun["x"]) / away * 80 * side
+                    y = earth["y"] + (earth["y"] - sun["y"]) / away * 80 * side
+                    if math.hypot(bodies[name]["x"] - x, bodies[name]["y"] - y) < 35:
+                        continue
+                left[name] = step
+        if len(left) == 6:
+            break
+        sim.step(50)
+    assert len(left) == 6
+    for name in ("Dawn", "Dusk"):
+        assert 200 < left[f"{name} 1"] < left[f"{name} 2"] < left[f"{name} 3"], left
+
+
+def test_moons_on_one_orbit_never_meet(sim):
+    start(sim, "shared_orbit")
+    angles = []
+    for _ in range(150):
+        saturn, janus, epimetheus = (named(sim)[n] for n in ("Saturn", "Janus", "Epimetheus"))
+        a, b = (math.atan2(m["y"] - saturn["y"], m["x"] - saturn["x"]) for m in (janus, epimetheus))
+        angles.append(math.degrees(b - a) % 360)
+        sim.step(100)
+    assert 10 < min(angles) < 45 and 315 < max(angles) < 350, "comes close from both sides"
+    assert all(abs(a - b) < 60 for a, b in zip(angles, angles[1:])), "without passing"
+
+
+# --- save as scenario ---------------------------------------------------------
+
+def open_dialog(sim):
+    sim.flush()
+    if "scenarios" not in sim.ui():
+        sim.ui_click("scenario_button")
+    sim.ui_click("save_scenario_button")
+
+
+def type_title(sim, title):
+    """Enter saves."""
+    sim.ui_set("save_scenario_title", title)
+    sim.flush()
+
+
+def test_save_through_the_dialog(sim, folder):
+    sim.add(10, 20, 0, 0.5, 30)
+    sim.add(-90, 0, 0, 0, 5)
+    sim.batch(["SET timestep 7", "SET layer_trails 1", "SET layer_gravity 1", "CAM TO 15 25 640 0"])
+    sim.flush()
+    before, saved = sim.objects(), view(sim)
+    open_dialog(sim)
+    sim.ui_set("save_scenario_description", "Two worlds")
+    sim.flush()
+    assert "title is needed" in sim.ui_get("save_scenario_message")
+    sim.ui_click("save_scenario_cancel")
+    assert "save_scenario" not in sim.ui() and listed(sim, own=True) == []
+
+    open_dialog(sim)
+    assert sim.ui_get("save_scenario_title") == sim.ui_get("save_scenario_description") == ""
+    sim.ui_set("save_scenario_description", "Two worlds")
+    type_title(sim, "Mine")
+    shown = sim.ui()
+    assert "save_scenario" not in shown and "scenario_Mine" in shown, "the list shows it at once"
+    assert shown["save_message"]["text"] == "Scenario saved"
+    row, menu = shown["scenario_Mine"], shown["scenarios"]
+    assert menu["y"] < row["y"] and row["y"] + row["height"] <= shown["save_scenario_button"]["y"]
+    assert json.loads(sim.cmd("SCENARIO LIST"))[-1] == dict(title="Mine", description="Two worlds", file="Mine", folder="player")
+    assert [p.name for p in folder.iterdir()] == ["Mine.json"]
+
+    sim.reset()
+    start(sim, "mine")
+    keys = ("id", "name", "mass", "type")
+    assert [[o[k] for k in keys] for o in sim.objects()] == [[o[k] for k in keys] for o in before]
+    assert (sim.cmd("GET timestep"), layers(sim), view(sim)) == ("7", {"trails", "gravity"}, pytest.approx(saved))
+
+
+def test_saving_keeps_the_selected_body_and_the_names(sim, folder):
+    start(sim, "shared_orbit")
+    sim.cmd("SCENARIO SAVE copy")
+    old, new = (json.loads((path / f"{name}.json").read_text(encoding="utf8"))["scenario"]
+                for path, name in ((ROOT / "resources" / "scenarios", "shared_orbit"), (folder, "copy")))
+    assert (new["names"], new["enlarge"]) == (old["names"], old["enlarge"])
+    assert set(new["layers"].split()) == set(old["layers"].split())
+    sim.reset()
+    start(sim, "copy")
+    assert sim.ui_get("object_info_name") == "Janus"
+
+
+TITLES = ['Say "hi"', "back\\slash", "a/b", "../up", "CON", "com1", "x" * 200, "Ærlig Ø", "bodies", "config", "{}", "...", "é" * 100]
+
+
+@pytest.mark.parametrize("title", TITLES, ids=lambda t: ascii(t[:12]))
+def test_any_title_works(sim, folder, title):
+    sim.add(1, 2, 0, 0, 9)
+    sim.flush()
+    around = set(folder.parent.iterdir())
+    sim.cmd(f"SCENARIO SAVE {title}")
+    assert listed(sim, own=True) == [title]
+    [file] = folder.iterdir()
+    assert set(folder.parent.iterdir()) == around
+    assert file.suffix == ".json" and len(file.name.encode("utf8")) <= 80
+    assert file.stem.lower() not in ("con", "com1") and not set(file.stem) & set('\\/:*?"<>|.{}')
+    assert json.loads(file.read_text(encoding="utf8"))["scenario"]["title"] == title
+    sim.reset()
+    start(sim, title)
+    [body] = sim.objects()
+    assert (body["x"], body["mass"]) == (1, 9)
+
+
+def test_replacing_asks_first(sim, folder):
+    sim.add(0, 0, 0, 0, 5)
+    sim.flush()
+    sim.cmd("SCENARIO SAVE Mine")
+    file = folder / "Mine.json"
+    old = file.read_bytes()
+    sim.add(100, 0, 0, 0, 6)
+    assert "exists" in sim.ask("SCENARIO SAVE Mine")
+
+    open_dialog(sim)
+    type_title(sim, "Mine")
+    assert "Replace it?" in sim.ui_get("save_scenario_message") and sim.ui_get("save_scenario_ok") == "Replace"
+    sim.press_key("ENTER")
+    assert file.read_bytes() == old, "only the button answers the question"
+    sim.ui_click("save_scenario_cancel")
+    assert file.read_bytes() == old
+
+    open_dialog(sim)
+    type_title(sim, "Mine")
+    sim.ui_click("save_scenario_ok")
+    sim.flush()
+    assert len(json.loads(file.read_text())["bodies"]) == 2
+    assert [p.name for p in folder.iterdir()] == ["Mine.json"]
+    sim.cmd("SCENARIO SAVE REPLACE Mine")
+
+
+def test_nothing_to_save(sim, folder):
+    sim.ui_click("scenario_button")
+    assert sim.ui()["save_scenario_button"]["enabled"] is False
+    assert "empty" in sim.ask("SCENARIO SAVE Nothing")
+    assert list(folder.iterdir()) == []
+
+
+def test_typing_does_not_press_hotkeys(sim, folder):
+    sim.add(0, 0, 0, 0, 5)
+    open_dialog(sim)
+    tool, state = sim.ui_get("tools"), sim.cmd("STATE").split()[0]
+    sim.ui_click("save_scenario_title")
+    for key in "PRDOSF":
+        sim.press_key(key)
+    assert (sim.ui_get("tools"), sim.cmd("STATE").split()[0], sim.metrics()["bodies"]) == (tool, state, 1)
+    sim.press_key("ESCAPE")
+    shown = sim.ui()
+    assert "save_scenario" not in shown and "quit_dialog" not in shown
+    assert list(folder.iterdir()) == []
+
+
+def test_a_failed_save_keeps_the_old_file(game, folder):
+    game.reset()
+    game.add(0, 0, 0, 0, 5)
+    game.flush()
+    game.cmd("SCENARIO SAVE Mine")
+    old = (folder / "Mine.json").read_bytes()
+    blocked = folder / "Mine.json.tmp"  # in the way of the new file
+    (blocked / "x").mkdir(parents=True)
+    try:
+        assert game.ask("SCENARIO SAVE REPLACE Mine").startswith("ERR cannot write")
+        open_dialog(game)
+        type_title(game, "Mine")
+        game.ui_click("save_scenario_ok")
+        game.flush()
+        assert "Not saved" in game.ui_get("save_scenario_message")
+        assert any("Could not save the scenario" in e for e in game.errors())
+        assert (folder / "Mine.json").read_bytes() == old
+    finally:
+        (blocked / "x").rmdir()
+        blocked.rmdir()

@@ -573,6 +573,32 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         }
         return "OK " + std::to_string(space.getPlanets().size());
     }
+    else if (cmd == "SCENARIO")
+    {
+        std::string name;
+        std::getline(iss >> std::ws, name);
+        if (name == "FOLDER") // of the player's own scenarios
+        {
+            const auto folder = playerScenarioFolder().u8string();
+            return std::string(folder.begin(), folder.end());
+        }
+        if (name.starts_with("SAVE "))
+        {
+            const bool replace = name.starts_with("SAVE REPLACE ");
+            std::string err;
+            return space.saveScenario(name.substr(replace ? 13 : 5), "", view, replace, err) == Space::ScenarioSave::Saved
+                ? "OK" : "ERR " + err;
+        }
+        const std::vector<Scenario> scenarios = readScenarios();
+        if (name == "LIST")
+            return scenarioListJson(scenarios);
+        const Scenario* scenario = findScenario(scenarios, name);
+        if (!scenario)
+            return "ERR no such scenario";
+        std::string err;
+        return space.startScenario(*scenario, view, err)
+            ? "OK " + std::to_string(space.getPlanets().size()) : "ERR " + err;
+    }
     else if (cmd == "CAM")
     {
         return handleCameraCommand(iss, space, view);

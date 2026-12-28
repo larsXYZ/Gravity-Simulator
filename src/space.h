@@ -7,6 +7,7 @@
 #include <map>
 #include <unordered_map>
 #include <limits>
+#include <optional>
 #include <SFML/Graphics.hpp>
 #include <SFML/Window.hpp>
 #include <TGUI/TGUI.hpp>
@@ -26,6 +27,7 @@
 #include "system_insight.h"
 #include "particles/particle_container.h"
 #include "BloomEffect.h"
+#include "scenarios.h"
 #include "body_renderer.h"
 
 enum class TemperatureUnit
@@ -45,6 +47,7 @@ struct Missile {
 };
 
 class DiagnosticsUi;
+class VisualizationManager;
 
 class Space
 {
@@ -154,6 +157,33 @@ private:
 	tgui::BitmapButton::Ptr clearButton = tgui::BitmapButton::create();
 	sf::Texture clearButtonTexture;
 	bool resetRequested{ false };
+
+	// Scenario menu (scenarios.cpp)
+	tgui::BitmapButton::Ptr scenarioButton = tgui::BitmapButton::create();
+	sf::Texture scenarioButtonTexture;
+	tgui::ChildWindow::Ptr scenarioMenu = tgui::ChildWindow::create("Scenarios");
+	tgui::ChildWindow::Ptr scenarioQuestion = tgui::ChildWindow::create("Replace the current simulation?");
+	tgui::ScrollablePanel::Ptr scenarioRows = tgui::ScrollablePanel::create();
+	std::optional<Scenario> chosenScenario;		// waiting for the answer to the question
+	std::optional<Scenario> requestedScenario;	// started by runSim, like resetRequested
+	tgui::Button::Ptr saveScenarioButton = tgui::Button::create("Save as scenario...");
+	tgui::ChildWindow::Ptr saveScenarioDialog = tgui::ChildWindow::create("Save as scenario");
+	tgui::EditBox::Ptr saveScenarioTitle = tgui::EditBox::create();
+	tgui::EditBox::Ptr saveScenarioDescription = tgui::EditBox::create();
+	tgui::Label::Ptr saveScenarioMessage = tgui::Label::create();
+	tgui::Button::Ptr saveScenarioOk;	// "Save", or "Replace" when the file exists
+	bool saveScenarioRequested{ false };
+	void saveScenarioFromDialog(const sf::View& view);
+	// The options a scenario changed for itself: the user's, and those it put in their place.
+	struct ScenarioOptions { SimConfig user; SimConfig scenario; float enlarge; bool names; };
+	std::optional<ScenarioOptions> scenario_options;
+	VisualizationManager* visualizations{ nullptr };	// lives in runSim
+	void setupScenarioMenu();
+	void fillScenarioMenu(const std::string& scrollTo = "");
+	void endScenario();
+	// The options without what a scenario has changed. A change by the user during a scenario counts.
+	SimConfig userOptions() const;
+	void resetTools();
 	tgui::CheckBox::Ptr gravityCheckBox = tgui::CheckBox::create("Gravity Enabled");
 	tgui::CheckBox::Ptr heatCheckBox = tgui::CheckBox::create("Heat Enabled");
 	tgui::CheckBox::Ptr gravityLayerCheckBox = tgui::CheckBox::create("Gravity Potential");
@@ -257,6 +287,7 @@ public:
 	bool launchColonyShip(Planet& source);
 	void updateColonyShips();
 	void drawColonyShips(sf::RenderTarget& window);
+	void drawEnlargedBodies(sf::RenderWindow& window, const sf::View& worldView);
 	void drawEventLink(sf::RenderWindow& window, const sf::View& worldView);
 	void giveRings(const Planet & planet, int inner, int outer);
 	
@@ -267,6 +298,11 @@ public:
 	bool loadState(const std::string& json, sf::View* view, std::string& err);
 	bool saveStateToFile(const std::string& path, const sf::View* view) const;
 	bool loadStateFromFile(const std::string& path, sf::View* view, std::string& err);
+	enum class ScenarioSave { Saved, Exists, Failed };
+	// Into the player's folder. The file is named after the title.
+	ScenarioSave saveScenario(const std::string& newTitle, const std::string& description, const sf::View& view,
+		bool replace, std::string& err);
+	bool startScenario(const Scenario& scenario, sf::View& view, std::string& err);
 	std::string lifeEventsText() const;
 	// Readouts for tests and tools, as JSON (inspect.cpp).
 	std::string metricsJson() const;

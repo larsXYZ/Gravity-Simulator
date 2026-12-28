@@ -72,6 +72,14 @@ void Space::nameWidgets()
 	optionsButton->setWidgetName("options_button");
 	insightButton->setWidgetName("insight_button");
 	clearButton->setWidgetName("clear_button");
+	scenarioButton->setWidgetName("scenario_button");
+	scenarioMenu->setWidgetName("scenarios");
+	scenarioQuestion->setWidgetName("scenario_question");
+	saveScenarioButton->setWidgetName("save_scenario_button");
+	saveScenarioDialog->setWidgetName("save_scenario");
+	saveScenarioTitle->setWidgetName("save_scenario_title");
+	saveScenarioDescription->setWidgetName("save_scenario_description");
+	saveScenarioMessage->setWidgetName("save_scenario_message");
 	quitDialog->setWidgetName("quit_dialog");
 
 	optionsMenu->setWidgetName("options");
@@ -166,6 +174,10 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	gui.add(optionsButton);
 	gui.add(insightButton);
 	gui.add(clearButton);
+	gui.add(scenarioButton);
+	gui.add(scenarioMenu);
+	gui.add(scenarioQuestion);
+	gui.add(saveScenarioDialog);
 	gui.add(quitDialog);
 	nameWidgets();
 	// Also when dragged, or the next sync with the settings would put the old value back.
@@ -185,6 +197,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 	// Visualization layers (gravity potential, steady-state temperature, gravity vectors, life drawing, trails, habitability, orbit, Roche limit, Lagrange points)
 	VisualizationManager visualizations;
+	this->visualizations = &visualizations;
 
 	// UDP command server
 	std::unique_ptr<UdpCommandServer> udpServer;
@@ -310,7 +323,12 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			if (event.type == sf::Event::Resized)
 				bloom.resize(event.size.width, event.size.height);
 
-			if (!object_info.is_focused(window) && !system_insight.is_focused())
+			if (saveScenarioDialog->isVisible())
+			{
+				if (event.type == sf::Event::KeyReleased && event.key.code == sf::Keyboard::Escape)
+					saveScenarioDialog->setVisible(false);
+			}
+			else if (!object_info.is_focused(window) && !system_insight.is_focused())
 				hotkeys(event, mainView, window);
 
 			if (event.type == sf::Event::MouseWheelScrolled)
@@ -344,6 +362,20 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			window.setView(mainView);
 		}
 
+		if (saveScenarioRequested)
+		{
+			saveScenarioRequested = false;
+			saveScenarioFromDialog(mainView);
+		}
+		if (requestedScenario)
+		{
+			const Scenario scenario = *requestedScenario;
+			requestedScenario.reset();
+			std::string err;
+			if (!startScenario(scenario, mainView, err))
+				diag::error("Scenarios", "Could not load " + scenario.title, err);
+		}
+
 		if (udpServer && udpServer->processCommands(*this, mainView, window, gui))
 			syncConfigToWidgets();
 
@@ -362,7 +394,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		{
 			// Group the bottom-right icons together when the middle (edit) button is absent.
 			insightButton->setPosition(editButtonVisible ? "100% - 101" : "100% - 68", "100% - 33");
-			clearButton->setPosition(editButtonVisible ? "100% - 134" : "100% - 101", "100% - 33");
+			scenarioButton->setPosition(editButtonVisible ? "100% - 134" : "100% - 101", "100% - 33");
+			clearButton->setPosition(editButtonVisible ? "100% - 167" : "100% - 134", "100% - 33");
 			editButtonWasVisible = editButtonVisible;
 		}
 		if (diagnostics_ui)
@@ -432,6 +465,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 		// Layer overlays (life rings / civ connections) go on the window, crisp and unbloomed.
 		visualizations.drawOverlay(layerCtx);
+		drawEnlargedBodies(window, mainView);
 
 		// Draw overlays directly to window (not bloomed)
 		executeFunction(context);
@@ -490,4 +524,5 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 	// Release TGUI diagnostic widgets before gui/window are destroyed.
 	diagnostics_ui.reset();
+	this->visualizations = nullptr;
 }

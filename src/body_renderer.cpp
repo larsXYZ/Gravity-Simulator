@@ -142,7 +142,7 @@ void BodyRenderer::begin(const sf::RenderTarget& target)
 {
 	const sf::View& view = target.getView();
 	visible = { view.getCenter() - view.getSize() / 2.0f, view.getSize() };
-	pixel = view.getSize().x / static_cast<float>(target.getSize().x);
+	pixel = view.getSize().x / (static_cast<float>(target.getSize().x) * view.getViewport().width);
 	vertices.clear();
 	vertices.setPrimitiveType(shaded ? sf::Quads : sf::Triangles);
 }

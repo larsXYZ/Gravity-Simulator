@@ -57,7 +57,7 @@ static std::string saveSubTypeName(StellarSubType t)
 	}
 }
 
-static std::string jsonEscape(const std::string& s)
+std::string jsonEscape(const std::string& s)
 {
 	std::string out;
 	for (char c : s) {
@@ -135,6 +135,9 @@ std::string Space::dumpState(const sf::View* view) const
 			<< ",\"life_level\":" << static_cast<int>(p.getLife().getTypeEnum())
 			<< ",\"atmo_cur\":" << jsonNum(p.atmoCur)
 			<< ",\"atmo_pot\":" << jsonNum(p.atmoPot)
+			<< ",\"atmo_r\":" << (int)p.atmoColor.r
+			<< ",\"atmo_g\":" << (int)p.atmoColor.g
+			<< ",\"atmo_b\":" << (int)p.atmoColor.b
 			<< ",\"life_biomass\":" << jsonNum(p.getLife().getBmass())
 			<< ",\"civ_id\":" << p.getLife().getId()
 			<< ",\"civ_name\":\"" << jsonEscape(p.getLife().getCivName()) << "\""
@@ -148,14 +151,38 @@ std::string Space::dumpState(const sf::View* view) const
 	return oss.str();
 }
 
-static bool jsonNumberAt(const std::string& s, const std::string& key, size_t start, double& out)
+// Just after the colon of a key. A text that happens to be the same is not a key.
+static size_t jsonValueAt(const std::string& s, const std::string& key, size_t start)
 {
 	const std::string pat = "\"" + key + "\"";
-	size_t pos = s.find(pat, start);
+	for (size_t pos = s.find(pat, start); pos != std::string::npos; pos = s.find(pat, pos + 1))
+	{
+		const size_t colon = s.find_first_not_of(" \t\r\n", pos + pat.size());
+		if (colon != std::string::npos && s[colon] == ':')
+			return colon + 1;
+	}
+	return std::string::npos;
+}
+
+bool jsonBlock(const std::string& s, const std::string& key, size_t& start, size_t& end)
+{
+	start = jsonValueAt(s, key, 0);
+	if (start != std::string::npos) start = s.find_first_not_of(" \t\r\n", start);
+	if (start == std::string::npos || s[start] != '{') return false;
+	bool inText = false;
+	for (end = start + 1; end < s.size(); ++end)
+	{
+		if (s[end] == '\\') ++end;
+		else if (s[end] == '"') inText = !inText;
+		else if (s[end] == '}' && !inText) { ++end; return true; }
+	}
+	return false;
+}
+
+bool jsonNumberAt(const std::string& s, const std::string& key, size_t start, double& out)
+{
+	size_t pos = jsonValueAt(s, key, start);
 	if (pos == std::string::npos) return false;
-	pos = s.find(':', pos + pat.size());
-	if (pos == std::string::npos) return false;
-	++pos;
 	while (pos < s.size() && (s[pos] == ' ' || s[pos] == '\t')) ++pos;
 	try {
 		size_t used = 0;
@@ -164,12 +191,9 @@ static bool jsonNumberAt(const std::string& s, const std::string& key, size_t st
 	} catch (...) { return false; }
 }
 
-static bool jsonStringAt(const std::string& s, const std::string& key, size_t start, std::string& out)
+bool jsonStringAt(const std::string& s, const std::string& key, size_t start, std::string& out)
 {
-	const std::string pat = "\"" + key + "\"";
-	size_t pos = s.find(pat, start);
-	if (pos == std::string::npos) return false;
-	pos = s.find(':', pos + pat.size());
+	size_t pos = jsonValueAt(s, key, start);
 	if (pos == std::string::npos) return false;
 	pos = s.find('"', pos);
 	if (pos == std::string::npos) return false;
@@ -183,6 +207,10 @@ static bool jsonStringAt(const std::string& s, const std::string& key, size_t st
 			if (e == 'n') out += '\n';
 			else if (e == 't') out += '\t';
 			else if (e == 'r') out += '\r';
+			else if (e == 'u' && pos + 4 <= s.size()) {
+				sf::Utf8::encode(std::strtoul(s.substr(pos, 4).c_str(), nullptr, 16), std::back_inserter(out), '?');
+				pos += 4;
+			}
 			else out += e;
 		} else out += c;
 	}
@@ -261,6 +289,7 @@ void Space::loadOptions()
 void Space::saveOptions()
 {
 	if (suppress_option_save) return;
+	const SimConfig config = userOptions(); // not what a scenario has set
 	const std::filesystem::path path = optionsPath();
 	std::ofstream out(path, std::ios::trunc);
 	if (!out)
@@ -317,8 +346,14 @@ static bool parseSaveSubType(const std::string& name, StellarSubType& out)
 	return false;
 }
 
-bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
+bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 {
+	// The description of a scenario may contain anything; it is only for the menu.
+	std::string json = file;
+	size_t blockStart, blockEnd;
+	if (jsonBlock(json, "scenario", blockStart, blockEnd))
+		json.replace(blockStart, blockEnd - blockStart, "0");
+
 	const size_t bodiesPos = json.find("\"bodies\"");
 	if (bodiesPos == std::string::npos) { err = "no bodies array"; return false; }
 
@@ -365,6 +400,12 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 		if (jsonNumberAt(obj, "age", 0, v) && std::isfinite(v)) p.age = v;
 		if (jsonNumberAt(obj, "atmo_cur", 0, v) && std::isfinite(v)) p.atmoCur = std::max(0.0, v);
 		if (jsonNumberAt(obj, "atmo_pot", 0, v) && std::isfinite(v)) p.atmoPot = std::max(0.0, v);
+		double ar, ag, ab;
+		if (jsonNumberAt(obj, "atmo_r", 0, ar) && jsonNumberAt(obj, "atmo_g", 0, ag) && jsonNumberAt(obj, "atmo_b", 0, ab))
+			p.atmoColor = sf::Color(
+				static_cast<sf::Uint8>(std::clamp(ar, 0.0, 255.0)),
+				static_cast<sf::Uint8>(std::clamp(ag, 0.0, 255.0)),
+				static_cast<sf::Uint8>(std::clamp(ab, 0.0, 255.0)));
 		if (jsonNumberAt(obj, "life_level", 0, v) && std::isfinite(v)) {
 			const int lvl = std::clamp(static_cast<int>(v), 0, 7);
 			p.setLifeLevel(static_cast<lType>(lvl));
@@ -424,6 +465,7 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 	colony_ships.clear();
 	colony_launch_cooldown.clear();
 	bound.setActiveState(false);
+	endScenario();
 	++sim_epoch;
 	if (maxId + 1 > next_id) next_id = maxId + 1;
 
@@ -496,7 +538,10 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 				jsonNumberAt(json, "w", camPos, w) && jsonNumberAt(json, "h", camPos, h) &&
 				std::isfinite(cx) && std::isfinite(cy) && w > 0 && h > 0) {
 				view->setCenter(static_cast<float>(cx), static_cast<float>(cy));
-				view->setSize(static_cast<float>(w), static_cast<float>(h));
+				// The saved area always fits, without stretching it in a window of another shape.
+				const float factor = std::max(static_cast<float>(w) / view->getSize().x, static_cast<float>(h) / view->getSize().y);
+				view->zoom(factor);
+				click_and_drag_handler.set_zoom(click_and_drag_handler.get_zoom() * factor);
 			}
 		}
 	}

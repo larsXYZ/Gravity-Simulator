@@ -141,6 +141,18 @@ void Space::full_reset(sf::View& view, const sf::RenderWindow& window)
 
 	view.setCenter(0, 0);
 	view.setSize(window.getSize().x, window.getSize().y);
+	resetTools();
+	iteration = 0;
+	curr_time = 0.0;
+	++sim_epoch;
+	click_and_drag_handler.reset();
+	camera_director.reset();
+	endScenario();
+}
+
+// The ship, and everything that points at a body.
+void Space::resetTools()
+{
 	ship.destroy();
 	// SpaceShip::destroy clears alive/landing state; also clear transient tool/
 	// projectile/shield state so a fresh scene starts completely clean.
@@ -157,11 +169,6 @@ void Space::full_reset(sf::View& view, const sf::RenderWindow& window)
 	object_info.deactivate();
 	object_tracker.deactivate();
 	system_insight.clear_selection();
-	iteration = 0;
-	curr_time = 0.0;
-	++sim_epoch;
-	click_and_drag_handler.reset();
-	camera_director.reset();
 }
 
 void Space::fadeStarshine(const Planet& star)

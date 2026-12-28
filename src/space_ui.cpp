@@ -240,6 +240,7 @@ void Space::updateInfoBox()
 		"\nZoom: " + zoomStr.str());
 
 	pausedInfo->setVisible(config.paused);
+	saveScenarioButton->setEnabled(!planets.empty());
 
 	// Event ticker: age events, fade out over ~30s, show newest 3.
 	for (auto& e : life_events) ++e.frames;
@@ -487,8 +488,8 @@ void Space::initSetup()
 			irt.draw(bar);
 		}
 		setupBottomRightIconButton(insightButton, insightButtonTexture, irt);
-		// Edit button starts hidden, so default to the compact 3-icon layout
-		// (clear, insight, options); runsim regroups when the edit pencil appears.
+		// Edit button starts hidden, so default to the compact 4-icon layout
+		// (clear, scenarios, insight, options); runsim regroups when the edit pencil appears.
 		insightButton->setPosition("100% - 68", "100% - 33");
 		insightButton->onPress([this]() {
 			config.system_insight = !config.system_insight;
@@ -528,9 +529,43 @@ void Space::initSetup()
 		}
 
 		setupBottomRightIconButton(clearButton, clearButtonTexture, crt);
-		clearButton->setPosition("100% - 101", "100% - 33");
+		clearButton->setPosition("100% - 134", "100% - 33");
 		clearButton->onPress([this]() { resetRequested = true; });
 	}
+
+	// A ringed planet for the scenario menu, about 24 px wide like the other icons.
+	{
+		sf::RenderTexture srt;
+		srt.create(32, 32);
+		srt.clear(sf::Color::Transparent);
+		const sf::Color iconCol(200, 200, 200);
+
+		sf::CircleShape ring(12.5f, 60);
+		ring.setOrigin(12.5f, 12.5f);
+		ring.setPosition(16, 16);
+		ring.setScale(1.0f, 0.36f);
+		ring.setRotation(-25);
+		ring.setFillColor(sf::Color::Transparent);
+		ring.setOutlineThickness(3.0f);
+		ring.setOutlineColor(iconCol);
+		srt.draw(ring);
+
+		sf::CircleShape gap(9.0f, 40); // keeps the ring apart from the planet
+		gap.setOrigin(9.0f, 9.0f);
+		gap.setPosition(16, 16);
+		gap.setFillColor(sf::Color::Transparent);
+		srt.draw(gap, sf::BlendNone);
+
+		sf::CircleShape planet(7.0f, 40);
+		planet.setOrigin(7.0f, 7.0f);
+		planet.setPosition(16, 16);
+		planet.setFillColor(iconCol);
+		srt.draw(planet);
+
+		setupBottomRightIconButton(scenarioButton, scenarioButtonTexture, srt);
+		scenarioButton->setPosition("100% - 101", "100% - 33");
+	}
+	setupScenarioMenu();
 
 	// Two-column options menu: simulation settings on the left, overlay layers,
 	// visualization density and predictor tuning on the right.

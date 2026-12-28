@@ -1,41 +1,56 @@
 # Scenario menu
 
-Status: **PLANNED** (2026-12-28). Player feature, after the v1.5 foundation.
+Status: **DONE** (2026-12-28), for v1.5. The pictures wait for the user's approval.
 
 User request (2026-12-28):
 > "Add a task there to expose the scenarios to the user via a GUI menu. It shall have an icon in the bottom right of the simulator and contain a few pre-made scenarios. One of the scenarios shall be a 'recreation of the solar system'"
+>
+> "From the picture it kind of seems like the scenario menu is hardcoded. I want it to dynsmically load whatever is in a folder. Dont we keep the scenarios as json or something?"
+>
+> "Dont we have an appdata folder we can use? Or is it preferable to have the scenarious next to the binaries? Thats in program files when installed.."
+>
+> "Have the agent add a 'save as scenario' feature"
+>
+> "Can you tell the scenario agent to add some lagrange point scenarious? Trojans, l1 l2, etc"
 
-## Requirements
+## What it does
 
-- An icon in the bottom right of the simulator, in the row with the clear, System Insight, edit and options icons.
-- The icon opens a menu with a few pre-made scenarios.
-- One scenario is a recreation of the solar system.
-- Choosing a scenario replaces the current simulation.
+- Icon (ringed planet) in the bottom-right row. The menu lists every save file in two folders, read again each time it opens:
+  1. `resources/scenarios/` next to the exe: comes with the game, sorted by `order`.
+  2. `%APPDATA%/Gravity-Simulator/scenarios/`: the player's own, under "Your own", sorted by title. Made if missing.
+- A file with the same name in both folders is shown twice. `SCENARIO <name>` takes the built-in one.
+- Choosing one replaces an empty space at once, else after "Replace the current simulation?".
+- A scenario is a normal save file. An optional `scenario` block in front holds title, description, order, timestep, layers, enlarge, names, select (see CLAUDE.md). Without it the title comes from the file name and the rest from the saved settings.
+- Files that are no save files are left out, with one warning in Diagnostics. Only the ends of a file are read for the list.
+- "Save as scenario..." asks for a title and a description. The file is named after the title. It asks before replacing, and writes to a temporary file first. Like F5, a save does not hold missiles, the ship, colony ships, explosions or the inner state of life.
+- What a scenario sets never reaches `options.json`; clearing the scene brings the user's options back.
+- Fixed: after loading, dragging and zooming were mis-scaled. The saved view now always fits, unstretched, in any window.
+- Save files now also keep the colour of an atmosphere (`atmo_r/g/b`), which was random again after each load. Drawing only.
 
-## What we can build on
+## Scenarios
 
-- Scenarios are save files, which `Space::loadStateFromFile` already loads. The trailer scenes in `trailer/scenes/` and the files in `scenarios/` are candidates: figure eight, flower, dying star, colony.
-- Icons and spacing: `setupBottomRightIconButton`, and the positions set in `src/runsim.cpp` (they shift when the edit icon is hidden, and the layer indicator sits beside them).
-
-## Design notes
-
-- Ship player scenarios in `resources/scenarios/`, found through `diag::resolveResourcePath`, so they are in the installer. Do not load from `trailer/`.
-- Loading keeps the user's saved options (as `LOAD` does today).
-- Known bug to fix with this: after loading, dragging the view is mis-scaled, because `loadState` sets the view but not the `ClickAndDragHandler` zoom.
+| File | Made by |
+|---|---|
+| `solar_system` | `tools/make_solar_system.py`; `--check` follows 100,000 steps |
+| `trojans`, `l1_and_l2`, `shared_orbit` | `tools/make_lagrange.py` |
+| `figure_eight`, `flower`, `dying_star`, `colonizing_civilization` | copies of trailer scenes, with their own view; lighter petals so the flower lasts |
 
 ### Solar system
 
-- Real sizes and distances do not work in this simulator: a body's radius follows from its mass, and heat falls off by its own rule. Aim for recognisable: Sun, eight planets in order with their names, Earth with the Moon, Saturn with rings, an asteroid belt, Earth habitable.
-- Distances and masses compressed, orbits near circular, each planet outside the Sun's Roche limit.
+- A body's radius follows from its mass, and heavy planets throw each other out. So real planets would be smaller than a pixel in any view of the whole. `enlarge` draws them, with Saturn's rings, larger until the player zooms in; the simulation has the real sizes.
+- The opening view reaches to Saturn. Uranus and Neptune come into view when zooming out.
+- The Sun is a red dwarf by mass: heavier stars have their warm zone so far out that everything else would be tiny.
+- Earth starts with single cells, cold and with thin air, so life develops slowly by the existing rules.
 
-## Open questions for the user
+### Lagrange points
 
-- Ask before replacing a simulation in progress, or replace at once?
-- Which scenarios besides the solar system?
+- Trojans: 40 bodies of nearly no mass. Heavier ones scatter each other within a few orbits, and with a planet of 1/38 of the star's mass the swarms fell apart as well (a known resonance near 1:40).
+- L1 and L2: three stations at each point, 2, 0.3 and 0.04 beside it. The nearer, the longer it takes.
+- Shared orbit: horseshoe orbits like Janus and Epimetheus.
 
 ## Done when
 
-- [ ] Icon and menu work at 1280x720 and 1920x1080, without covering other icons
-- [ ] Every scenario loads from an installed copy, not just from the repository
-- [ ] Solar system: after 100,000 steps no planet is lost and the order is unchanged (automatic test)
+- [x] Icon and menu work at 1280x720 and 1920x1080, without covering other icons
+- [x] Every scenario loads from an installed copy, not just from the repository
+- [x] Solar system: after 100,000 steps no planet is lost and the order is unchanged (done by hand on a Release build; the automatic test covers the first 8,000)
 - [ ] The user has approved the look of the menu and each scenario
