@@ -186,9 +186,9 @@ In-game error/warning reporting (`src/diagnostics.h/.cpp` core, `src/diagnostics
 
 `src/scenarios.h/.cpp`. The menu lists every save file in `resources/scenarios/` (comes with the game) and `%APPDATA%/Gravity-Simulator/scenarios/` (the player's own), read again each time it opens. To add one: drop a save file (F5, `DUMP`) in a folder, or use "Save as scenario..." in the menu. An optional block in front describes it, all fields optional:
 
-`{"scenario": {"title": "Trojans", "description": "...", "order": 6, "timestep": 10, "layers": "life trails", "enlarge": 2, "names": 1, "select": "Jupiter"}, ...`
+`{"scenario": {"title": "Trojans", "description": "...", "order": 6, "timestep": 10, "layers": "life trails", "select": "Jupiter"}, ...`
 
-`enlarge` draws bodies with at least that radius in pixels (drawing only), `names` writes their names, `select` opens Object Info. What a scenario sets (layers, gravity, heat, fuel burn, auto bound, max particles) lasts until the scene is cleared or another is loaded and is never written to `options.json`. `solar_system.json` and the Lagrange scenarios are computed by `tools/make_solar_system.py` and `tools/make_lagrange.py`: change those, not the files.
+`select` opens Object Info on a body. What a scenario sets (layers, gravity, heat, fuel burn, auto bound, max particles) lasts until the scene is cleared or another is loaded and is never written to `options.json`. `solar_system.json` and the Lagrange scenarios are computed by `tools/make_solar_system.py` and `tools/make_lagrange.py`: change those, not the files.
 
 ### Visualization layers
 

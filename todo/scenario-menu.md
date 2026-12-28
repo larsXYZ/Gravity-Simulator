@@ -1,6 +1,6 @@
 # Scenario menu
 
-Status: **IN_PROGRESS** (2026-12-28), for v1.5. Merged; the user's feedback below is being worked in.
+Status: **DONE** (2026-12-28), for v1.5, including the user's feedback.
 
 User request (2026-12-28):
 > "Add a task there to expose the scenarios to the user via a GUI menu. It shall have an icon in the bottom right of the simulator and contain a few pre-made scenarios. One of the scenarios shall be a 'recreation of the solar system'"
@@ -20,7 +20,7 @@ User request (2026-12-28):
   2. `%APPDATA%/Gravity-Simulator/scenarios/`: the player's own, under "Your own", sorted by title. Made if missing.
 - A file with the same name in both folders is shown twice. `SCENARIO <name>` takes the built-in one.
 - Choosing one replaces an empty space at once, else after "Replace the current simulation?".
-- A scenario is a normal save file. An optional `scenario` block in front holds title, description, order, timestep, layers, enlarge, names, select (see CLAUDE.md). Without it the title comes from the file name and the rest from the saved settings.
+- A scenario is a normal save file. An optional `scenario` block in front holds title, description, order, timestep, layers, select (see CLAUDE.md). Without it the title comes from the file name and the rest from the saved settings.
 - Files that are no save files are left out, with one warning in Diagnostics. Only the ends of a file are read for the list.
 - "Save as scenario..." asks for a title and a description. The file is named after the title. It asks before replacing, and writes to a temporary file first. Like F5, a save does not hold missiles, the ship, colony ships, explosions or the inner state of life.
 - What a scenario sets never reaches `options.json`; clearing the scene brings the user's options back.
@@ -37,10 +37,11 @@ User request (2026-12-28):
 
 ### Solar system
 
-- A body's radius follows from its mass, and heavy planets throw each other out. So real planets would be smaller than a pixel in any view of the whole. `enlarge` draws them, with Saturn's rings, larger until the player zooms in; the simulation has the real sizes.
-- The opening view reaches to Saturn. Uranus and Neptune come into view when zooming out.
-- The Sun is a red dwarf by mass: heavier stars have their warm zone so far out that everything else would be tiny.
-- Earth starts with single cells, cold and with thin air, so life develops slowly by the existing rules.
+- Bodies are drawn at their real size (user: no enlarged planets, no name labels). Object Info and System Insight show the names.
+- The Sun is a yellow dwarf of 5,700 K (mass 1,750). By the game's rule its warm zone is around 1,900, so Earth is there and the whole system is large: seen as a whole, every planet is drawn as a dot of the smallest size. Heavier planets (100 to 200) would be visibly larger, but throw each other out within the 100,000 steps.
+- The opening view reaches to Jupiter, with Saturn at the side. Uranus and Neptune come into view when zooming out.
+- Not used: with heat turned off in this one scenario the planets could circle 5 times closer to a yellow Sun, with Jupiter and Saturn visibly larger. The user chose the version with heat on.
+- Earth starts with single cells and thin air, so life develops slowly by the existing rules.
 
 ### Lagrange points
 
@@ -58,10 +59,12 @@ User request (2026-12-28):
 ## Feedback on the finished menu (user, 2026-12-28)
 
 > "Make the scenario list more compact. Do not have the enlarged planet features. Try to make the sun a yellow star."
+>
+> "remove labels."
 
-- [ ] The list is clearly more compact, in the existing look
-- [ ] No enlarged drawing of bodies anywhere, and its code is gone
-- [ ] The Sun is a yellow star in colour and in Object Info, through data only
-- [ ] The solar system is still stable, habitable and good to look at without enlarging
+- [x] The list is clearly more compact, in the existing look
+- [x] No enlarged drawing of bodies anywhere, and its code is gone
+- [x] The Sun is a yellow star in colour and in Object Info, through data only
+- [x] The solar system is still stable, habitable and good to look at without enlarging
 
 The user chose version A of the solar system (heat on, small planets) and approved it ("I like option A").

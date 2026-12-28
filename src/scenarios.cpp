@@ -15,8 +15,9 @@
 
 namespace
 {
-	constexpr int MENU_WIDTH = 400;
-	constexpr int ROW_HEIGHT = 42;
+	constexpr int MENU_WIDTH = 236;
+	constexpr int ROW_HEIGHT = 18;
+	constexpr int BELOW_ROWS = 65;	// description and "Save as scenario..."
 
 	std::string utf8(const std::filesystem::path& path)
 	{
@@ -78,8 +79,6 @@ namespace
 		double number;
 		std::string layers;
 		if (jsonNumberAt(block, "order", 0, number) && std::isfinite(number)) scenario.order = number;
-		if (jsonNumberAt(block, "names", 0, number)) scenario.names = number != 0.0;
-		if (jsonNumberAt(block, "enlarge", 0, number)) scenario.enlarge = std::clamp(static_cast<float>(number), 0.0f, 16.0f);
 		if (jsonNumberAt(block, "timestep", 0, number) && std::isfinite(number)) scenario.timestep = static_cast<float>(number);
 		if (jsonStringAt(block, "layers", 0, layers)) scenario.layers = layers;
 		if (jsonNumberAt(block, "select", 0, number)) scenario.select = std::to_string(static_cast<int>(number));
@@ -217,7 +216,7 @@ bool Space::startScenario(const Scenario& scenario, sf::View& view, std::string&
 	if (timestep > 0.0)
 		config.timestep_slider_value = std::min(static_cast<float>(timestep), MAX_TIMESTEP);
 	config.paused = false;
-	scenario_options = ScenarioOptions{ user, config, scenario.enlarge, scenario.names };
+	scenario_options = ScenarioOptions{ user, config };
 	syncConfigToWidgets();
 
 	const auto selected = std::find_if(planets.begin(), planets.end(), [&](const Planet& p) {
@@ -252,8 +251,6 @@ Space::ScenarioSave Space::saveScenario(const std::string& newTitle, const std::
 	block << "{\"scenario\":{\"title\":\"" << jsonEscape(title) << "\",\"description\":\"" << jsonEscape(tidy(description))
 		<< "\",\"timestep\":" << config.timestep_slider_value << ",\"layers\":\"" << layers
 		<< "\"";
-	if (scenario_options)
-		block << ",\"enlarge\":" << scenario_options->enlarge << ",\"names\":" << (scenario_options->names ? 1 : 0);
 	if (object_info.is_active())
 		block << ",\"select\":" << object_info.get_target_id();
 	block << "},";
@@ -305,86 +302,15 @@ void Space::endScenario()
 	syncConfigToWidgets();
 }
 
-// An overview of a planetary system has planets smaller than a pixel. They are drawn
-// again as through a magnifying glass, with their rings, until zooming in makes them big enough.
-void Space::drawEnlargedBodies(sf::RenderWindow& window, const sf::View& worldView)
-{
-	if (!scenario_options || (scenario_options->enlarge <= 0.0f && !scenario_options->names))
-		return;
-	static sf::Font font;
-	static const bool hasFont = diag::loadAppFont(font);
-
-	const sf::Vector2f windowSize(window.getSize());
-	const float pixelsPerUnit = windowSize.x / worldView.getSize().x;
-	struct Drawn { sf::Vector2f pixel; float radius; double mass; };
-	std::vector<Drawn> drawn;
-	std::vector<sf::FloatRect> names;
-	for (const Planet& planet : planets)
-	{
-		const sf::Vector2f position = planet.getPosition();
-		const float bodyRadius = static_cast<float>(planet.getRadius());
-		sf::Vector2f pixel = (position - worldView.getCenter()) * pixelsPerUnit + windowSize / 2.0f;
-		if (pixel.x < -100 || pixel.y < -100 || pixel.x > windowSize.x + 100 || pixel.y > windowSize.y + 100)
-			continue;
-
-		// Lighter ones cannot hold rings.
-		const bool rings = planet.getType() == GASGIANT && planet.getMass() >= DUST_MIN_PHYSICS_SIZE;
-		float radius = bodyRadius * pixelsPerUnit;
-		const float least = scenario_options->enlarge;
-		const float smallest = least <= 0.0f ? 0.0f
-			: std::clamp(2.4f * std::pow(bodyRadius, 0.7f), least, 16.0f) * windowSize.y / 720.0f;
-		if (radius < smallest)
-		{
-			radius = smallest;
-			// A moon stays beside its enlarged planet.
-			for (const Drawn& other : drawn)
-			{
-				if (planet.getMass() * 3 > other.mass)
-					continue;
-				const sf::Vector2f away = pixel - other.pixel;
-				const float distance = std::hypot(away.x, away.y), needed = other.radius + radius + 2.0f;
-				if (distance > 0.0f && distance < needed)
-					pixel = other.pixel + away * (needed / distance);
-			}
-
-			constexpr float seen = 6.0f; // radii, enough for glow and rings
-			const float half = radius * seen;
-			sf::View glass(position, sf::Vector2f(2, 2) * (bodyRadius * seen));
-			glass.setViewport({ (pixel.x - half) / windowSize.x, (pixel.y - half) / windowSize.y,
-				2 * half / windowSize.x, 2 * half / windowSize.y });
-			window.setView(glass);
-			if (rings)
-				particles->render_all(window);
-			body_renderer.draw(window, planets);	// only what is under the glass, with its light
-		}
-		drawn.push_back({ pixel, radius, planet.getMass() });
-		if (!scenario_options->names || !hasFont || !config.show_gui)
-			continue;
-
-		sf::Text name(sf::String::fromUtf8(planet.getName().begin(), planet.getName().end()), font, 12);
-		name.setFillColor(sf::Color(190, 190, 190));
-		name.setPosition(std::round(pixel.x + radius * (rings && radius == smallest ? 2.6f : 1.0f) + 4), std::round(pixel.y - 8));
-		sf::FloatRect box = name.getGlobalBounds();
-		box.height += 4;
-		// Where bodies are too close together, only the first gets a name.
-		if (std::any_of(names.begin(), names.end(), [&](const sf::FloatRect& other) { return other.intersects(box); }))
-			continue;
-		names.push_back(box);
-		window.setView(sf::View(sf::FloatRect({ 0, 0 }, windowSize)));
-		window.draw(name);
-	}
-	window.setView(worldView);
-}
-
 void Space::setupScenarioMenu()
 {
 	scenarioMenu->setVisible(false);
 	scenarioMenu->setCloseBehavior(tgui::ChildWindow::CloseBehavior::Hide);
 	scenarioRows->setPosition(0, 0);
-	scenarioRows->setSize("100%", "100% - 46");
+	scenarioRows->setSize("100%", "100% - " + tgui::String(BELOW_ROWS));
 	scenarioRows->getRenderer()->setBackgroundColor(sf::Color::Transparent);
 	scenarioRows->getRenderer()->setBorders(0);
-	scenarioRows->setVerticalScrollAmount(ROW_HEIGHT);
+	scenarioRows->setVerticalScrollAmount(3 * ROW_HEIGHT);
 	scenarioRows->getHorizontalScrollbar()->setPolicy(tgui::Scrollbar::Policy::Never);
 	scenarioMenu->add(scenarioRows);
 	scenarioButton->onPress([this]() {
@@ -413,8 +339,15 @@ void Space::setupScenarioMenu()
 	});
 	addButton(scenarioQuestion, "Cancel", "scenario_cancel", 140, [this]() { scenarioQuestion->setVisible(false); });
 
-	saveScenarioButton->setPosition(10, "100% - 38");
-	saveScenarioButton->setSize(145, 28);
+	scenarioDescription->setPosition(5, "100% - " + tgui::String(BELOW_ROWS - 3));
+	scenarioDescription->setSize(MENU_WIDTH - 6, 31);
+	scenarioDescription->setTextSize(12);
+	scenarioDescription->getRenderer()->setTextColor(sf::Color(90, 90, 90));
+	scenarioDescription->getScrollbar()->setPolicy(tgui::Scrollbar::Policy::Never);
+	scenarioMenu->add(scenarioDescription);
+
+	saveScenarioButton->setPosition(5, "100% - 27");
+	saveScenarioButton->setSize(MENU_WIDTH - 10, 22);
 	saveScenarioButton->setTextSize(13);
 	saveScenarioButton->onPress([this]() {
 		saveScenarioTitle->setText("");
@@ -490,20 +423,10 @@ void Space::fillScenarioMenu(const std::string& scrollTo)
 {
 	scenarioRows->removeAllWidgets();
 	const std::vector<Scenario> scenarios = readScenarios();
-	int y = 10, target = 0;
+	int y = 4, target = 0;
+	scenarioDescription->setText("");
 
-	const auto addLabel = [&](const std::string& text, int x, int width, int height) {
-		auto label = tgui::Label::create(text);
-		label->setTextSize(12);
-		label->setPosition(x, y);
-		label->setSize(width, height);
-		label->setVerticalAlignment(tgui::Label::VerticalAlignment::Center);
-		label->getScrollbar()->setPolicy(tgui::Scrollbar::Policy::Never);
-		label->getRenderer()->setTextColor(sf::Color::Black);
-		scenarioRows->add(label);
-		return label;
-	};
-	// Cut to the width of a button.
+	// Cut to the width of a row.
 	const auto fitted = [&](const tgui::String& text, float width) {
 		const auto fits = [&](const tgui::String& t) {
 			return tgui::Text::getLineWidth(t, scenarioMenu->getInheritedFont(), 13) <= width;
@@ -516,29 +439,48 @@ void Space::fillScenarioMenu(const std::string& scrollTo)
 
 	if (scenarios.empty())
 	{
-		addLabel("No scenarios found. Save files in this folder appear here:\n" + utf8(playerScenarioFolder()),
-			10, MENU_WIDTH - 30, 80)->setWidgetName("scenarios_empty");
-		y += 90;
+		auto label = tgui::Label::create("No scenarios found. Save files in this folder appear here:\n" + utf8(playerScenarioFolder()));
+		label->setWidgetName("scenarios_empty");
+		label->setTextSize(12);
+		label->setPosition(5, y);
+		label->setSize(MENU_WIDTH - 10, 100);
+		scenarioRows->add(label);
+		y += 100;
 	}
 	for (size_t i = 0; i < scenarios.size(); ++i)
 	{
 		const Scenario& scenario = scenarios[i];
 		if (!scenario.builtIn && (i == 0 || scenarios[i - 1].builtIn))
 		{
-			addLabel("Your own", 10, 145, 18)->setWidgetName("scenarios_own");
-			y += 24;
+			auto label = tgui::Label::create("Your own");
+			label->setWidgetName("scenarios_own");
+			label->setTextSize(12);
+			label->setPosition(5, y + 5);
+			label->getRenderer()->setTextColor(sf::Color(90, 90, 90));
+			scenarioRows->add(label);
+			y += 22;
 		}
 		if (!scenario.builtIn && lower(scenario.file()) == lower(scrollTo))
 			target = y;
 
-		const int width = scenario.description.empty() ? MENU_WIDTH - 35 : 145;
-		auto button = tgui::Button::create(fitted(scenario.title, width - 10.0f));
+		auto button = tgui::Button::create(fitted(scenario.title, MENU_WIDTH - 35.0f));
 		std::string name = scenario.file();
 		std::replace(name.begin(), name.end(), ' ', '_');
 		button->setWidgetName("scenario_" + name);
 		button->setTextSize(13);
-		button->setPosition(10, y);
-		button->setSize(width, ROW_HEIGHT - 10);
+		button->setTextPosition({ "5", "50%" }, { 0.0f, 0.5f });
+		button->setPosition(0, y);
+		button->setSize(MENU_WIDTH, ROW_HEIGHT);
+		// Looks like the list of tools: plain rows, blue under the mouse.
+		button->getRenderer()->setBorders(0);
+		button->getRenderer()->setBackgroundColor(sf::Color::Transparent);
+		button->getRenderer()->setBackgroundColorHover(sf::Color(0, 110, 255));
+		button->getRenderer()->setTextColorHover(sf::Color::White);
+		button->onMouseEnter([this, text = scenario.description]() { scenarioDescription->setText(text); });
+		button->onMouseLeave([this, text = tgui::String(scenario.description)]() {
+			if (scenarioDescription->getText() == text) // not yet that of the next row
+				scenarioDescription->setText("");
+		});
 		button->onPress([this, scenario]() {
 			scenarioMenu->setVisible(false);
 			if (planets.empty() && pending_planets.empty() && !ship.isExist())
@@ -551,15 +493,13 @@ void Space::fillScenarioMenu(const std::string& scrollTo)
 			scenarioQuestion->moveToFront();
 		});
 		scenarioRows->add(button);
-		if (!scenario.description.empty())
-			addLabel(scenario.description, 165, MENU_WIDTH - 185, ROW_HEIGHT - 10);
 		y += ROW_HEIGHT;
 	}
 
 	// Above the icons and the "State saved" message.
-	const int room = static_cast<int>(scenarioMenu->getParent()->getSize().y) - 64 - 46 - 30 - 30;
-	scenarioMenu->setClientSize({ MENU_WIDTH, 46 + std::min({ y, room, 10 + 10 * ROW_HEIGHT }) });
+	const int room = static_cast<int>(scenarioMenu->getParent()->getSize().y) - 64 - BELOW_ROWS - 60;
+	scenarioMenu->setClientSize({ MENU_WIDTH, BELOW_ROWS + std::min({ y + 2, room, 16 * ROW_HEIGHT }) });
 	scenarioMenu->setPosition("100% - width - 10", "100% - height - 64");
-	scenarioRows->setVerticalScrollbarValue(target > 10 ? target - 10 : 0);
+	scenarioRows->setVerticalScrollbarValue(target > 5 * ROW_HEIGHT ? target - 5 * ROW_HEIGHT : 0);
 	scenarioMenu->moveToFront();
 }

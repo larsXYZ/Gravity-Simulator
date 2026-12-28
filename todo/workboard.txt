@@ -9,7 +9,6 @@ Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-
 === v1.5, ROUND 2 (after the split) =============================================
 
 === v1.5, ROUND 3 ===============================================================
-[IN_PROGRESS] scenarios     Scenario menu (built-in and own folders, save as scenario), incl. a recreation of the solar system -> scenario-menu.md
 [IN_PROGRESS] orbit-layer   Orbit of the selected body as a layer -> orbit-layer.md
 [IN_PROGRESS] roche-layer   Roche limit layer; the rings move there from Object Info -> roche-layer.md
 [IN_PROGRESS] gfx-effects   Black holes, supernovae, trails (also replaces the blue dot trail of the selected body) -> graphics-effects.md
@@ -24,6 +23,7 @@ Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-
 [DESIGN]      temp-model    Holistic layered temperature model (core/surface/climate, no floor; companion to remnant-hz) -> temperature-model.md
 
 === DONE ========================================================================
+[DONE]        scenarios     Scenario menu (built-in and own folders, save as scenario), incl. a recreation of the solar system -> scenario-menu.md
 [DONE]        roche         Roche limit rework: tidal heating, shedding, breakup -> roche-rework.md
 [DONE]        gfx-light     Smooth edges and light, lit planets, hot worlds -> graphics-light.md
 [DONE]        lagrange      Lagrange point layer, L1-L5 of the selected body and what it orbits -> lagrange-points.md

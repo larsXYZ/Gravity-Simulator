@@ -6,11 +6,10 @@
 Real sizes and distances do not work here: a body's radius follows from its mass, and warmth and
 the Roche limit follow the game's own rules. What decides the numbers below:
 
-  Sun     The lightest star is best: its warm zone and Roche limits are close in, which keeps the
-          whole system small enough to see. 950 puts the warm zone where Earth can keep a Moon.
-  Earth   At 620 it is about -13 C under 110 kPa of air. That is just good enough for life: it stays
-          simple for many minutes before anybody builds ships. Closer in, the Moon would be lost.
-  Moon    Farther than RocheLimit::STRETCH_K (src/roche_limit.h) x its radius x cbrt(Earth / Moon).
+  Sun     1750 is a yellow dwarf of 5,700 K in the game.
+  Earth   At 1900 it is about 24 C under 60 kPa of air: just good enough for life, so it stays simple
+          for many minutes.
+  Moon    Within about a third of the distance where the Sun would take it (the Hill radius).
   Giants  Heavier or closer together, they throw Mars and each other out of their orbits. Dust only
           feels bodies of 15 and up, so Saturn needs that much to hold its rings.
   Angles  Where the planets start decides how they disturb each other. These kept the
@@ -25,23 +24,23 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "resources" / "scenarios" / "solar_system.json"
 G = 0.00667
-STEPS, TIMESTEP = 100_000, 20
+STEPS, TIMESTEP = 100_000, 30
 
-SUN_MASS = 950.0
+SUN_MASS = 1750.0
 # name, type, mass, distance, angle, temperature, air (kPa), colour of the air or clouds
 PLANETS = [
-    ("Mercury", "ROCKY", 0.2, 230, 1.41, 650, 0, (120, 110, 100)),
-    ("Venus", "TERRESTRIAL", 0.8, 410, 3.98, 530, 600, (235, 200, 120)),
-    ("Earth", "TERRESTRIAL", 1.2, 620, 4.14, 260, 110, (90, 160, 255)),
-    ("Mars", "ROCKY", 0.2, 824, 1.88, 180, 0, (200, 110, 70)),
-    ("Jupiter", "GASGIANT", 20.0, 1603, 2.88, 105, 0, (185, 140, 105)),
-    ("Saturn", "GASGIANT", 15.1, 2559, 0.15, 65, 0, (200, 175, 120)),
-    ("Uranus", "GASGIANT", 1.2, 3774, 4.43, 50, 0, (130, 195, 205)),
-    ("Neptune", "GASGIANT", 1.2, 5026, 0.69, 40, 0, (60, 95, 200)),
+    ("Mercury", "ROCKY", 0.37, 705, 1.41, 763, 0, (120, 110, 100)),
+    ("Venus", "TERRESTRIAL", 1.47, 1256, 3.98, 565, 400, (235, 200, 120)),
+    ("Earth", "TERRESTRIAL", 2.21, 1900, 4.14, 297, 60, (90, 160, 255)),
+    ("Mars", "ROCKY", 0.37, 2525, 1.88, 213, 0, (200, 110, 70)),
+    ("Jupiter", "GASGIANT", 36.84, 4912, 2.88, 110, 0, (185, 140, 105)),
+    ("Saturn", "GASGIANT", 27.82, 7842, 0.15, 69, 0, (200, 175, 120)),
+    ("Uranus", "GASGIANT", 2.21, 11566, 4.43, 47, 0, (130, 195, 205)),
+    ("Neptune", "GASGIANT", 2.21, 15403, 0.69, 35, 0, (60, 95, 200)),
 ]
-MOON_MASS, MOON_DISTANCE, MOON_ANGLE = 0.3, 18.5, 1.81
-BELT = dict(inner=940, outer=1120, count=6000, size=2.0, temp=250.0, ice=1)  # ice is brighter, and drawn twice as large
-RINGS = dict(inner=12, outer=21.5, count=1500, size=0.35, temp=100.0, ice=1)
+MOON_MASS, MOON_DISTANCE, MOON_ANGLE = 0.55, 57.0, 1.81
+BELT = dict(inner=2880, outer=3440, count=6000, size=5.0, temp=250.0, ice=1)  # ice is brighter, and drawn twice as large
+RINGS = dict(inner=16.5, outer=27, count=2000, size=0.4, temp=100.0, ice=1)
 
 
 def polar(r, angle):
@@ -54,7 +53,7 @@ def body(name, kind, mass, pos, vel, temp, air=0.0, colour=(120, 120, 120), **mo
 
 
 def make_bodies():
-    bodies = [body("Sun", "STAR", SUN_MASS, (0, 0), (0, 0), 3070.0, fuel=SUN_MASS * 100)]
+    bodies = [body("Sun", "STAR", SUN_MASS, (0, 0), (0, 0), 5680.0, fuel=SUN_MASS * 100)]
     inside = SUN_MASS  # what pulls the next planet towards the middle
     for name, kind, mass, r, angle, temp, air, colour in PLANETS:
         total = mass + (MOON_MASS if name == "Earth" else 0)
@@ -68,7 +67,7 @@ def make_bodies():
             e, m = -MOON_MASS / total, mass / total
             bodies.append(body(name, kind, mass, (x + e * dx, y + e * dy), (xv - e * du, yv + e * dv), temp, air, colour,
                                life_level=1, life_biomass=2000.0))
-            bodies.append(body("Moon", "ROCKY", MOON_MASS, (x + m * dx, y + m * dy), (xv - m * du, yv + m * dv), 240))
+            bodies.append(body("Moon", "ROCKY", MOON_MASS, (x + m * dx, y + m * dy), (xv - m * du, yv + m * dv), 283))
         inside += total
     # Take out the drift of the whole system, or it leaves the view.
     mass = sum(b["mass"] for b in bodies)
@@ -97,10 +96,10 @@ def dust(centre, inner, outer, count, **look):
 def write():
     bodies = make_bodies()
     named = {b["name"]: b for b in bodies}
-    height = 2 * named["Saturn"]["x"] * 1.08  # Uranus and Neptune appear when zooming out
+    height = 2 * PLANETS[4][3] * 1.15  # up to Jupiter; Saturn fits at the sides, the others when zooming out
     save = {
-        "scenario": dict(title="Solar system", order=1, timestep=TIMESTEP, layers="trails roche", enlarge=2, names=1,
-                         description="The Sun and its planets, the Moon, Saturn's rings and the asteroid belt."),
+        "scenario": dict(title="Solar system", order=1, timestep=TIMESTEP, layers="trails roche",
+                         description="The Sun, eight planets, the Moon, Saturn's rings, asteroids."),
         "format": "gravity-simulator-save", "version": 1, "curr_time": 0, "iteration": 0,
         # The Sun would become a red giant within minutes, so it burns no fuel.
         "config": dict(gravity_enabled=1, heat_enabled=1, fuel_burn_rate=0, autobound=0, rng_seed=1),

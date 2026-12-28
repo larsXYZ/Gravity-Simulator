@@ -164,6 +164,7 @@ private:
 	tgui::ChildWindow::Ptr scenarioMenu = tgui::ChildWindow::create("Scenarios");
 	tgui::ChildWindow::Ptr scenarioQuestion = tgui::ChildWindow::create("Replace the current simulation?");
 	tgui::ScrollablePanel::Ptr scenarioRows = tgui::ScrollablePanel::create();
+	tgui::Label::Ptr scenarioDescription = tgui::Label::create();	// of the row under the mouse
 	std::optional<Scenario> chosenScenario;		// waiting for the answer to the question
 	std::optional<Scenario> requestedScenario;	// started by runSim, like resetRequested
 	tgui::Button::Ptr saveScenarioButton = tgui::Button::create("Save as scenario...");
@@ -175,7 +176,7 @@ private:
 	bool saveScenarioRequested{ false };
 	void saveScenarioFromDialog(const sf::View& view);
 	// The options a scenario changed for itself: the user's, and those it put in their place.
-	struct ScenarioOptions { SimConfig user; SimConfig scenario; float enlarge; bool names; };
+	struct ScenarioOptions { SimConfig user; SimConfig scenario; };
 	std::optional<ScenarioOptions> scenario_options;
 	VisualizationManager* visualizations{ nullptr };	// lives in runSim
 	void setupScenarioMenu();
@@ -287,7 +288,6 @@ public:
 	bool launchColonyShip(Planet& source);
 	void updateColonyShips();
 	void drawColonyShips(sf::RenderTarget& window);
-	void drawEnlargedBodies(sf::RenderWindow& window, const sf::View& worldView);
 	void drawEventLink(sf::RenderWindow& window, const sf::View& worldView);
 	void giveRings(const Planet & planet, int inner, int outer);
 	

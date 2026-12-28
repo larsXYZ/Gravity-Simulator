@@ -465,7 +465,6 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 		// Layer overlays (life rings / civ connections) go on the window, crisp and unbloomed.
 		visualizations.drawOverlay(layerCtx);
-		drawEnlargedBodies(window, mainView);
 
 		// Draw overlays directly to window (not bloomed)
 		executeFunction(context);

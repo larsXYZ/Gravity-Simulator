@@ -287,15 +287,34 @@ def test_solar_system(sim):
     first = named(sim)
     assert set(first) == {"Sun", "Moon", *PLANETS}
     grains = sim.metrics()["particles"]
-    sim.cmd("SET timestep 40")  # 8000 steps of the scenario; all 100,000: tools/make_solar_system.py --check
+    assert (first["Sun"]["type"], 5500 < first["Sun"]["temp"] < 6000) == ("STAR", True), "yellow"
+    # The first 4000 steps; all 100,000: tools/make_solar_system.py --check
     sim.step(4000)
     now = named(sim)
     assert {n: o["id"] for n, o in now.items()} == {n: o["id"] for n, o in first.items()}
     far = [distance(now[n], now["Sun"]) for n in PLANETS]
     assert far == sorted(far)
-    assert 14 < distance(now["Moon"], now["Earth"]) < 25
+    assert 40 < distance(now["Moon"], now["Earth"]) < 70
     assert now["Earth"]["life_level"] >= 1
     assert sim.metrics()["particles"] > 0.7 * grains
+
+
+def test_the_sun_stays_a_yellow_dwarf(sim):
+    """Also when the player's own fuel burn is on: the scenario turns it off, or the Sun would become a red giant."""
+    sim.cmd("SET fuel_burn 1")
+    start(sim, "solar_system")
+    sun = named(sim)["Sun"]
+    sim.select(sun["id"])
+    sim.cmd("SET timestep 50")  # 3001 steps are 5000 of the scenario
+    for steps in (0, 1, 3000):
+        if steps:
+            sim.step(steps)
+        sim.flush()
+        shown = sim.ui()
+        rows = {shown[f"object_info_label_{i}"]["text"]: shown[f"object_info_value_{i}"]["text"] for i in range(1, 8)}
+        assert (rows["Type"], rows["Fuel"]) == ("Yellow dwarf", "100%")
+        now = sim.object(sun["id"])
+        assert 5600 < now["temp"] < 5800 and now["radius"] == pytest.approx(sun["radius"])
 
 
 @pytest.mark.parametrize("name", set(BUILT_IN) - {"dying_star", "figure_eight"})
@@ -409,12 +428,11 @@ def test_save_through_the_dialog(sim, folder):
     assert (sim.cmd("GET timestep"), layers(sim), view(sim)) == ("7", {"trails", "gravity"}, pytest.approx(saved))
 
 
-def test_saving_keeps_the_selected_body_and_the_names(sim, folder):
+def test_saving_keeps_the_selected_body_and_the_layers(sim, folder):
     start(sim, "shared_orbit")
     sim.cmd("SCENARIO SAVE copy")
     old, new = (json.loads((path / f"{name}.json").read_text(encoding="utf8"))["scenario"]
                 for path, name in ((ROOT / "resources" / "scenarios", "shared_orbit"), (folder, "copy")))
-    assert (new["names"], new["enlarge"]) == (old["names"], old["enlarge"])
     assert set(new["layers"].split()) == set(old["layers"].split())
     sim.reset()
     start(sim, "copy")

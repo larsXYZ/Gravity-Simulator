@@ -62,9 +62,9 @@ def trojans():
             x += star["x"]
             place(b, math.hypot(x, y), math.atan2(y, x), turning)
             bodies.append(b)
-    write("trojans", bodies, (850, 720, -40), title="Trojans", order=6, timestep=10, layers="lagrange orbit roche", enlarge=2,
+    write("trojans", bodies, (850, 720, -40), title="Trojans", order=6, timestep=10, layers="lagrange orbit roche",
           select="Jupiter",
-          description="Two swarms share Jupiter's orbit, held around L4 ahead of it and L5 behind it.")
+          description="Two swarms share Jupiter's orbit, one ahead of it, one behind.")
 
 
 def l1_and_l2():
@@ -93,8 +93,8 @@ def l1_and_l2():
             b = body(f"{name} {i + 1}", "ROCKY", 0.0000001, (0, 0), (0, 0), 400)
             place(b, point + offset, 0, turning)
             bodies.append(b)
-    write("l1_and_l2", bodies, (1050, 900, -60), title="L1 and L2", order=7, timestep=4, layers="lagrange orbit roche trails", enlarge=3,
-          select="Earth", description="Stations balance on L1 and L2, but one after another they fall away.")
+    write("l1_and_l2", bodies, (1050, 900, -60), title="L1 and L2", order=7, timestep=4, layers="lagrange orbit roche trails",
+          select="Earth", description="Stations balance on L1 and L2 until they fall, one by one.")
 
 
 def shared_orbit():
@@ -110,7 +110,7 @@ def shared_orbit():
     for v in ("xv", "yv"):  # the centre of mass rests
         planet[v] = -sum(m["mass"] * m[v] for m in (janus, epimetheus)) / planet["mass"]
     write("shared_orbit", [planet, janus, epimetheus], (340, 290, -20), heat=0, title="Shared orbit", order=8, timestep=25,
-          layers="lagrange orbit roche", enlarge=5, names=1, select="Janus",
+          layers="lagrange orbit roche", select="Janus",
           description="Two moons on one orbit swap lanes whenever one catches up.")
 
 

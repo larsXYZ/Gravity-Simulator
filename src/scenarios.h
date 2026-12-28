@@ -9,7 +9,7 @@
 //   resources/scenarios/                        comes with the game
 //   %APPDATA%/Gravity-Simulator/scenarios/      the player's own
 // An optional "scenario" block at the start of the file describes it:
-//   "scenario": {"title": "Flower", "description": "...", "order": 3, "timestep": 20, "layers": "life trails", "enlarge": 2, "names": 1, "select": "Earth"}
+//   "scenario": {"title": "Flower", "description": "...", "order": 3, "timestep": 20, "layers": "life trails", "select": "Earth"}
 // What is left out comes from the file name and the saved settings.
 struct Scenario
 {
@@ -20,8 +20,6 @@ struct Scenario
 	double order{ 1e9 };				// in the menu, then by title
 	std::optional<float> timestep;
 	std::optional<std::string> layers;	// the visualization layers to show; others are hidden
-	float enlarge{ 0.0f };				// radius in pixels that a body has at least, or 0; larger bodies get more
-	bool names{ false };				// show the names of the bodies
 
 	std::string select;					// name or id of a body to show in Object Info
 
