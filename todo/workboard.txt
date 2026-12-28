@@ -13,7 +13,8 @@ Order: gfx-effects + play-fixes -> the list of the final update, top to bottom.
 [IN_PROGRESS] play-fixes    Danger area while placing, lost hotkeys, Auto Bound off by default -> play-test-fixes.md
 
 === v1.5, THE FINAL UPDATE: EVERYTHING BELOW, IN THIS ORDER (user, 2026-12-28) ==
-Each step is a finished game by itself. What the player sees is approved by the user, step by step.
+One step at a time: the user plays and checks each step before the next one starts
+("take your time, well do one step at a time and ill check your work gradually").
 [PLANNED]     moving-systems Hold Ctrl while dragging H or G to give the system a speed (after play-fixes) -> moving-systems.md
 [IN_PROGRESS] composition   Worlds and atmospheres made of ingredients: water, ice, gold and diamond worlds; collisions mix them -> planet-composition.md
 [PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped -> heat-effects.md
