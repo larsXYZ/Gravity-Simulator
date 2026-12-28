@@ -4,6 +4,10 @@ States: IN_PROGRESS | READY_NEXT | PLANNED | REQUESTED | DESIGN | DONE | BLOCKED
 Each line links to a detailed PBI file in this folder.
 Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-effects -> release checks.
 
+PAUSED 2026-12-28 (usage limit). To resume: review and merge branch v15/scenarios (worktree .claude/worktrees/scenarios),
+then v15/gfx-effects (worktree .claude/worktrees/gfx-light); each has "State when paused" in its task file.
+Then release checks: full tests, real-mouse tests (tests/manual), installers x64 + Win32, speed, version 1.5, release notes.
+
 === v1.5, ROUND 1 ===============================================================
 
 === v1.5, ROUND 2 (after the split) =============================================
