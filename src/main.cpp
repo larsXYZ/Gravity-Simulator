@@ -380,7 +380,7 @@ void runDirect(int width, int height, bool fullscreen, int udp_port = 0, int see
 void runWithArgs(int argc, char** argv)
 {
     // Usage: Gravity-Simulator [--skip-launcher] [--width W] [--height H] [--fullscreen|--windowed] [--udp-server PORT] [--seed N]
-    //        [--test [--port-file PATH] [--idle-timeout SECONDS] [--owner PID]]   (see test_mode.h)
+    //        [--test [--port-file PATH] [--idle-timeout SECONDS] [--owner PID] [--no-shaders]]   (see test_mode.h)
     int width = 0, height = 0;
     bool fullscreen = false;
     bool fullscreenExplicit = false;
@@ -393,6 +393,7 @@ void runWithArgs(int argc, char** argv)
         std::string arg = argv[i];
         if (arg == "--skip-launcher") skip = true;
         else if (arg == "--test") { testmode::enable(); skip = true; fullscreenExplicit = true; }
+        else if (arg == "--no-shaders") testmode::disableShaders();
         else if (arg == "--port-file" && i + 1 < argc) testmode::setPortFile(argv[++i]);
         else if (arg == "--owner" && i + 1 < argc) testmode::setOwner(std::strtoul(argv[++i], nullptr, 10));
         else if (arg == "--idle-timeout" && i + 1 < argc) testmode::setIdleTimeout(std::atoi(argv[++i]));

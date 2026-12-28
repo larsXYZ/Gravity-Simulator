@@ -42,7 +42,7 @@ def find_exe():
 
 
 class Sim:
-    def __init__(self, width=1280, height=720, seed=1, exe=None, threads=None, idle_timeout=600):
+    def __init__(self, width=1280, height=720, seed=1, exe=None, threads=None, idle_timeout=600, shaders=True):
         self.exe = Path(exe) if exe else find_exe()
         self.width, self.height = width, height
         self.held = {}  # mouse buttons and keys held down, with the command that releases them
@@ -55,7 +55,8 @@ class Sim:
         self.process = subprocess.Popen(
             [str(self.exe), "--test", "--port-file", str(port_file), "--idle-timeout", str(idle_timeout),
              "--owner", str(os.getpid()),
-             "--width", str(width), "--height", str(height), "--seed", str(seed)],
+             "--width", str(width), "--height", str(height), "--seed", str(seed)]
+            + ([] if shaders else ["--no-shaders"]),
             cwd=self.exe.parent, env=env, stdout=self.log, stderr=self.log, creationflags=0x08000000)
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:

@@ -1,6 +1,6 @@
 # Graphics 2: black holes, supernovae, trails
 
-Status: **PLANNED** (2026-12-28). Round 3 of v1.5, after [graphics-light.md](graphics-light.md). Items 4-6 of [v1.5-graphics.md](v1.5-graphics.md), whose direction, exclusions and limits apply.
+Status: **IN_PROGRESS** (2026-12-28). Round 3 of v1.5, after [graphics-light.md](graphics-light.md). Items 4-6 of [v1.5-graphics.md](v1.5-graphics.md), whose direction, exclusions and limits apply.
 
 ## Done when
 

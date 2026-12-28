@@ -218,6 +218,13 @@ Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()
 - **Warm worlds radiate**: `CelestialBody::emitsHeat()` is true for any world with positive temp/radius (luminosity `SBconst*r²*T`), so large warm gas giants/terrestrials contribute to the shared heat loop, particles, `thermalEnergyAtPosition`, and Temperature/Habitability layers (cold/small worlds negligible). Field sampling clamps emitter distance to `max(dist, bodyRadius, 1)` so a sample inside a body stays at its surface value (continuous, no transparent/hot blinking grid point).
 - **Runtime resources**: shaders/fonts are resolved via `diag::resolveResourcePath()` relative to the executable directory (plus cwd/install layouts), so launching from another working directory does not disable Bloom or break fonts.
 
+### Drawing bodies
+
+- `src/body_renderer.h/.cpp` + `resources/shaders/body.frag` draw all bodies in one batch of squares and only read the simulation. `CelestialBody` holds no graphics. New per-body looks go there; `Place` carries the tidal stretch.
+- Light comes from the strongest hot body (`nightStrength`); worlds change to their heat colour between 450 and 1,100 K (`heated_color` in `HeatSim`, shared with dust and stars).
+- `BloomEffect`: the sum of scene and glow may be brighter than white; `bloom_combine.frag` compresses it and keeps the colour. Bodies have smooth edges from the shader, everything else from 4x antialiasing.
+- `Sim(shaders=False)` (`--test --no-shaders`) runs the game as on a PC without shaders: plain discs, no bloom.
+
 ### Input focus
 
 `src/input.h/.cpp`: use `input::isMouseDown` / `input::isKeyDown` / `input::mousePosition` instead of `sf::Mouse` / `sf::Keyboard`, which report the whole desktop and do not know the virtual mouse of `--test`. While the game is not focused everything reads as released, a drag in progress is cancelled, and the click that focuses the window is not a tool click. Scripts sending real clicks/keys must focus the game first. Test: `python tests/manual/focus.py`.

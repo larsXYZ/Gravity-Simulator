@@ -22,7 +22,6 @@ int Space::addPlanet(Planet&& p)
 	giveId(p);
 	const auto id = p.getId();
 	
-	p.setColor();
 
 	pending_planets.push_back(std::move(p));
 	return id;
@@ -307,7 +306,7 @@ void Space::killBurntOutStars()
 
 			CelestialBody remnant(mass * remnantFraction, pos.x, pos.y, vel.x, vel.y);
 			remnant.planetType = remnantType;
-			remnant.updateVisualProperties();
+			remnant.updateDensity();
 			remnant.updateRadius();
 			if (remnantType == WHITEDWARF)
 				remnant.setTemp(INITIAL_TEMP_WHITEDWARF);
@@ -357,7 +356,7 @@ void Space::checkChandrasekharLimit()
 			remnant.planetType = NEUTRONSTAR;
 			remnant.setSubType(rollNeutronStarSubType());
 			remnant.setTemp(INITIAL_TEMP_NEUTRONSTAR);
-			remnant.updateVisualProperties();
+			remnant.updateDensity();
 			remnant.updateRadius();
 
 			explodePlanet(ejecta, &remnant);

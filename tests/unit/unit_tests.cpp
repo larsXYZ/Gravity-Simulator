@@ -1,5 +1,6 @@
 // Fast checks of pure rules, without a window. Run through tests/run.py or directly.
 #include "src/CONSTANTS.h"
+#include "src/HeatSim.h"
 #include "src/roche_limit.h"
 #include "src/physics_utils.h"
 #include "src/rng.h"
@@ -302,8 +303,40 @@ static void partnerDoesNotFlicker()
 	check(partner.get() == -1, "nothing left");
 }
 
+static void heatColorsAreBlackbodyColors()
+{
+	// The colours of stars since v1.4.
+	const struct { double temperature; int r, g, b; } stars[] = {
+		{ 1600, 255, 118, 0 }, { 2800, 255, 155, 51 }, { 3000, 255, 162, 60 }, { 3700, 255, 180, 107 }, { 4500, 255, 206, 146 },
+		{ 5500, 255, 219, 186 }, { 6000, 255, 228, 204 }, { 6500, 255, 238, 222 }, { 7200, 255, 249, 251 }, { 8000, 240, 241, 255 },
+		{ 9000, 227, 233, 255 }, { 10000, 214, 225, 255 }, { 11000, 207, 218, 255 }, { 12000, 200, 213, 255 },
+		{ 13000, 191, 211, 255 }, { 28000, 191, 211, 255 } };
+	for (const auto& s : stars)
+	{
+		const sf::Color c = heat_color(s.temperature);
+		check(std::abs(c.r - s.r) <= 1 && std::abs(c.g - s.g) <= 1 && std::abs(c.b - s.b) <= 1,
+			"star colour at " + std::to_string(s.temperature));
+	}
+
+	const sf::Color red = heat_color(900), orange = heat_color(1600), white = heat_color(7000), blue = heat_color(12000);
+	check(red.r > 4 * red.g && red.r < 200, "dark red at 900 K");
+	check(orange.r == 255 && orange.g > 90 && orange.g < 150 && orange.b < 40, "orange at 1,600 K");
+	check(std::min({ white.r, white.g, white.b }) > 235, "nearly white at 7,000 K");
+	check(blue.b == 255 && blue.r < 210, "blue-white at 12,000 K");
+	for (double t = 700; t < 13000; t += 50) // hotter is never redder
+	{
+		const sf::Color a = heat_color(t), b = heat_color(t + 50);
+		check(b.g * (a.r + 1) + 255 >= a.g * b.r && (b.b + 1) * a.r + 255 >= a.b * b.r, "redder above " + std::to_string(t));
+	}
+
+	const sf::Color own(10, 200, 30);
+	check(heated_color(own, 400) == own, "a cold body keeps its colour");
+	check(heated_color(own, 1200) == heat_color(1200), "a hot body has only the colour of its heat");
+}
+
 int main()
 {
+	heatColorsAreBlackbodyColors();
 	typesFollowMass();
 	radiusGrowsWithMassWithinType();
 	rocheLimits();

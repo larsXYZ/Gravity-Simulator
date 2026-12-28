@@ -18,6 +18,8 @@ class BloomEffect
 	unsigned int height = 0;
 
 public:
+	static constexpr unsigned int ANTIALIASING = 4; // samples per pixel, for everything drawn without body.frag
+
 	bool init(unsigned int w, unsigned int h);
 	void resize(unsigned int w, unsigned int h);
 	[[nodiscard]] bool isAvailable() const noexcept { return available; }
@@ -26,5 +28,5 @@ public:
 	sf::RenderTexture& getSceneTarget() { return sceneTexture; }
 
 	// Apply bloom and draw the final result to the window
-	void apply(sf::RenderWindow& window, float threshold = 0.55f, float intensity = 0.7f, int passes = 2);
+	void apply(sf::RenderWindow& window, float threshold = 0.7f, float intensity = 0.7f, int passes = 2);
 };

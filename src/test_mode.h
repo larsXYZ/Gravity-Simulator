@@ -22,6 +22,10 @@ namespace testmode
 	void setIdleTimeout(int seconds);
 	bool isAbandoned(double secondsSinceCommand);
 
+	// Draw as on a PC without shaders (--no-shaders, only in test mode).
+	void disableShaders();
+	bool shadersDisabled();
+
 	// File that receives the UDP port, for a port chosen by the system.
 	void setPortFile(const std::string& path);
 	void writePort(unsigned short port);

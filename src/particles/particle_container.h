@@ -210,7 +210,8 @@ public:
 					{
 						float gr = static_cast<float>(r * glow_scale);
                         // Using higher alpha because the texture has falloff now
-						sf::Color glow_col(255, 255, 255, 120);
+						sf::Color glow_col = heat_color(temp);
+						glow_col.a = 120;
 
 						glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x - gr, pos.y - gr), glow_col, sf::Vector2f(0, 0)));
 						glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x + gr, pos.y - gr), glow_col, sf::Vector2f(32, 0)));

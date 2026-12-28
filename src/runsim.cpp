@@ -10,6 +10,11 @@
 #include "diagnostics_ui.h"
 #include "console.h"
 #include <memory>
+#include <SFML/OpenGL.hpp>
+
+#ifndef GL_MULTISAMPLE
+#define GL_MULTISAMPLE 0x809D // missing in the gl.h of Windows
+#endif
 
 bool is_mouse_on_widgets(const sf::RenderWindow & window, const tgui::Gui & gui)
 {
@@ -102,10 +107,11 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 {
 	sf::RenderWindow window;
 
+	const sf::ContextSettings smoothEdges(0, 0, BloomEffect::ANTIALIASING);
 	if (testmode::isEnabled())
-		window.create(testmode::createHiddenWindow(window_size.x, window_size.y));
+		window.create(testmode::createHiddenWindow(window_size.x, window_size.y), smoothEdges);
 	else window.create(sf::VideoMode(window_size.x, window_size.y), "Gravity Simulator",
-		fullscreen ? sf::Style::Fullscreen : sf::Style::Default);
+		fullscreen ? sf::Style::Fullscreen : sf::Style::Default, smoothEdges);
 	if (!window.isOpen())
 	{
 		const std::string detail = std::to_string(window_size.x) + "x" + std::to_string(window_size.y);
@@ -172,8 +178,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	diagnostics_ui->init();
 
 
-	// Initialize bloom effect
 	bloom.init(window_size.x, window_size.y);
+	body_renderer.init();
 
 	// Visualization layers (gravity potential, steady-state temperature, gravity vectors, life drawing, trails, habitability, Lagrange points)
 	VisualizationManager visualizations;
@@ -402,7 +408,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		// Layer underlays (field heatmaps) go behind the planets in the scene target.
 		visualizations.drawScene(layerCtx);
 
-		drawPlanets(target);
+		body_renderer.draw(target, planets);
 		ship.draw(target);
 		drawDust(target);
 		drawEffects(target);
@@ -420,7 +426,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 		// Draw black hole discs on top of bloom so they stay dark
 		window.setView(mainView);
-		drawBlackHoleDiscs(window);
+		body_renderer.drawBlackHoleDiscs(window, planets);
 
 		// Layer overlays (life rings / civ connections) go on the window, crisp and unbloomed.
 		visualizations.drawOverlay(layerCtx);
@@ -437,6 +443,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		if (config.show_gui)
 			drawEventLink(window, mainView);
 
+		// Panels are made for exact pixels: antialiasing would blur their thin lines.
+		glDisable(GL_MULTISAMPLE);
 		if (config.show_gui)
 			visualizations.drawLegends(layerCtx);
 
@@ -444,6 +452,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			gui.draw();
 		else if (diagnostics_ui)
 			diagnostics_ui->drawFallback(window);
+		glEnable(GL_MULTISAMPLE);
 
 		if (udpServer)
 			udpServer->saveShots(window);

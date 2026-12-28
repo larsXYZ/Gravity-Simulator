@@ -386,7 +386,6 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 		double civIdv;
 		if (jsonNumberAt(obj, "civ_id", 0, civIdv) && std::isfinite(civIdv))
 			p.life.giveId(static_cast<int>(civIdv));
-		p.setColor();
 		loaded.push_back(std::move(p));
 	}
 

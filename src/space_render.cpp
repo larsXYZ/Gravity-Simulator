@@ -1,4 +1,4 @@
-// Drawing of bodies, civilizations, effects, dust and missiles.
+// Drawing of civilizations, effects, dust and missiles.
 #include "space.h"
 
 #include <algorithm>
@@ -87,23 +87,6 @@ void Space::renderMST(sf::RenderTarget& window, const std::vector<size_t>& membe
 				}
 			}
 		}
-	}
-}
-
-void Space::drawBlackHoleDiscs(sf::RenderTarget &window)
-{
-	for (const auto& planet : planets)
-		planet.render_blackhole_disc(window);
-}
-
-void Space::drawPlanets(sf::RenderTarget &window)
-{
-	//DRAWING PLANETS
-	// Life rings and civilization connections are drawn by the Life Drawing
-	// visualization layer (visualization.cpp), not here.
-	for (auto& planet : planets)
-	{
-		planet.render(window);
 	}
 }
 

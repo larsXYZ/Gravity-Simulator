@@ -26,6 +26,7 @@
 #include "system_insight.h"
 #include "particles/particle_container.h"
 #include "BloomEffect.h"
+#include "body_renderer.h"
 
 enum class TemperatureUnit
 {
@@ -184,6 +185,7 @@ private:
 	bool suppress_option_save{ false };
 
 	BloomEffect bloom;
+	BodyRenderer body_renderer;
 
 	ClickAndDragHandler click_and_drag_handler;
 	ObjectTracker object_tracker;
@@ -268,8 +270,6 @@ public:
 	std::string historyJson(int sinceIteration) const;
 	std::string lagrangeJson();
 	void runSim(sf::Vector2i window_size, bool fullscreen, int udp_port = 0);
-	void drawPlanets(sf::RenderTarget &window);
-	void drawBlackHoleDiscs(sf::RenderTarget &window);
 	void drawLifeVisuals(sf::RenderTarget& window, const Planet& p);
 	void drawCivConnections(sf::RenderTarget& window, const Planet& p, bool drawIndicatorsOnColonies = false);
 	void drawEffects(sf::RenderTarget & window);

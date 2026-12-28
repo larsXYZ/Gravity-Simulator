@@ -60,24 +60,9 @@ public:
 		{
 			sf::Color col = sf::Color(255, 255, 200);
 			col.a = EXPLOSION_LIGHT_START_STRENGTH;
-			sf::VertexArray vertexArr(sf::TrianglesFan);
-			vertexArr.append(sf::Vertex(getpos(), col));
-			col.a = 0;
-
-			double deltaAng = 2*PI / ((double)LIGHT_NUMBER_OF_VERTECES);
-			double ang = 0;
 			double rad = getsize()*getsize()*EXPLOSION_FLASH_SIZE;
-
 			if (getAge(0) == 2) rad /= 2;
-
-			for (int nr = 1; nr < LIGHT_NUMBER_OF_VERTECES; nr++)
-			{
-				sf::Vector2f pos(getpos().x + cos(ang) * rad, getpos().y + sin(ang) * rad);
-				vertexArr.append(sf::Vertex(pos, col));
-				ang += deltaAng;
-			}
-			vertexArr.append(sf::Vertex(sf::Vector2f(getpos().x + rad, getpos().y), col));
-			w.draw(vertexArr);
+			render_shine(w, getpos(), col, rad);
 		}
 
         // SFML's default of 30 points shows as a polygon on large explosions
@@ -200,7 +185,7 @@ public:
 		render_shine(w, getpos(), lr_col, long_range_luminosity);
 
 		// Fading short range light
-		sf::Color sr_col = col;
+		sf::Color sr_col((col.r + 2 * 255) / 3, (col.g + 2 * 255) / 3, (col.b + 2 * 255) / 3); // pale, like the core of a star
 		sr_col.a = static_cast<sf::Uint8>(250 * std::max(0.f,(1.f - 7.f*life_ratio)));
 		render_shine(w, getpos(), sr_col, short_range_luminosity);
 	}

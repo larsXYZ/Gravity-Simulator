@@ -2,6 +2,8 @@
 #include "../CONSTANTS.h"
 #include "SimObject.h"
 #include <SFML/Graphics.hpp>
+#include <array>
+#include <cstdint>
 #include <random>
 #include <vector>
 #include <string_view>
@@ -19,8 +21,6 @@ private:
 		//ATMOSPHERE
 	double atmoCur = 0;
 	double atmoPot = modernRandomWithLimits(0, (int)maxAtmo);
-	int numAtmoLines;
-	std::vector<int> atmoLinesBrightness;
 	sf::Color atmoColor = sf::Color(modernRandomWithLimits(0, 170), modernRandomWithLimits(0, 170), modernRandomWithLimits(0, 170));
 
 	//LIFE
@@ -44,14 +44,14 @@ private:
 	std::vector<int> ignore_ids;
 
 	//TIDES
-	double tidal_stretch = 0;   // extra length along tidal_angle (degrees), drawing only
+	double tidal_stretch = 0;   // extra length along tidal_angle (radians), drawing only
 	float tidal_angle = 0;
 	int shedding_to = -1;       // body that receives the mass shed now, for one SHEDDING event per episode
 
-	//GRAPHICS
-	mutable sf::CircleShape circle;
+	//APPEARANCE (drawn by BodyRenderer)
 	int randBrightness;
-	sf::VertexArray light;
+	int numBands;                              // darker and lighter bands of a gas giant
+	std::array<std::int8_t, maxAtmoLayer> bandBrightness{};
 
 public:
 	friend class Space;
@@ -91,6 +91,10 @@ public:
 	[[nodiscard]] double fuelFraction() const noexcept;
 	[[nodiscard]] double getAge() const noexcept { return age; }
 	[[nodiscard]] StellarSubType getSubType() const noexcept { return subType; }
+	[[nodiscard]] sf::Color getAtmosphereColor() const noexcept { return atmoColor; }
+	[[nodiscard]] int getBrightness() const noexcept { return randBrightness; }
+	[[nodiscard]] int getBandCount() const noexcept { return numBands; }
+	[[nodiscard]] int getBandBrightness(int band) const noexcept { return bandBrightness[band]; }
 
 	// Setters
 	void setName(const std::string& n) noexcept { name = n; }
@@ -122,6 +126,7 @@ public:
 
 	// Tides
 	[[nodiscard]] double getTidalStretch() const noexcept { return tidal_stretch; }
+	[[nodiscard]] float getTidalAngle() const noexcept { return tidal_angle; }
 	void setTidalStretch(double stretch, sf::Vector2f towards) noexcept;
 	[[nodiscard]] int getSheddingTo() const noexcept { return shedding_to; }
 	void setSheddingTo(int id) noexcept { shedding_to = id; }
@@ -143,27 +148,17 @@ public:
 	void updateAtmosphere(int t) noexcept;
 	void colonize(int i, const sf::Color& c, std::string_view d, std::string_view cn);
 
-	// Simulation and rendering
+	// Simulation
 	void update(double timestep) override;
 	void update_planet_sim(double timestep, bool heat_enabled = true, double fuelBurnRate = 1.0);
 	void updateLife(int t);
-	void render(sf::RenderTarget& window) const override;
 	[[nodiscard]] double getDist(const CelestialBody& forcer) const noexcept;
-	void draw_thermal_shine(sf::RenderTarget& window) const;
-	void drawLifeSurface(sf::RenderTarget& window) const;
-	void draw_gas_planet_atmosphere(sf::RenderTarget& window) const;
-	void draw_pulsar_beams(sf::RenderTarget& window) const;
-	void draw_magnetar_glow(sf::RenderTarget& window) const;
-	void render_blackhole_disc(sf::RenderTarget& window) const;
-	void setColor() noexcept;
 
 private:
-	void applyTidalStretch(sf::CircleShape& shape) const;
 	void updateMainSequenceType() noexcept;
-	void updateVisualProperties() noexcept;
+	void updateDensity() noexcept;
 	void updateRadius() noexcept;
 	void initializeFuel() noexcept;
-	[[nodiscard]] sf::Color getShineColor() const noexcept;
 
 	[[nodiscard]] int modernRandomWithLimits(int min, int max) const;
 	[[nodiscard]] std::string generate_name();

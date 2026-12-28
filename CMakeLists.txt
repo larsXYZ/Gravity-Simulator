@@ -24,6 +24,7 @@ file(GLOB_RECURSE CORE_SOURCE CONFIGURE_DEPENDS "src/*.cpp" "src/*.h")
 list(FILTER CORE_SOURCE EXCLUDE REGEX "src/main\\.cpp$")
 
 find_package(OpenMP)
+find_package(OpenGL REQUIRED)
 
 if(MSVC)
     add_compile_options(/MP)      # Compile files in parallel (also SFML and TGUI)
@@ -71,6 +72,7 @@ target_link_libraries(GravityCore PUBLIC sfml-graphics
 					sfml-audio
 					sfml-network
 					tgui
+					OpenGL::GL
 					${SFML_DEPENDENCIES})
 if(OpenMP_CXX_FOUND)
     target_link_libraries(GravityCore PUBLIC OpenMP::OpenMP_CXX)

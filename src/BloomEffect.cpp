@@ -1,9 +1,11 @@
 #include "BloomEffect.h"
+#include <algorithm>
 #include "diagnostics.h"
+#include "test_mode.h"
 
 bool BloomEffect::init(unsigned int w, unsigned int h)
 {
-	if (!sf::Shader::isAvailable())
+	if (!sf::Shader::isAvailable() || testmode::shadersDisabled())
 	{
 		diag::warn("Bloom", "Bloom disabled: shaders not available");
 		return false;
@@ -45,7 +47,8 @@ void BloomEffect::resize(unsigned int w, unsigned int h)
 	height = h;
 
 	// Scene at full resolution
-	const bool sceneOk = sceneTexture.create(w, h);
+	const unsigned int samples = std::min(ANTIALIASING, sf::RenderTexture::getMaximumAntialiasingLevel());
+	const bool sceneOk = sceneTexture.create(w, h, sf::ContextSettings(0, 0, samples));
 	sceneTexture.setSmooth(true);
 
 	// Bloom textures at half resolution for performance + wider blur

@@ -14,6 +14,7 @@
 namespace
 {
 	bool enabled = false;
+	bool no_shaders = false;
 	int idle_timeout = 600;
 	void* owner = nullptr;
 	std::string port_file;
@@ -118,6 +119,16 @@ bool testmode::isAbandoned(double secondsSinceCommand)
 		return true;
 #endif
 	return secondsSinceCommand > idle_timeout;
+}
+
+void testmode::disableShaders()
+{
+	no_shaders = true;
+}
+
+bool testmode::shadersDisabled()
+{
+	return enabled && no_shaders;
 }
 
 void testmode::setPortFile(const std::string& path)
