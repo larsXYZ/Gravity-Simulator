@@ -609,7 +609,7 @@ void Space::applyBounds()
 	{
 		bound.setPos(centerOfMassAll());
 		bound.setActiveState(true);
-		bound.setRad(START_RADIUS);
+		bound.setRad(config.autobound_size);
 	}
 }
 

@@ -1,11 +1,22 @@
 """Longer stories: what must happen, not exactly how."""
+import json
+
 import pytest
 
 
+def nearly_burnt_out(sim, tmp_path, mass):
+    """A star with little fuel left, so that it dies soon."""
+    path = tmp_path / "star.json"
+    path.write_text(json.dumps({"bodies": [{"id": 1, "x": 0, "y": 0, "xv": 0, "yv": 0, "mass": mass, "type": "STAR",
+                                            "fuel": 1}], "particles": []}))
+    sim.load(path)
+    return int(sim.cmd("LIST"))
+
+
 @pytest.mark.parametrize("mass, remnant", [(1000, "WHITEDWARF"), (3000, "NEUTRONSTAR"), (3500, "BLACKHOLE")])
-def test_star_dies_into_the_right_remnant(sim, mass, remnant):
-    star = sim.add(0, 0, 0, 0, mass, "STAR")
-    sim.batch(["SET fuel_burn 1000", "SET timestep 5"])
+def test_star_dies_into_the_right_remnant(sim, tmp_path, mass, remnant):
+    star = nearly_burnt_out(sim, tmp_path, mass)
+    sim.batch(["SET fuel_burn 10", "SET timestep 5"])
     sim.step_until(lambda s: s.history("STAR_DEATH"), limit=5000, chunk=5)  # small steps: the debris is slow
     assert sim.history("STAR_DEATH")[0]["id"] == star
     sim.step(1)

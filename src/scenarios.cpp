@@ -11,13 +11,23 @@
 #include "diagnostics.h"
 #include "space.h"
 #include "space_persistence.h"
+#include "test_mode.h"
 #include "visualization.h"
+
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <shellapi.h>
+#endif
 
 namespace
 {
 	constexpr int MENU_WIDTH = 236;
 	constexpr int ROW_HEIGHT = 18;
 	constexpr int BELOW_ROWS = 65;	// description and "Save as scenario..."
+	constexpr int DELETE_WIDTH = 18;	// at the end of the player's own rows
 
 	std::string utf8(const std::filesystem::path& path)
 	{
@@ -133,6 +143,50 @@ namespace
 		return std::filesystem::path(std::u8string(name.begin(), name.end()) + u8".json");
 	}
 
+	// To the Recycle Bin, never deleted for good. In test mode into a folder beside the
+	// scenarios, so that tests leave the user's bin alone.
+	bool recycle(const std::filesystem::path& path, std::string& err)
+	{
+		std::error_code ec;
+		if (!std::filesystem::is_regular_file(path, ec))
+		{
+			err = "no such file: " + utf8(path);
+			return false;
+		}
+		if (testmode::isEnabled())
+		{
+			const auto bin = path.parent_path().parent_path() / "recycled";
+			std::filesystem::create_directories(bin, ec);
+			std::filesystem::path to = bin / path.filename();
+			for (int i = 2; std::filesystem::exists(to, ec); ++i)
+				to = bin / (std::to_wstring(i) + L"_" + path.filename().wstring());
+			std::filesystem::rename(path, to, ec);
+			if (ec)
+				err = "cannot move " + utf8(path) + ": " + ec.message();
+			return !ec;
+		}
+#ifdef _WIN32
+		std::wstring from = std::filesystem::absolute(path, ec).make_preferred().wstring();
+		from.push_back(L'\0'); // the list of files ends with two
+		SHFILEOPSTRUCTW operation{};
+		operation.hwnd = GetActiveWindow();
+		operation.wFunc = FO_DELETE;
+		operation.pFrom = from.c_str();
+		// Windows asks before deleting for good what cannot be recycled.
+		operation.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING;
+		const int result = SHFileOperationW(&operation);
+		if (result != 0)
+		{
+			err = "cannot move to the Recycle Bin (code " + std::to_string(result) + "): " + utf8(path);
+			return false;
+		}
+		return true;
+#else
+		err = "deleting needs a recycle bin";
+		return false;
+#endif
+	}
+
 	// Any layer of the game, without "layer_".
 	std::string nameOf(const IVisualizationLayer& layer)
 	{
@@ -201,6 +255,7 @@ bool Space::startScenario(const Scenario& scenario, sf::View& view, std::string&
 	config.heat_enabled = loaded.heat_enabled;
 	config.fuel_burn_rate = loaded.fuel_burn_rate;
 	config.autobound = loaded.autobound;
+	config.autobound_size = loaded.autobound_size;
 	config.max_particles = loaded.max_particles;
 
 	std::istringstream words(scenario.layers.value_or(""));
@@ -286,6 +341,7 @@ SimConfig Space::userOptions() const
 	restore(&SimConfig::heat_enabled);
 	restore(&SimConfig::fuel_burn_rate);
 	restore(&SimConfig::autobound);
+	restore(&SimConfig::autobound_size);
 	restore(&SimConfig::max_particles);
 	for (const auto& layer : visualizations->layers())
 		if (layer->isEnabled(config) == layer->isEnabled(scenario_options->scenario))
@@ -338,6 +394,24 @@ void Space::setupScenarioMenu()
 		requestedScenario = chosenScenario;
 	});
 	addButton(scenarioQuestion, "Cancel", "scenario_cancel", 140, [this]() { scenarioQuestion->setVisible(false); });
+
+	deleteQuestion->setSize(260, 80);
+	deleteQuestion->setPosition("50% - 130", "50% - 40");
+	deleteQuestion->setVisible(false);
+	deleteQuestion->setCloseBehavior(tgui::ChildWindow::CloseBehavior::Hide);
+	addButton(deleteQuestion, "Delete", "delete_scenario_ok", 45, [this]() {
+		deleteQuestion->setVisible(false);
+		std::string err;
+		if (!recycle(scenarioToDelete, err))
+			diag::error("Scenarios", "Could not delete the scenario", err);
+		if (scenarioMenu->isVisible())
+		{
+			const auto scrolled = scenarioRows->getVerticalScrollbar()->getValue();
+			fillScenarioMenu();
+			scenarioRows->getVerticalScrollbar()->setValue(scrolled);
+		}
+	});
+	addButton(deleteQuestion, "Cancel", "delete_scenario_cancel", 140, [this]() { deleteQuestion->setVisible(false); });
 
 	scenarioDescription->setPosition(5, "100% - " + tgui::String(BELOW_ROWS - 3));
 	scenarioDescription->setSize(MENU_WIDTH - 6, 31);
@@ -447,30 +521,47 @@ void Space::fillScenarioMenu(const std::string& scrollTo)
 		scenarioRows->add(label);
 		y += 100;
 	}
+	// Both kinds in the list: a heading for each, and a thin line between them.
+	const bool both = !scenarios.empty() && scenarios.front().builtIn && !scenarios.back().builtIn;
+	const auto addHeading = [&](const char* text, const char* name) {
+		auto label = tgui::Label::create(text);
+		label->setWidgetName(name);
+		label->setTextSize(12);
+		label->setPosition(5, y);
+		label->getRenderer()->setTextColor(sf::Color(130, 130, 130));
+		scenarioRows->add(label);
+		y += 18;
+	};
+	if (both)
+		addHeading("Included", "scenarios_included");
+	std::vector<std::pair<tgui::Button::Ptr, int>> deleteButtons;	// and their rows
 	for (size_t i = 0; i < scenarios.size(); ++i)
 	{
 		const Scenario& scenario = scenarios[i];
 		if (!scenario.builtIn && (i == 0 || scenarios[i - 1].builtIn))
 		{
-			auto label = tgui::Label::create("Your own");
-			label->setWidgetName("scenarios_own");
-			label->setTextSize(12);
-			label->setPosition(5, y + 5);
-			label->getRenderer()->setTextColor(sf::Color(90, 90, 90));
-			scenarioRows->add(label);
-			y += 22;
+			if (both)
+			{
+				auto line = tgui::Panel::create({ MENU_WIDTH - 26.0f, 1 });
+				line->setPosition(5, y + 8);
+				line->getRenderer()->setBackgroundColor(sf::Color(190, 190, 190));
+				scenarioRows->add(line, "scenarios_line");
+				y += 15;
+			}
+			addHeading("Your own", "scenarios_own");
 		}
 		if (!scenario.builtIn && lower(scenario.file()) == lower(scrollTo))
 			target = y;
 
-		auto button = tgui::Button::create(fitted(scenario.title, MENU_WIDTH - 35.0f));
+		const int besides = scenario.builtIn ? 0 : DELETE_WIDTH;
+		auto button = tgui::Button::create(fitted(scenario.title, MENU_WIDTH - 35.0f - besides));
 		std::string name = scenario.file();
 		std::replace(name.begin(), name.end(), ' ', '_');
 		button->setWidgetName("scenario_" + name);
 		button->setTextSize(13);
 		button->setTextPosition({ "5", "50%" }, { 0.0f, 0.5f });
 		button->setPosition(0, y);
-		button->setSize(MENU_WIDTH, ROW_HEIGHT);
+		button->setSize(MENU_WIDTH - besides, ROW_HEIGHT);
 		// Looks like the list of tools: plain rows, blue under the mouse.
 		button->getRenderer()->setBorders(0);
 		button->getRenderer()->setBackgroundColor(sf::Color::Transparent);
@@ -483,6 +574,7 @@ void Space::fillScenarioMenu(const std::string& scrollTo)
 		});
 		button->onPress([this, scenario]() {
 			scenarioMenu->setVisible(false);
+			deleteQuestion->setVisible(false);
 			if (planets.empty() && pending_planets.empty() && !ship.isExist())
 			{
 				requestedScenario = scenario;
@@ -493,12 +585,39 @@ void Space::fillScenarioMenu(const std::string& scrollTo)
 			scenarioQuestion->moveToFront();
 		});
 		scenarioRows->add(button);
+
+		if (!scenario.builtIn)
+		{
+			auto remove = tgui::Button::create("x");
+			remove->setWidgetName("delete_scenario_" + name);
+			remove->setTextSize(13);
+			remove->setSize(DELETE_WIDTH, ROW_HEIGHT);
+			remove->getRenderer()->setBorders(0);
+			remove->getRenderer()->setBackgroundColor(sf::Color::Transparent);
+			remove->getRenderer()->setTextColor(sf::Color(150, 150, 150));
+			remove->getRenderer()->setBackgroundColorHover(sf::Color(200, 70, 70));
+			remove->getRenderer()->setTextColorHover(sf::Color::White);
+			remove->onPress([this, path = scenario.path, title = fitted(scenario.title, 150.0f)]() {
+				scenarioToDelete = path;
+				scenarioQuestion->setVisible(false);
+				deleteQuestion->setTitle("Delete \"" + title + "\"?");
+				deleteQuestion->setVisible(true);
+				deleteQuestion->moveToFront();
+			});
+			scenarioRows->add(remove);
+			deleteButtons.push_back({ remove, y });
+		}
 		y += ROW_HEIGHT;
 	}
 
 	// Above the icons and the "State saved" message.
 	const int room = static_cast<int>(scenarioMenu->getParent()->getSize().y) - 64 - BELOW_ROWS - 60;
-	scenarioMenu->setClientSize({ MENU_WIDTH, BELOW_ROWS + std::min({ y + 2, room, 16 * ROW_HEIGHT }) });
+	const int height = std::min({ y + 2, room, 16 * ROW_HEIGHT });
+	scenarioMenu->setClientSize({ MENU_WIDTH, BELOW_ROWS + height });
+	// Left of the scrollbar, when there is one.
+	const float right = MENU_WIDTH - (y + 2 > height ? scenarioRows->getVerticalScrollbar()->getWidth() : 0.0f);
+	for (const auto& [button, row] : deleteButtons)
+		button->setPosition(right - DELETE_WIDTH, row);
 	scenarioMenu->setPosition("100% - width - 10", "100% - height - 64");
 	scenarioRows->setVerticalScrollbarValue(target > 5 * ROW_HEIGHT ? target - 5 * ROW_HEIGHT : 0);
 	scenarioMenu->moveToFront();

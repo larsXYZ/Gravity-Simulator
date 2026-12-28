@@ -88,6 +88,7 @@ void Space::nameWidgets()
 	scenarioButton->setWidgetName("scenario_button");
 	scenarioMenu->setWidgetName("scenarios");
 	scenarioQuestion->setWidgetName("scenario_question");
+	deleteQuestion->setWidgetName("delete_scenario_question");
 	saveScenarioButton->setWidgetName("save_scenario_button");
 	saveScenarioDialog->setWidgetName("save_scenario");
 	saveScenarioTitle->setWidgetName("save_scenario_title");
@@ -100,6 +101,8 @@ void Space::nameWidgets()
 	heatCheckBox->setWidgetName("heat");
 	bloomCheckBox->setWidgetName("bloom");
 	autoBound->setWidgetName("autobound");
+	autoBoundSizeLabel->setWidgetName("autobound_size_label");
+	autoBoundSizeSlider->setWidgetName("autobound_size");
 	fuelBurnLabel->setWidgetName("fuel_burn_label");
 	fuelBurnSlider->setWidgetName("fuel_burn");
 	temperatureUnitLabel->setWidgetName("temperature_unit_label");
@@ -190,6 +193,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	gui.add(scenarioButton);
 	gui.add(scenarioMenu);
 	gui.add(scenarioQuestion);
+	gui.add(deleteQuestion);
 	gui.add(saveScenarioDialog);
 	gui.add(quitDialog);
 	nameWidgets();

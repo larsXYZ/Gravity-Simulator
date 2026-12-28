@@ -162,6 +162,8 @@ private:
 	sf::Texture scenarioButtonTexture;
 	tgui::ChildWindow::Ptr scenarioMenu = tgui::ChildWindow::create("Scenarios");
 	tgui::ChildWindow::Ptr scenarioQuestion = tgui::ChildWindow::create("Replace the current simulation?");
+	tgui::ChildWindow::Ptr deleteQuestion = tgui::ChildWindow::create();	// its title asks
+	std::filesystem::path scenarioToDelete;
 	tgui::ScrollablePanel::Ptr scenarioRows = tgui::ScrollablePanel::create();
 	tgui::Label::Ptr scenarioDescription = tgui::Label::create();	// of the row under the mouse
 	std::optional<Scenario> chosenScenario;		// waiting for the answer to the question
@@ -198,6 +200,8 @@ private:
 	tgui::CheckBox::Ptr bloomCheckBox = tgui::CheckBox::create("Bloom");
 	tgui::Slider::Ptr vizDensitySlider = tgui::Slider::create();
 	tgui::Label::Ptr vizDensityLabel = tgui::Label::create();
+	tgui::Slider::Ptr autoBoundSizeSlider = tgui::Slider::create();
+	tgui::Label::Ptr autoBoundSizeLabel = tgui::Label::create();
 	tgui::Slider::Ptr fuelBurnSlider = tgui::Slider::create();
 	tgui::Label::Ptr fuelBurnLabel = tgui::Label::create();
 	tgui::Slider::Ptr predBodiesSlider = tgui::Slider::create();

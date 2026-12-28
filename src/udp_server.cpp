@@ -663,7 +663,8 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "gui") { int v; if (!(iss >> v)) return "ERR missing value"; c.show_gui = (v != 0); return "OK"; }
         if (key == "system_insight") { int v; if (!(iss >> v)) return "ERR missing value"; c.system_insight = (v != 0); return "OK"; }
         if (key == "autobound") { int v; if (!(iss >> v)) return "ERR missing value"; c.autobound = (v != 0); space.saveOptions(); return "OK"; }
-        if (key == "fuel_burn") { double v; if (!(iss >> v)) return "ERR missing value"; c.fuel_burn_rate = v; space.saveOptions(); return "OK"; }
+        if (key == "fuel_burn") { double v; if (!(iss >> v)) return "ERR missing value"; c.fuel_burn_rate = std::clamp(v, 0.0, FUEL_BURN_MAX); space.saveOptions(); return "OK"; }
+        if (key == "autobound_size") { double v; if (!(iss >> v)) return "ERR missing value"; c.autobound_size = autoboundSize(v); space.saveOptions(); return "OK"; }
         if (key == "layer_gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "layer_temp" || key == "layer_temperature") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_temperature = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "layer_gravity_vectors" || key == "layer_grav_vectors") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity_vectors = (v != 0); space.saveOptions(); return "OK"; }
@@ -700,6 +701,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "gui") return std::to_string(c.show_gui ? 1 : 0);
         if (key == "system_insight") return std::to_string(c.system_insight ? 1 : 0);
         if (key == "autobound") return std::to_string(c.autobound ? 1 : 0);
+        if (key == "autobound_size") return std::to_string(c.autobound_size);
         if (key == "fuel_burn") { std::ostringstream out; out << c.fuel_burn_rate; return out.str(); }
         if (key == "layer_gravity") return std::to_string(c.layer_gravity ? 1 : 0);
         if (key == "layer_temp" || key == "layer_temperature") return std::to_string(c.layer_temperature ? 1 : 0);

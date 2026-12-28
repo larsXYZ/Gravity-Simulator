@@ -140,7 +140,7 @@ class Sim:
         return replies
 
     DEFAULTS = dict(seed=1, timestep=1, fuel_burn=0, gravity=1, heat=1, bloom=1, gui=1, system_insight=0,
-                    autobound=0, viz_density=50, max_particles=10000, layer_gravity=0, layer_temperature=0,
+                    autobound=0, autobound_size=8000, viz_density=50, max_particles=10000, layer_gravity=0, layer_temperature=0,
                     layer_gravity_vectors=0, layer_life=0, layer_trails=0, layer_habitability=0,
                     layer_orbit=0, layer_roche=0, layer_lagrange=0)
 

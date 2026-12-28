@@ -1,6 +1,9 @@
 """The game used like a person does: mouse, held keys, tools, panels and options."""
 import math
 
+import json
+from pathlib import Path
+
 import pytest
 
 from sim import G, Sim, SimError
@@ -425,7 +428,7 @@ OPTIONS = {
         "gravity", "heat", "bloom", "autobound", "layer_gravity", "layer_temperature",
         "layer_gravity_vectors", "layer_life", "layer_trails", "layer_habitability", "layer_orbit",
         "layer_roche", "layer_lagrange")},
-    "fuel_burn": ((0, 125), 10), "max_particles": ((500, 20000), 1), "viz_density": ((0, 80), 1),
+    "fuel_burn": ((0, 100), 10), "autobound_size": ((1000, 50000), 1), "max_particles": ((500, 20000), 1), "viz_density": ((0, 80), 1),
     "pred_bodies": ((1, 60), 1), "pred_mass_ratio": ((0, 25), 100), "pred_corridor": ((0, 45), 10),
 }
 
@@ -596,3 +599,130 @@ def test_reset_leaves_auto_bound_on_when_it_is(ui):
     ui.press_key("R")
     assert ui.cmd("GET autobound") == "1"
     assert not far_body_stays(ui)
+
+
+# --- the size of the automatic boundary ----------------------------------------
+
+def kept(ui, distance):
+    """Whether a body this far from a heavy star survives."""
+    ui.cmd("RESET")
+    ui.add(0, 0, 0, 0, 3000, "STAR")
+    body = ui.add(distance, 0, 0, 0, 5)
+    ui.step(30)
+    return body in [o["id"] for o in ui.objects()]
+
+
+def test_auto_bound_has_the_chosen_size(ui):
+    ui.cmd("SET autobound 1")
+    ui.ui_click("options_button")
+    assert ui.ui_get("autobound_size") == "8000"
+    assert ui.ui_get("autobound_size_label") == "Auto bound size: 8000"
+    ui.ui_set("autobound_size", 20000)
+    assert (ui.cmd("GET autobound_size"), ui.ui_get("autobound_size_label")) == ("20000", "Auto bound size: 20000")
+    assert kept(ui, 18000) and not kept(ui, 22000)
+    ui.cmd("SET autobound_size 2000")
+    assert kept(ui, 1500) and not kept(ui, 2500)
+    for asked, size in ((1, 1000), (10**9, 50000), (12400, 12000)):
+        ui.cmd(f"SET autobound_size {asked}")
+        ui.flush()
+        assert ui.cmd("GET autobound_size") == str(size) == ui.ui_get("autobound_size")
+
+
+def test_the_bound_ring_follows_the_size_while_paused(ui, tmp_path):
+    ui.cmd("SET autobound 1")
+    ui.add(0, 0, 0, 0, 30)
+    ui.step(10)
+    ui.batch(["SET gui 0", "CAM TO 0 0 24000 0"])
+
+    def red_at(radius):
+        from PIL import Image
+        ui.flush()
+        image = Image.open(ui.shot(tmp_path / "ring.png")).convert("RGB")
+        x = 640 + round(radius * 1280 / 24000)
+        return any(r > g + 20 for r, g, b in (image.getpixel((x + dx, 360)) for dx in range(-3, 4)))
+
+    assert red_at(8000) and not red_at(10000)
+    ui.cmd("SET autobound_size 10000")
+    assert red_at(10000) and not red_at(8000)
+
+
+def test_a_drawn_bound_keeps_its_size(ui):
+    ui.cmd("SET autobound_size 1000")
+    draw_bound(ui)
+    ui.cmd("SET autobound_size 50000")
+    ui.add(0, 0, 0, 0, 30)
+    body = ui.add(FAR, 0, 0, 0, 5)
+    ui.step(30)
+    assert body not in [o["id"] for o in ui.objects()]
+
+
+def test_auto_bound_size_is_saved_and_part_of_a_scene(ui, tmp_path):
+    path = tmp_path / "scene.json"
+    ui.batch(["SET autobound_size 3000", "SET autobound 1"])
+    options = Path(ui.cmd("SCENARIO FOLDER")).parent / "options.json"
+    assert json.loads(options.read_text())["autobound_size"] == 3000
+    ui.add(0, 0, 0, 0, 30)
+    ui.cmd(f"DUMP {path.as_posix()}")
+    scene = json.loads(path.read_text(encoding="utf8"))
+    assert scene["config"]["autobound_size"] == 3000
+
+    for stored, loaded in ((4000, "4000"), (10**7, "50000"), (None, "8000")):  # None: an older save
+        if stored is None:
+            del scene["config"]["autobound_size"]
+        else:
+            scene["config"]["autobound_size"] = stored
+        path.write_text(json.dumps(scene, separators=(",", ":")), encoding="utf8")
+        ui.cmd("SET autobound_size 20000")
+        ui.load(path)
+        ui.flush()
+        assert ui.cmd("GET autobound_size") == loaded
+
+
+def test_auto_bound_size_comes_back_after_a_scenario(ui, tmp_path):
+    ui.cmd("SET autobound_size 3000")
+    options = Path(ui.cmd("SCENARIO FOLDER")).parent / "options.json"
+    folder = options.parent / "scenarios"
+    ui.add(0, 0, 0, 0, 30)
+    ui.cmd("SCENARIO SAVE wide")
+    file = folder / "wide.json"
+    file.write_text(file.read_text(encoding="utf8").replace('"autobound_size":3000', '"autobound_size":9000'), encoding="utf8")
+    try:
+        ui.cmd("SCENARIO wide")
+        assert ui.cmd("GET autobound_size") == "9000"
+        ui.cmd("SET bloom 0")
+        assert json.loads(options.read_text())["autobound_size"] == 3000
+        ui.cmd("RESET")
+        assert ui.cmd("GET autobound_size") == "3000"
+    finally:
+        file.unlink()
+
+
+# --- fuel burn -----------------------------------------------------------------
+
+def test_fuel_burn_is_at_most_10(ui, tmp_path):
+    ui.cmd("SET fuel_burn 25")
+    ui.flush()
+    assert ui.cmd("GET fuel_burn") == "10"
+    ui.ui_click("options_button")
+    assert (ui.ui()["fuel_burn"]["max"], ui.ui_get("fuel_burn_label")) == (100, "Fuel burn: 10.0x")
+    path = tmp_path / "fast.json"
+    path.write_text('{"format":"gravity-simulator-save","config":{"fuel_burn_rate":25},"bodies":[]}', encoding="utf8")
+    ui.cmd("SET fuel_burn 1")
+    ui.load(path)
+    assert ui.cmd("GET fuel_burn") == "10"
+
+
+# --- texts ----------------------------------------------------------------------
+
+def test_blue_supergiant_text_fits(ui):
+    star = ui.add(0, 0, 0, 0, 3900, "STAR")
+    ui.select(star)
+    text = ui.ui_get("object_info_description")
+    assert " ".join(text.split()) == ("A rare, extremely massive star, so bright that it uses up its fuel "
+                                      "in a few million years.")
+    shown = ui.ui()
+    panel, label = shown["object_info"], shown["object_info_description"]
+    below = [w["y"] for n, w in shown.items() if n.startswith("object_info_label_")]
+    assert label["x"] + label["width"] <= panel["x"] + panel["width"]
+    assert label["y"] + label["height"] <= min(below)
+

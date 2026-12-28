@@ -89,6 +89,7 @@ std::string Space::dumpState(const sf::View* view) const
 	oss << ",\"show_gui\":" << (config.show_gui ? 1 : 0);
 	oss << ",\"bloom_enabled\":" << (config.bloom_enabled ? 1 : 0);
 	oss << ",\"autobound\":" << (config.autobound ? 1 : 0);
+	oss << ",\"autobound_size\":" << config.autobound_size;
 	oss << ",\"layer_gravity\":" << (config.layer_gravity ? 1 : 0);
 	oss << ",\"layer_temperature\":" << (config.layer_temperature ? 1 : 0);
 	oss << ",\"layer_gravity_vectors\":" << (config.layer_gravity_vectors ? 1 : 0);
@@ -276,7 +277,9 @@ void Space::loadOptions()
 	readBool("layer_roche", config.layer_roche);
 	readBool("layer_lagrange", config.layer_lagrange);
 	if (jsonNumberAt(json, "fuel_burn_rate", 0, v) && std::isfinite(v))
-		config.fuel_burn_rate = std::clamp(v, 0.0, 25.0);
+		config.fuel_burn_rate = std::clamp(v, 0.0, FUEL_BURN_MAX);
+	if (jsonNumberAt(json, "autobound_size", 0, v) && std::isfinite(v))
+		config.autobound_size = autoboundSize(v);
 	if (jsonNumberAt(json, "temperature_unit", 0, v) && std::isfinite(v))
 		config.temperature_unit = std::clamp(static_cast<int>(std::lround(v)), 0, 2);
 	if (jsonNumberAt(json, "viz_density", 0, v) && std::isfinite(v))
@@ -308,6 +311,7 @@ void Space::saveOptions()
 	out << "  \"heat_enabled\": " << (config.heat_enabled ? 1 : 0) << ",\n";
 	out << "  \"bloom_enabled\": " << (config.bloom_enabled ? 1 : 0) << ",\n";
 	out << "  \"autobound\": " << (config.autobound ? 1 : 0) << ",\n";
+	out << "  \"autobound_size\": " << config.autobound_size << ",\n";
 	out << "  \"fuel_burn_rate\": " << jsonNum(config.fuel_burn_rate) << ",\n";
 	out << "  \"temperature_unit\": " << config.temperature_unit << ",\n";
 	out << "  \"layer_gravity\": " << (config.layer_gravity ? 1 : 0) << ",\n";
@@ -500,6 +504,9 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 		if (jsonNumberAt(json, "show_gui", cfgPos, v)) config.show_gui = v != 0.0;
 		if (jsonNumberAt(json, "bloom_enabled", cfgPos, v)) config.bloom_enabled = v != 0.0;
 		if (jsonNumberAt(json, "autobound", cfgPos, v)) config.autobound = v != 0.0;
+		// Saves without a size were made with START_RADIUS; it only matters where Auto Bound is on.
+		if (jsonNumberAt(json, "autobound_size", cfgPos, v) && std::isfinite(v)) config.autobound_size = autoboundSize(v);
+		else if (config.autobound) config.autobound_size = static_cast<int>(START_RADIUS);
 		if (jsonNumberAt(json, "layer_gravity", cfgPos, v)) config.layer_gravity = v != 0.0;
 		if (jsonNumberAt(json, "layer_temperature", cfgPos, v)) config.layer_temperature = v != 0.0;
 		// Legacy saves predate the vector layer: default it off when absent.
@@ -525,7 +532,7 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 		config.layer_lagrange = false;
 		if (jsonNumberAt(json, "layer_lagrange", cfgPos, v)) config.layer_lagrange = v != 0.0;
 		if (jsonNumberAt(json, "timestep", cfgPos, v) && std::isfinite(v)) config.timestep_slider_value = static_cast<float>(v);
-		if (jsonNumberAt(json, "fuel_burn_rate", cfgPos, v) && std::isfinite(v)) config.fuel_burn_rate = v;
+		if (jsonNumberAt(json, "fuel_burn_rate", cfgPos, v) && std::isfinite(v)) config.fuel_burn_rate = std::clamp(v, 0.0, FUEL_BURN_MAX);
 		if (jsonNumberAt(json, "rng_seed", cfgPos, v) && std::isfinite(v)) {
 			config.rng_seed = static_cast<uint32_t>(v);
 			simrng::seed(static_cast<uint32_t>(v));

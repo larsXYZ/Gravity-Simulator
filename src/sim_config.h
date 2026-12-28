@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include "CONSTANTS.h"
 
 // Visualization density / sampling fineness (slider 0..100).
@@ -15,6 +17,22 @@ constexpr int MAX_PARTICLES_MIN = 0;
 constexpr int MAX_PARTICLES_MAX = 20000;
 constexpr int MAX_PARTICLES_DEFAULT = static_cast<int>(MAX_N_DUST_PARTICLES);
 
+// Fastest fuel burn (slider 0..10x).
+constexpr double FUEL_BURN_MAX = 10.0;
+
+// Radius of the boundary that Auto Bound places around the centre of mass.
+constexpr int AUTOBOUND_SIZE_MIN = 1000;
+constexpr int AUTOBOUND_SIZE_MAX = 50000;
+constexpr int AUTOBOUND_SIZE_STEP = 1000;
+
+// The nearest size the slider has.
+inline int autoboundSize(double value)
+{
+    const double steps = std::round(value / AUTOBOUND_SIZE_STEP);
+    return static_cast<int>(std::clamp(steps * AUTOBOUND_SIZE_STEP,
+        static_cast<double>(AUTOBOUND_SIZE_MIN), static_cast<double>(AUTOBOUND_SIZE_MAX)));
+}
+
 struct SimConfig
 {
     bool paused{ false };
@@ -24,6 +42,7 @@ struct SimConfig
     bool system_insight{ false }; // "System Insight" body table window (F9)
     bool bloom_enabled{ true };
     bool autobound{ false };
+    int autobound_size{ static_cast<int>(START_RADIUS) };
     // Visualization layer toggles (see visualization.h). Defaults preserve the
     // previous startup look: life and Roche rings on, field overlays off.
     bool layer_gravity{ false };

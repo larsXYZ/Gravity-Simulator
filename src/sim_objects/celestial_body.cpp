@@ -154,7 +154,7 @@ std::string CelestialBody::getObjectDescription() const
 	if (displayName == "Blue giant")
 		return "A massive hot star that burns fuel fast and dies young.";
 	if (displayName == "Blue supergiant")
-		return "A rare, extremely massive and luminous star nearing the end of its life.";
+		return "A rare, extremely massive star, so bright that it uses up its fuel in a few million years.";
 	if (displayName == "Red giant")
 		return "A swollen, cooling star that expands as its core fuel runs low.";
 	if (displayName == "Red supergiant")

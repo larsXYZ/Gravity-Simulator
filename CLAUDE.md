@@ -134,7 +134,7 @@ Several commands can go in one packet, one per line; the replies come back in on
 
 `src/ui_control.h/.cpp`, on the virtual mouse and keyboard in `src/input.h/.cpp`. A normal game answers `ERR only in --test`. Each mouse or key action takes one drawn frame; the reply, and the next commands, come after it.
 
-- `UI LIST`: JSON of the visible widgets: `name`, `kind`, `x`, `y`, `width`, `height`, `enabled`, `text`, `value`, and `min`/`max` or `items`. Options have the name of their `SET` key (their sliders count in slider steps, e.g. `fuel_burn` 0..250). Table rows have tabs between the cells.
+- `UI LIST`: JSON of the visible widgets: `name`, `kind`, `x`, `y`, `width`, `height`, `enabled`, `text`, `value`, and `min`/`max` or `items`. Options have the name of their `SET` key (their sliders count in slider steps, e.g. `fuel_burn` 0..100). Table rows have tabs between the cells.
 - `UI CLICK <name> [item]` clicks the middle of a widget, or an item of a list or table (text, first cell or number from 0). `ERR covered by ...` when something is in front.
 - `UI SET`: check box `0`/`1`, slider number, list, dropdown or tab item, or text (typed, then Enter). `UI CLOSE` clicks the close button of a panel.
 - Name new widgets with `setWidgetName` (`Space::nameWidgets()` in `runsim.cpp`, or `add(widget, name)`); others get a name from their text.
@@ -163,7 +163,7 @@ Example: `ADD 0 0 0 0 100 WHITEDWARF`
 
 ### SET/GET keys
 
-`gravity`, `heat`, `bloom`, `gui`, `system_insight`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `layer_habitability`, `layer_orbit`, `layer_roche`, `layer_lagrange`, `viz_density`, `temperature_unit`, `max_particles`, `show_console`
+`gravity`, `heat`, `bloom`, `gui`, `system_insight`, `autobound`, `autobound_size`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `layer_habitability`, `layer_orbit`, `layer_roche`, `layer_lagrange`, `viz_density`, `temperature_unit`, `max_particles`, `show_console`
 
 Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
@@ -175,7 +175,7 @@ Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
 ### Persistent Options menu settings
 
-Options-menu choices are saved automatically whenever changed (widget callbacks, F2/F3/F4/F6/F8/F10/F11/F12 layer hotkeys, and UDP `SET` for option keys) to `%APPDATA%/Gravity-Simulator/options.json` and loaded on startup before the widgets are initialized. Persisted fields: `gravity_enabled`, `heat_enabled`, `bloom_enabled`, `autobound`, `fuel_burn_rate`, `temperature_unit`, `layer_gravity`, `layer_temperature`, `layer_gravity_vectors`, `layer_life`, `layer_trails`, `layer_habitability`, `layer_orbit`, `layer_roche`, `layer_lagrange`, `viz_density`, `predictor_max_bodies`, `predictor_mass_ratio`, `predictor_corridor_factor`, `max_particles`, `show_console`. Session state (`paused`, `timestep`, `seed`, `gui`, `system_insight`, camera) is not persisted. Missing/corrupt/partial files fall back to defaults and out-of-range values are clamped; delete `options.json` to reset to defaults. Loading a save state (F7/`LOAD`) applies that scene's config for the session without rewriting `options.json`.
+Options-menu choices are saved automatically whenever changed (widget callbacks, F2/F3/F4/F6/F8/F10/F11/F12 layer hotkeys, and UDP `SET` for option keys) to `%APPDATA%/Gravity-Simulator/options.json` and loaded on startup before the widgets are initialized. Persisted fields: `gravity_enabled`, `heat_enabled`, `bloom_enabled`, `autobound`, `autobound_size`, `fuel_burn_rate`, `temperature_unit`, `layer_gravity`, `layer_temperature`, `layer_gravity_vectors`, `layer_life`, `layer_trails`, `layer_habitability`, `layer_orbit`, `layer_roche`, `layer_lagrange`, `viz_density`, `predictor_max_bodies`, `predictor_mass_ratio`, `predictor_corridor_factor`, `max_particles`, `show_console`. Session state (`paused`, `timestep`, `seed`, `gui`, `system_insight`, camera) is not persisted. Missing/corrupt/partial files fall back to defaults and out-of-range values are clamped; delete `options.json` to reset to defaults. Loading a save state (F7/`LOAD`) applies that scene's config for the session without rewriting `options.json`.
 
 Launcher window mode/resolution are remembered separately in `%APPDATA%/Gravity-Simulator/settings.txt` (written only by the launcher START button). `--skip-launcher` runs only read this file as a fallback for unspecified `--width`/`--height`/window-mode flags and never overwrite it.
 
@@ -190,11 +190,11 @@ In-game error/warning reporting (`src/diagnostics.h/.cpp` core, `src/diagnostics
 
 ### Scenarios
 
-`src/scenarios.h/.cpp`. The menu lists every save file in `resources/scenarios/` (comes with the game) and `%APPDATA%/Gravity-Simulator/scenarios/` (the player's own), read again each time it opens. To add one: drop a save file (F5, `DUMP`) in a folder, or use "Save as scenario..." in the menu. An optional block in front describes it, all fields optional:
+`src/scenarios.h/.cpp`. The menu lists every save file in `resources/scenarios/` (comes with the game) and `%APPDATA%/Gravity-Simulator/scenarios/` (the player's own), read again each time it opens. With scenarios of both kinds, each group has a heading ("Included", "Your own") and a thin line is between them. The player's own rows end in a small x that asks first and then moves the file to the Windows Recycle Bin (in `--test`: to `recycled/` beside the scenario folder); the game's scenarios have none. To add one: drop a save file (F5, `DUMP`) in a folder, or use "Save as scenario..." in the menu. An optional block in front describes it, all fields optional:
 
 `{"scenario": {"title": "Trojans", "description": "...", "order": 6, "timestep": 10, "layers": "life trails", "select": "Jupiter"}, ...`
 
-`select` opens Object Info on a body. What a scenario sets (layers, gravity, heat, fuel burn, auto bound, max particles) lasts until the scene is cleared or another is loaded and is never written to `options.json`. `solar_system.json` and the Lagrange scenarios are computed by `tools/make_solar_system.py` and `tools/make_lagrange.py`: change those, not the files.
+`select` opens Object Info on a body. What a scenario sets (layers, gravity, heat, fuel burn, auto bound and its size, max particles) lasts until the scene is cleared or another is loaded and is never written to `options.json`. `solar_system.json` and the Lagrange scenarios are computed by `tools/make_solar_system.py` and `tools/make_lagrange.py`: change those, not the files.
 
 ### Visualization layers
 
@@ -255,7 +255,7 @@ Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()
 
 ### Auto Bound
 
-Off by default. A reset (R, the clear button, `RESET`) removes the boundary and never turns Auto Bound on, also not when a scenario had turned off the player's own setting; it leaves it on when it is on.
+Off by default. A reset (R, the clear button, `RESET`) removes the boundary and never turns Auto Bound on, also not when a scenario had turned off the player's own setting; it leaves it on when it is on. Its radius is the option "Auto bound size" (`autobound_size`, 1,000 to 50,000 in steps of 1,000, default 8,000; other values are rounded and clamped); the boundary drawn with B is not affected. A save without the size but with Auto Bound on loads with 8,000. The fuel burn option is at most 10x (`FUEL_BURN_MAX`), also from `SET`, `options.json` and save files.
 
 ### Input focus
 

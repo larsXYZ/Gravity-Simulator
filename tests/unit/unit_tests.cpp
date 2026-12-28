@@ -17,6 +17,9 @@
 #include "src/user_functions.h"
 
 #include <cmath>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 
@@ -263,6 +266,25 @@ static void sameSeedSameNumbers()
 	simrng::engine()();
 	simrng::seed(42); const auto b = simrng::engine()();
 	check(a == b, "reseeding restarts the sequence");
+}
+
+static void storedOptionsAreKeptInRange()
+{
+	const auto folder = std::filesystem::temp_directory_path() / "gravity-unit-options";
+	std::filesystem::create_directories(folder / "Gravity-Simulator");
+	std::ofstream(folder / "Gravity-Simulator" / "options.json") << "{\"fuel_burn_rate\": 25, \"autobound_size\": 999999}";
+	const char* before = std::getenv("APPDATA");
+	const std::string appData = before ? before : "";
+	_putenv_s("APPDATA", folder.string().c_str());
+	{
+		sf::RenderWindow window(testmode::createHiddenWindow(100, 100));
+		tgui::Gui gui{ window };
+		const Space space;
+		check(space.config.fuel_burn_rate == 10, "stored fuel burn is at most 10x");
+		check(space.config.autobound_size == AUTOBOUND_SIZE_MAX, "stored bound size is clamped");
+	}
+	_putenv_s("APPDATA", appData.c_str());
+	std::filesystem::remove_all(folder);
 }
 
 // The commands that use the interface, asked of a game that was not started with --test.
@@ -590,6 +612,7 @@ int main()
 	orbitPathsMatchKnownShapes();
 	orbitPathGoesThroughTheBody();
 	sameSeedSameNumbers();
+	storedOptionsAreKeptInRange();
 	normalGameKeepsItsMouse();
 	std::cout << checks - failures << " of " << checks << " unit checks passed\n";
 	return failures ? 1 : 0;

@@ -44,6 +44,7 @@ void Space::refreshOptionLabels()
 		ss << std::fixed << std::setprecision(1) << config.fuel_burn_rate;
 		fuelBurnLabel->setText("Fuel burn: " + ss.str() + "x");
 	}
+	autoBoundSizeLabel->setText("Auto bound size: " + std::to_string(config.autobound_size));
 	{
 		std::stringstream ss;
 		ss << "Layer density: " << config.viz_density << "%";
@@ -85,6 +86,7 @@ void Space::syncConfigToWidgets()
 	rocheLayerCheckBox->setChecked(config.layer_roche);
 	lagrangeLayerCheckBox->setChecked(config.layer_lagrange);
 	autoBound->setChecked(config.autobound);
+	autoBoundSizeSlider->setValue(static_cast<float>(config.autobound_size));
 	timeStepSlider->setValue(config.timestep_slider_value);
 	fuelBurnSlider->setValue(static_cast<float>(config.fuel_burn_rate * 10.0));
 	predBodiesSlider->setValue(static_cast<float>(config.predictor_max_bodies));
@@ -604,15 +606,36 @@ void Space::initSetup()
 	autoBound->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(autoBound);
 
-	fuelBurnLabel->setPosition(kLeftX, 116);
+	autoBoundSizeLabel->setPosition(kLeftX, 112);
+	autoBoundSizeLabel->setTextSize(12);
+	autoBoundSizeLabel->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(autoBoundSizeLabel);
+
+	autoBoundSizeSlider->setPosition(kLeftX, 130);
+	autoBoundSizeSlider->setSize(kControlW, 16);
+	autoBoundSizeSlider->setMinimum(AUTOBOUND_SIZE_MIN);
+	autoBoundSizeSlider->setMaximum(AUTOBOUND_SIZE_MAX);
+	autoBoundSizeSlider->setStep(AUTOBOUND_SIZE_STEP);
+	autoBoundSizeSlider->setValue(static_cast<float>(config.autobound_size));
+	autoBoundSizeSlider->onValueChange([this](float value) {
+		config.autobound_size = autoboundSize(value);
+		// The ring of a running Auto Bound follows at once, also while paused.
+		if (config.autobound && bound.isActive())
+			bound.setRad(config.autobound_size);
+		refreshOptionLabels();
+		saveOptions();
+	});
+	optionsMenu->add(autoBoundSizeSlider);
+
+	fuelBurnLabel->setPosition(kLeftX, 160);
 	fuelBurnLabel->setTextSize(12);
 	fuelBurnLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(fuelBurnLabel);
 
-	fuelBurnSlider->setPosition(kLeftX, 134);
+	fuelBurnSlider->setPosition(kLeftX, 178);
 	fuelBurnSlider->setSize(kControlW, 16);
 	fuelBurnSlider->setMinimum(0);
-	fuelBurnSlider->setMaximum(250);
+	fuelBurnSlider->setMaximum(static_cast<float>(FUEL_BURN_MAX * 10.0));
 	fuelBurnSlider->setValue(static_cast<float>(config.fuel_burn_rate * 10.0));
 	fuelBurnSlider->onValueChange([this](float value) {
 		config.fuel_burn_rate = value / 10.0;
@@ -622,20 +645,20 @@ void Space::initSetup()
 	optionsMenu->add(fuelBurnSlider);
 
 	temperatureUnitLabel->setText("Temperature unit:");
-	temperatureUnitLabel->setPosition(kLeftX, 158);
+	temperatureUnitLabel->setPosition(kLeftX, 202);
 	temperatureUnitLabel->setTextSize(12);
 	temperatureUnitLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(temperatureUnitLabel);
 
-	temperatureUnitSelector->setPosition(kLeftX, 176);
+	temperatureUnitSelector->setPosition(kLeftX, 220);
 	optionsMenu->add(temperatureUnitSelector);
 
-	maxParticlesLabel->setPosition(kLeftX, 204);
+	maxParticlesLabel->setPosition(kLeftX, 248);
 	maxParticlesLabel->setTextSize(12);
 	maxParticlesLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(maxParticlesLabel);
 
-	maxParticlesSlider->setPosition(kLeftX, 222);
+	maxParticlesSlider->setPosition(kLeftX, 266);
 	maxParticlesSlider->setSize(kControlW, 16);
 	maxParticlesSlider->setMinimum(MAX_PARTICLES_MIN);
 	maxParticlesSlider->setMaximum(MAX_PARTICLES_MAX);
@@ -650,7 +673,7 @@ void Space::initSetup()
 
 	// Opens the Diagnostics log window (the "Show console window" toggle lives
 	// inside that window rather than in the Options menu).
-	diagnosticsButton->setPosition(kLeftX, 252);
+	diagnosticsButton->setPosition(kLeftX, 296);
 	diagnosticsButton->setSize(kControlW, 24);
 	diagnosticsButton->setTextSize(12);
 	diagnosticsButton->onPress([this]() {

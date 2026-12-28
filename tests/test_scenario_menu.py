@@ -97,7 +97,7 @@ def test_each_file_is_listed_once_in_order(sim, folder):
     sim.ui_click("scenario_button")
     shown = rows(sim)
     assert shown == [f"scenario_{n}" for n in order]
-    assert "scenarios_own" not in sim.ui()
+    assert not {"scenarios_own", "scenarios_included", "scenarios_line"} & set(sim.ui())
     sim.ui_close("scenarios")
     assert "scenarios" not in sim.ui()
 
@@ -189,6 +189,86 @@ def test_many_files_scroll(sim, folder):
     assert last["y"] + last["height"] <= shown["save_scenario_button"]["y"]
     sim.ui_click(last["name"])
     assert "scenarios" not in sim.ui()
+
+
+def test_own_scenarios_are_set_apart(sim, folder):
+    (folder / "mine.json").write_text('{"bodies": []}')
+    sim.ui_click("scenario_button")
+    shown = sim.ui()
+    names = rows(sim)
+    last_of_game, first_own = shown[names[len(BUILT_IN) - 1]], shown[names[len(BUILT_IN)]]
+    included, line, own = shown["scenarios_included"], shown["scenarios_line"], shown["scenarios_own"]
+    assert (included["text"], own["text"]) == ("Included", "Your own")
+    assert included["y"] < shown[names[0]]["y"]
+    assert last_of_game["y"] + last_of_game["height"] + 5 <= line["y"] < own["y"] < first_own["y"]
+    assert line["height"] == 1
+
+
+def delete_buttons(sim):
+    return {n for n in sim.ui() if n.startswith("delete_scenario_") and n.removeprefix("delete_scenario_") not in
+            ("question", "ok", "cancel")}
+
+
+def test_only_your_own_can_be_deleted_and_it_asks_first(sim, folder):
+    recycled = folder.parent / "recycled"
+    shutil.rmtree(recycled, ignore_errors=True)
+    for name in ("mine", "flower"):  # the second is also the name of one of the game's
+        (folder / f"{name}.json").write_text('{"bodies": []}')
+    sim.ui_click("scenario_button")
+    assert delete_buttons(sim) == {"delete_scenario_mine", "delete_scenario_flower"}
+    shown = sim.ui()
+    row, button = shown["scenario_mine"], shown["delete_scenario_mine"]
+    assert button["y"] == row["y"] and button["x"] == row["x"] + row["width"]
+
+    sim.ui_click("delete_scenario_mine")
+    assert sim.ui()["delete_scenario_question"]["text"] == 'Delete "Mine"?'
+    assert (folder / "mine.json").exists()
+    sim.ui_click("delete_scenario_cancel")
+    assert "delete_scenario_question" not in sim.ui() and (folder / "mine.json").exists()
+
+    sim.ui_click("delete_scenario_mine")
+    sim.ui_click("delete_scenario_ok")
+    sim.flush()
+    shown = sim.ui()
+    assert "delete_scenario_question" not in shown and "scenarios" in shown
+    assert not (folder / "mine.json").exists() and "scenario_mine" not in shown
+    assert (recycled / "mine.json").read_text() == '{"bodies": []}', "not deleted for good"
+
+    sim.ui_click("delete_scenario_flower")
+    sim.ui_click("delete_scenario_ok")
+    sim.flush()
+    assert listed(sim, own=True) == [] and "Flower" in listed(sim)
+    assert not {"scenarios_own", "scenarios_included", "scenarios_line"} & set(sim.ui())
+    assert (ROOT / "resources" / "scenarios" / "flower.json").exists()
+
+
+def test_deleting_keeps_the_place_in_a_long_list(sim, folder):
+    for i in range(30):
+        (folder / f"own_{i:02}.json").write_text('{"bodies": []}')
+    sim.ui_click("scenario_button")
+    menu = sim.ui()["scenarios"]
+    for _ in range(40):
+        sim.wheel(-1, menu["x"] + 100, menu["y"] + 100)
+    shown = sim.ui()
+    before, button = shown["scenario_own_20"]["y"], shown["delete_scenario_own_25"]
+    assert button["x"] + button["width"] <= menu["x"] + menu["width"] - 15, "beside the scrollbar"
+    sim.ui_click("delete_scenario_own_25")
+    sim.ui_click("delete_scenario_ok")
+    sim.flush()
+    # One row less below: the list moves down by it, and does not jump to the top.
+    assert sim.ui()["scenario_own_20"]["y"] == before + 18
+
+
+def test_a_failed_delete_is_reported(game, folder):
+    game.reset()
+    (folder / "gone.json").write_text('{"bodies": []}')
+    game.ui_click("scenario_button")
+    game.ui_click("delete_scenario_gone")
+    (folder / "gone.json").unlink()  # removed by someone else meanwhile
+    game.ui_click("delete_scenario_ok")
+    game.flush()
+    assert any("Could not delete the scenario" in e for e in game.errors())
+    assert "scenario_gone" not in game.ui()
 
 
 def test_an_installed_copy_and_no_scenarios_at_all(tmp_path):
@@ -491,6 +571,32 @@ def test_nothing_to_save(sim, folder):
     assert sim.ui()["save_scenario_button"]["enabled"] is False
     assert "empty" in sim.ask("SCENARIO SAVE Nothing")
     assert list(folder.iterdir()) == []
+
+
+@pytest.mark.parametrize("size", [(800, 600), (1280, 720), (1920, 1080)], ids=lambda s: f"{s[0]}x{s[1]}")
+def test_menu_with_none_a_few_and_many_of_your_own(size):
+    with Sim(*size) as sim:
+        folder = Path(sim.cmd("SCENARIO FOLDER"))
+        assert Path(tempfile.gettempdir()).resolve() in folder.resolve().parents
+        sim.add(0, 0, 0, 0, 5)
+        for own in (0, 2, 30):
+            for i in range(own):
+                (folder / f"own_{i:02}.json").write_text('{"bodies": []}')
+            sim.ui_click("scenario_button")
+            shown = sim.ui()
+            menu, names = shown["scenarios"], rows(sim)
+            assert len(names) == len(BUILT_IN) + own
+            assert menu["x"] >= 0 and menu["y"] >= 0 and menu["y"] + menu["height"] <= shown["scenario_button"]["y"]
+            assert shown[names[0]]["y"] > menu["y"]
+            sim.ui_click("scenario_button")
+        # Saving scrolls to the new one, wherever it sorts.
+        for title in ("aaa first", "own 15 b", "zzz last"):
+            open_dialog(sim)
+            type_title(sim, title)
+            shown = sim.ui()
+            row, button = shown[f"scenario_{title.replace(' ', '_')}"], shown["save_scenario_button"]
+            assert shown["scenarios"]["y"] + 20 <= row["y"] and row["y"] + row["height"] <= button["y"] - 30, title
+            sim.ui_close("scenarios")
 
 
 def test_typing_does_not_press_hotkeys(sim, folder):
