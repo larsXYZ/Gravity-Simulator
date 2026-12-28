@@ -4,6 +4,7 @@
 #include "space_persistence.h"
 #include "diagnostics.h"
 #include "rng.h"
+#include "roche_limit.h"
 #include <algorithm>
 #include <cmath>
 #include <fstream>
@@ -144,8 +145,13 @@ std::string Space::dumpState(const sf::View* view) const
 			<< ",\"civ_desc\":\"" << jsonEscape(p.getLife().getDesc()) << "\""
 			<< ",\"civ_r\":" << (int)p.getLife().getCol().r
 			<< ",\"civ_g\":" << (int)p.getLife().getCol().g
-			<< ",\"civ_b\":" << (int)p.getLife().getCol().b
-			<< "}";
+			<< ",\"civ_b\":" << (int)p.getLife().getCol().b;
+		// Only bodies changed by tides
+		if (p.tidal_stretch > 0.0)
+			oss << ",\"tidal_stretch\":" << jsonNum(p.tidal_stretch) << ",\"tidal_angle\":" << jsonNum(p.tidal_angle);
+		if (p.swelling != 1.0)
+			oss << ",\"swelling\":" << jsonNum(p.swelling);
+		oss << "}";
 	}
 	oss << "],\"particles\":" << particles->dumpParticles() << "}";
 	return oss.str();
@@ -397,6 +403,13 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 		double v;
 		if (jsonNumberAt(obj, "temp", 0, v) && std::isfinite(v)) p.setTemp(v);
 		if (jsonNumberAt(obj, "fuel", 0, v) && std::isfinite(v)) p.setFuel(v);
+		if (jsonNumberAt(obj, "tidal_stretch", 0, v) && std::isfinite(v)) p.tidal_stretch = std::clamp(v, 0.0, RocheLimit::MAX_STRETCH);
+		if (jsonNumberAt(obj, "tidal_angle", 0, v) && std::isfinite(v)) p.tidal_angle = v;
+		if (jsonNumberAt(obj, "swelling", 0, v) && std::isfinite(v)) {
+			p.swelling = std::clamp(v, 1.0, 10.0);
+			p.updateDensity();
+			p.updateRadius();
+		}
 		if (jsonNumberAt(obj, "age", 0, v) && std::isfinite(v)) p.age = v;
 		if (jsonNumberAt(obj, "atmo_cur", 0, v) && std::isfinite(v)) p.atmoCur = std::max(0.0, v);
 		if (jsonNumberAt(obj, "atmo_pot", 0, v) && std::isfinite(v)) p.atmoPot = std::max(0.0, v);

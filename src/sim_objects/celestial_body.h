@@ -44,8 +44,9 @@ private:
 	std::vector<int> ignore_ids;
 
 	//TIDES
-	double tidal_stretch = 0;   // extra length along tidal_angle (radians), drawing only
-	float tidal_angle = 0;
+	double tidal_stretch = 0;   // extra length along tidal_angle (radians); the look of the body and where its dust starts
+	double tidal_angle = 0;
+	double swelling = 1;        // radius compared with a normal body of this type and mass, see RocheLimit::SETTLING_TIME
 	int shedding_to = -1;       // body that receives the mass shed now, for one SHEDDING event per episode
 
 	//APPEARANCE (drawn by BodyRenderer)
@@ -126,10 +127,13 @@ public:
 
 	// Tides
 	[[nodiscard]] double getTidalStretch() const noexcept { return tidal_stretch; }
-	[[nodiscard]] float getTidalAngle() const noexcept { return tidal_angle; }
-	void setTidalStretch(double stretch, sf::Vector2f towards) noexcept;
+	[[nodiscard]] float getTidalAngle() const noexcept { return static_cast<float>(tidal_angle); }
+	void followTide(double stretch, sf::Vector2f towards, double turn_rate, double timestep) noexcept;
+	[[nodiscard]] double getSwelling() const noexcept { return swelling; }
+	void settle(double timestep) noexcept;
 	[[nodiscard]] int getSheddingTo() const noexcept { return shedding_to; }
 	void setSheddingTo(int id) noexcept { shedding_to = id; }
+	void loseMass(double m) noexcept;
 	CelestialBody splitOff(double m);
 
 	// State modifications
@@ -137,7 +141,7 @@ public:
 	void registerIgnoredId(int id);
 	void clearIgnores() noexcept { ignore_ids.clear(); }
 	void becomeAbsorbedBy(CelestialBody& absorbing_planet);
-	void updateRadiAndType() noexcept;
+	void updateRadiAndType(bool shedding = false) noexcept;
 	void initializeRemnantTemperature(bool force = false) noexcept;
 	void resetAttractorMeasure() noexcept { strongestAttractorStrength = 0; }
 	void incMass(double m) noexcept;

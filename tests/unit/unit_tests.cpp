@@ -12,6 +12,7 @@
 #include "src/orbit_path.h"
 #include "src/test_mode.h"
 #include "src/udp_server.h"
+#include "src/user_functions.h"
 
 #include <cmath>
 #include <iostream>
@@ -114,6 +115,113 @@ static void splittingOffNeverRefuels()
 	near(star.getFuel() + part.getFuel(), 100, 1e-9, "fuel is only divided");
 	near(star.getMass() + part.getMass(), 610, 1e-12, "mass is only divided");
 	near(star.getTemp(), temp, 1e-9, "temperature stays");
+}
+
+// The limit is k x cbrt(heavy mass) / density, so a change of density at a type limit would make it jump.
+static void limitStaysWhileSheddingThroughTypes()
+{
+	Planet hole(1e5);
+	hole.setType(BLACKHOLE);
+	for (const double mass : { 601.0, 401.0, 100.5 })
+	{
+		Planet body(mass);
+		const auto type = body.getType();
+		const double limit = RocheLimit::zonesFor(body, hole).shedding;
+		body.loseMass(2);
+		const std::string what = " of a body of mass " + std::to_string(mass);
+		check(body.getType() != type, "new type" + what);
+		near(RocheLimit::zonesFor(body, hole).shedding, limit, 0.001, "limit" + what);
+
+		Planet small_steps(body);
+		for (int i = 0; i < 100; ++i)
+			small_steps.settle(10);
+		body.settle(1000);
+		near(small_steps.getRadius(), body.getRadius(), 1e-9, "settling does not depend on the timestep");
+		check(body.getRadius() < 0.99 * limit / RocheLimit::SHEDDING_K / std::cbrt(1e5) * std::cbrt(body.getMass()), "shrinks afterwards");
+		body.settle(1e6);
+		check(body.getSwelling() == 1.0, "ends at the normal size" + what);
+	}
+
+	Planet body(100.5);
+	body.loseMass(1);
+	const double radius = body.getRadius();
+	body.incMass(1);
+	check(body.getType() == GASGIANT, "a gas giant again");
+	near(body.getRadius(), radius, 0.01, "no jump back up either");
+
+	for (const bool sheds : { true, false }) // a brown dwarf that burns out becomes a gas giant
+	{
+		Planet dwarf(500);
+		const double before = dwarf.getRadius();
+		dwarf.setFuel(1e-9);
+		dwarf.setSheddingTo(sheds ? 1 : -1);
+		dwarf.update_planet_sim(1);
+		check(dwarf.getType() == GASGIANT, "a burnt out brown dwarf");
+		near(dwarf.getRadius(), sheds ? before : Planet(350).getRadius() * std::cbrt(500.0 / 350.0), 1e-9, "only a shedding one keeps its size");
+	}
+
+	Planet merged(99.5);
+	merged.incMass(1);
+	check(merged.getSwelling() == 1.0 && merged.getRadius() == Planet(100.5).getRadius(), "only tides swell bodies");
+}
+
+static void shapeFollowsTheTide()
+{
+	const double amount = RocheLimit::MAX_STRETCH;
+	Planet small_steps(40), one_step(40);
+	for (int i = 0; i < 100; ++i)
+		small_steps.followTide(amount, { 1, 1 }, 0, 1);
+	one_step.followTide(amount, { 1, 1 }, 0, 100);
+	near(small_steps.getTidalStretch(), one_step.getTidalStretch(), 1e-9, "stretching does not depend on the timestep");
+	near(one_step.getTidalStretch(), amount * (1 - std::exp(-100 / RocheLimit::STRETCH_TIME)), 1e-6, "takes time");
+	near(one_step.getTidalAngle(), PI / 4, 1e-6, "points towards the heavy body");
+
+	// Another body pulls, from the side: no sudden turn while it is visibly stretched.
+	Planet body(one_step);
+	for (int i = 0; i < 1000; ++i)
+	{
+		const double stretch = body.getTidalStretch(), angle = body.getTidalAngle();
+		body.followTide(amount, { -1, 0.8f }, 0, 1);
+		const double turn = std::abs(std::remainder(body.getTidalAngle() - angle, PI));
+		check(std::abs(body.getTidalStretch() - stretch) < 0.01 && turn * stretch < 0.01, "changes smoothly to another pull");
+	}
+	near(body.getTidalStretch(), amount, 0.001, "ends at the new tide");
+	near(std::remainder(body.getTidalAngle() - std::atan2(0.8, -1), PI) + 1, 1, 0.001, "ends in the new direction");
+
+	// On an orbit it keeps pointing at the heavy body.
+	const double turn_rate = 0.004;
+	for (int i = 1; i <= 1000; ++i)
+		body.followTide(amount, { static_cast<float>(std::cos(turn_rate * i)), static_cast<float>(std::sin(turn_rate * i)) }, turn_rate, 1);
+	near(std::remainder(body.getTidalAngle() - turn_rate * 1000, PI) + 1, 1, 0.01, "does not lag on an orbit");
+
+	body.followTide(0, { 0, 0 }, 0, 100);
+	near(body.getTidalStretch(), amount * std::exp(-100 / RocheLimit::STRETCH_TIME), 0.01, "relaxes over time");
+	body.followTide(0, { 0, 0 }, 0, 1e5);
+	check(body.getTidalStretch() == 0, "and ends round");
+}
+
+// A gas giant that sheds until it is of a denser type must end where the predicted path ends.
+static void predictorAgreesAboutSheddingBodies()
+{
+	sf::RenderWindow window(testmode::createHiddenWindow(100, 100));
+	tgui::Gui gui{ window }; // Space has widgets
+	Space space;
+	space.addPlanet(Planet(2518, -99.34, -5.70, 0.0055, 0.0020));
+	space.flushPlanets();
+	const Planet giant(100, 196.65, 17.35, -0.1125, -0.2148); // passes at 140; the limit is 204 and 159
+	const auto predicted = predict_trajectory(space.getPlanets(), giant);
+	check(predicted.reason == PredictionEndReason::Disintegration, "the prediction ends with a breakup");
+
+	const int id = space.addPlanet(Planet(giant));
+	sf::Vector2f last;
+	for (int i = 0; i < 100 && space.findPlanetPtr(id); ++i)
+	{
+		last = space.findPlanetPtr(id)->getPosition();
+		space.update();
+	}
+	check(!space.findPlanetPtr(id), "and so does the simulation");
+	const float apart = std::hypot(last.x - predicted.endPoint.x, last.y - predicted.endPoint.y);
+	check(apart < 25, "at the same place: " + std::to_string(apart) + " apart"); // the prediction moves 50 time units a step
 }
 
 static void gravityPointsTowardsTheOtherBody()
@@ -424,6 +532,9 @@ int main()
 	sheddingFollowsDepthAndTime();
 	tidalHeatingIsBounded();
 	splittingOffNeverRefuels();
+	limitStaysWhileSheddingThroughTypes();
+	shapeFollowsTheTide();
+	predictorAgreesAboutSheddingBodies();
 	gravityPointsTowardsTheOtherBody();
 	segmentHitsCircle();
 	plannedSystemsAreOrdered();

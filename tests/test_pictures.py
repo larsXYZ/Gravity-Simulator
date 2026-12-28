@@ -1,7 +1,6 @@
 """SHOT, and that the main things are drawn. Broad checks: looks are judged by eye."""
 import colorsys
 import json
-import math
 
 import pytest
 
@@ -160,10 +159,10 @@ def test_dust_has_the_colour_of_a_body_as_hot(sim, tmp_path, temperature, bloom)
 @pytest.mark.parametrize("shaders", [True, False])
 def test_tides_stretch_the_drawing(tmp_path, shaders):
     with Sim(shaders=shaders) as sim:
-        sim.reset(gui=0)
-        hole = sim.add(0, 0, 0, 0, 4000, "BLACKHOLE")
-        world = sim.add_orbiting(hole, 120, 40, angle=math.pi / 2)  # the hole is above it in the picture
-        sim.step(1)
+        sim.reset(gui=0, gravity=0, heat=0, max_particles=0)  # only the shape
+        sim.add(0, 0, 0, 0, 4000, "BLACKHOLE")
+        world = sim.add(0, 120, 0, 0, 40)  # the hole is above it in the picture
+        sim.step(300)  # stretching takes time
         body = sim.object(world)
         sim.cmd(f"CAM TO {body['x']} {body['y']} {body['radius'] * 16} 0")
         image = picture(sim, tmp_path)

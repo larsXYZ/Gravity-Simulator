@@ -1,9 +1,10 @@
 """Tides: stretching, shedding and breakup (src/roche_limit.h). Masses 40 at 1000: shedding below 90, breakup below 70."""
+import json
 import math
 
 import pytest
 
-from sim import G
+from sim import G, Sim
 
 
 def add_pass(sim, heavy_mass, heavy_type, mass, closest, start, farthest):
@@ -140,6 +141,103 @@ def test_pieces_are_as_hot_as_the_body(sim):
     assert body > 3000 and all(0.85 * body < t < 1.15 * body for t in pieces)
 
 
+def limits(sim, heavy, body):
+    """Radius of the shedding zone and distance."""
+    h, b = sim.object(heavy), sim.object(body)
+    return 4.5 * b["radius"] * (h["mass"] / b["mass"]) ** (1 / 3), math.hypot(b["x"] - h["x"], b["y"] - h["y"])
+
+
+@pytest.mark.parametrize("heavy, kind, mass, distance, types", [
+    (2518, "STAR", 100.5, 190, ("GASGIANT", "TERRESTRIAL")),
+    (4000, "BLACKHOLE", 402, 270, ("BROWNDWARF", "GASGIANT")),
+    (4000, "BLACKHOLE", 602, 340, ("STAR", "BROWNDWARF"))])
+def test_limit_does_not_jump_when_the_type_changes(sim, heavy, kind, mass, distance, types):
+    heavy = sim.add(0, 0, 0, 0, heavy, kind)
+    body = sim.add_orbiting(heavy, distance, mass)
+    sim.flush()
+    before = sim.metrics()
+    sim.cmd("SET timestep 5")
+    assert sim.object(body)["type"] == types[0]
+    limit, _ = limits(sim, heavy, body)
+    for _ in range(60):
+        sim.step(1)
+        now, _ = limits(sim, heavy, body)
+        assert now == pytest.approx(limit, rel=0.005)
+        limit = now
+    assert sim.object(body)["type"] == types[1] and kinds(sim) == ["SHEDDING"]
+    assert sim.metrics()["mass"] == pytest.approx(before["mass"], rel=1e-9)
+    for axis in ("momentum_x", "momentum_y"):
+        assert sim.metrics()[axis] == pytest.approx(before[axis], abs=0.01 * mass * 0.3)
+
+
+def test_survivor_shrinks_slowly_to_its_normal_size(sim):
+    star, planet = add_pass(sim, 2518, "STAR", 101, closest=185, start=230, farthest=900)
+    sim.cmd("SET timestep 10")
+    radius, sizes = sim.object(planet)["radius"], []
+    for _ in range(1200):
+        sim.step(1)
+        now = sim.object(planet)
+        assert 0.99 * radius < now["radius"] <= radius
+        radius = now["radius"]
+        sizes.append(radius * 0.5 / now["mass"] ** (1 / 3))
+    assert kinds(sim) == ["SHEDDING"] and now["type"] == "TERRESTRIAL"
+    assert sizes[0] == pytest.approx(5 / 3, rel=1e-3) and sizes[-1] == pytest.approx(1, abs=0.001)
+
+
+def test_stretch_takes_time(sim):
+    """Also when the tide begins or ends at once: a body put close to a star, and the star removed."""
+    grown = []
+    for timestep in (1, 5, 10):
+        sim.reset(timestep=timestep)
+        star = sim.add(0, 0, 0, 0, 1000, "STAR")
+        planet = sim.add_orbiting(star, 80, 40)
+        shape = lambda: next(b for b in sim.dump()["bodies"] if b["id"] == planet).get("tidal_stretch", 0)
+        sim.step(1)
+        assert 0 < shape() < 0.4 * timestep / 80
+        sim.step(100 // timestep - 1)
+        grown.append(shape())
+        sim.step(400 // timestep)
+        full = shape()
+        assert full > 0.2
+        sim.cmd(f"REMOVE {star}")
+        sim.step(1)
+        assert 0.85 * full < shape() < full
+        sim.step(2000 // timestep)
+        assert shape() == 0
+    assert grown == pytest.approx([grown[0]] * 3, rel=0.05)
+
+
+def test_shape_is_saved(sim, tmp_path):
+    star = sim.add(0, 0, 0, 0, 2518, "STAR")
+    planet = sim.add_orbiting(star, 190, 100.5)
+    sim.cmd("SET timestep 5")
+    sim.step(60)
+    path = tmp_path / "scene.json"
+    sim.cmd(f"DUMP {path.as_posix()}")
+    body = lambda: next(b for b in sim.dump()["bodies"] if b["id"] == planet)
+    saved, radius = body(), sim.object(planet)["radius"]
+    assert saved["tidal_stretch"] > 0.05 and saved["swelling"] == pytest.approx(5 / 3, rel=1e-3)
+    sim.step(20)
+    later = body()
+
+    sim.reset(timestep=5)
+    sim.load(path)
+    keys = ("tidal_stretch", "tidal_angle", "swelling")
+    assert {k: body()[k] for k in keys} == {k: saved[k] for k in keys}
+    assert sim.object(planet)["radius"] == pytest.approx(radius, rel=1e-9)
+    sim.step(20)
+    assert {k: body()[k] for k in keys} == pytest.approx({k: later[k] for k in keys}, rel=0.01)
+
+    # A file from before: normal size, round.
+    scene = json.loads(path.read_text())
+    for b in scene["bodies"]:
+        for k in keys:
+            b.pop(k, None)
+    path.write_text(json.dumps(scene))
+    sim.load(path)
+    assert not set(keys) & set(body()) and sim.object(planet)["radius"] == pytest.approx(saved["mass"] ** (1 / 3) / 0.5)
+
+
 def test_moon_at_a_gas_giant(sim):
     giant, moon = add_pass(sim, 300, "GASGIANT", 5, closest=52, start=100, farthest=200)
     sim.step(1500)
@@ -223,6 +321,24 @@ def test_same_seed_same_result(sim):
                 body.pop(key)
         return dump["bodies"], dump["particles"]
     assert run() == run()
+
+
+def test_thread_count_does_not_matter(sim):
+    def run(sim):
+        sim.reset(seed=5, timestep=5)
+        star = sim.add(0, 0, 0, 0, 2518, "STAR")
+        for i in range(60):  # enough bodies for several threads
+            sim.add_orbiting(star, 170 + 5 * i, 100.2, angle=2.4 * i)
+        sim.step(60)
+        assert {"SHEDDING"} <= set(kinds(sim))
+        dump = sim.dump()
+        for body in dump["bodies"]:
+            for key in ("id", "name", "civ_id"):
+                body.pop(key)
+        return dump["bodies"], dump["particles"]
+    first = run(sim)
+    with Sim(threads=1) as other:
+        assert run(other) == first
 
 
 @pytest.mark.parametrize("seed, radius", [(1, 300), (2, 1000), (3, 1800)])

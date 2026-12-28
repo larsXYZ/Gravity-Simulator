@@ -3,6 +3,7 @@
 #include "../roche_limit.h"
 #include "../rng.h"
 
+#include <complex>
 #include <sstream>
 
 namespace {
@@ -390,7 +391,7 @@ void CelestialBody::update_planet_sim(double timestep, bool heat_enabled, double
 
 	// Brown dwarf fuel depleted — mass ladder reclassifies as gas giant
 	if (planetType == BROWNDWARF && fuel <= 0.0)
-		updateRadiAndType();
+		updateRadiAndType(shedding_to >= 0);
 
 	if (heat_enabled)
 		coolDown(timestep);
@@ -446,8 +447,10 @@ void CelestialBody::becomeAbsorbedBy(CelestialBody& absorbing_planet)
 	absorbing_planet.incMass(getMass());
 }
 
-void CelestialBody::updateRadiAndType() noexcept
+void CelestialBody::updateRadiAndType(bool shedding) noexcept
 {
+	const auto prevType = planetType;
+	const double prevDensity = density;
 	if (isCompactRemnant())
 	{
 		// Compact remnants keep their type; only NS→BH transition
@@ -457,6 +460,14 @@ void CelestialBody::updateRadiAndType() noexcept
 	else
 	{
 		updateMainSequenceType();
+	}
+
+	// A shedding body does not shrink at once when it becomes a denser type.
+	if (prevType != planetType && (shedding || swelling != 1.0))
+	{
+		swelling = 1.0;
+		updateDensity();
+		swelling = std::max(density / prevDensity, 1.0);
 	}
 	updateDensity();
 	updateRadius();
@@ -529,6 +540,7 @@ void CelestialBody::updateDensity() noexcept
 		density = INFINITY;
 		break;
 	}
+	density /= swelling;
 }
 
 void CelestialBody::updateRadius() noexcept
@@ -554,8 +566,18 @@ void CelestialBody::incMass(double m) noexcept
 		initializeFuel();
 }
 
-// Takes mass out of the body, with its share of heat and fuel. Unlike incMass it never
-// refuels: a dying star that sheds down to a brown dwarf stays a dying star.
+// To tides, with its share of heat and fuel. Unlike incMass it never refuels: a dying star
+// that sheds down to a brown dwarf stays a dying star.
+void CelestialBody::loseMass(double m) noexcept
+{
+	const double share = m / getMass();
+	setMass(getMass() - m);
+	tEnergy -= tEnergy * share;
+	fuel -= fuel * share;
+	updateRadiAndType(true);
+}
+
+// Takes mass out of the body and returns it as a body of its own.
 CelestialBody CelestialBody::splitOff(double m)
 {
 	CelestialBody part(*this);
@@ -564,18 +586,38 @@ CelestialBody CelestialBody::splitOff(double m)
 	part.tEnergy *= share;
 	part.fuel *= share;
 
-	setMass(getMass() - m);
-	tEnergy -= part.tEnergy;
-	fuel -= part.fuel;
-	updateRadiAndType();
+	loseMass(m);
 	return part;
 }
 
-void CelestialBody::setTidalStretch(double stretch, sf::Vector2f towards) noexcept
+// The shape moves towards the present tide: stretch in the direction towards. turn_rate is
+// how fast that direction turns; the shape turns along, so that it does not lag on an orbit.
+void CelestialBody::followTide(double stretch, sf::Vector2f towards, double turn_rate, double timestep) noexcept
 {
-	tidal_stretch = stretch;
-	if (stretch > 0.0)
-		tidal_angle = std::atan2(towards.y, towards.x);
+	if (stretch <= 0.0 && tidal_stretch <= 0.0)
+		return;
+
+	// Both tips are alike: with doubled angles a half turn is no change, and between two
+	// directions at right angles the body becomes round first.
+	const auto shape = std::polar(tidal_stretch, 2.0 * (tidal_angle + turn_rate * timestep));
+	const auto tide = std::polar(stretch, 2.0 * std::atan2(towards.y, towards.x));
+	const auto now = RocheLimit::eased(shape, tide, timestep, RocheLimit::STRETCH_TIME);
+	tidal_stretch = std::abs(now);
+	tidal_angle = std::arg(now) / 2.0;
+	if (stretch <= 0.0 && tidal_stretch < 1e-4)
+		tidal_stretch = 0.0; // round again
+}
+
+// Shrinks to the normal size after shedding.
+void CelestialBody::settle(double timestep) noexcept
+{
+	if (swelling == 1.0)
+		return;
+	swelling = RocheLimit::eased(swelling, 1.0, timestep, RocheLimit::SETTLING_TIME);
+	if (swelling < 1.0001)
+		swelling = 1.0;
+	updateDensity();
+	updateRadius();
 }
 
 void CelestialBody::collision(const CelestialBody& p)

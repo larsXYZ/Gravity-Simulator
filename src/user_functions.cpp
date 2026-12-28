@@ -160,6 +160,7 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 
 	sf::Vector2f pos = subjPos0;
 	sf::Vector2f vel = subjVel0;
+	Planet torn(subject); // follows what tides do to its size, as in the simulation
 	double subj_mass = subject.getMass();
 	double subj_radius = subject.getRadius();
 
@@ -231,9 +232,10 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 				if (const double lost = RocheLimit::shedMass(subj_mass, zones.sheddingDepth(dist), dt); lost > 0.0)
 				{
 					shedding = true;
-					subj_mass -= lost;
+					torn.loseMass(lost);
 					a.mass += lost;
-					subj_radius = looseness * std::cbrt(subj_mass);
+					subj_mass = torn.getMass();
+					subj_radius = torn.getRadius();
 				}
 			}
 
@@ -252,12 +254,19 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 					vel.x = static_cast<float>((subj_mass * vel.x + a.mass * a.velocity.x) / (subj_mass + a.mass));
 					vel.y = static_cast<float>((subj_mass * vel.y + a.mass * a.velocity.y) / (subj_mass + a.mass));
 
+					torn.incMass(a.mass);
 					subj_mass += a.mass;
 					subj_radius = std::cbrt(subj_mass) / 0.5;
 
 					a.mass = 0;
 				}
 			}
+		}
+
+		if (!shedding && torn.getSwelling() != 1.0)
+		{
+			torn.settle(dt);
+			subj_radius = torn.getRadius();
 		}
 
 		result.path.emplace_back(pos, shedding ? sf::Color(255, 140, 0) : sf::Color::Red);

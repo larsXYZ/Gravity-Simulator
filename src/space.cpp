@@ -353,6 +353,15 @@ void Space::heatByTides(Planet& victim, double stretch) const
 		victim.setTemp(RocheLimit::heatedTemp(victim.getTemp(), target, timestep));
 }
 
+// How fast the direction from one body to the other turns, in radians per time unit.
+static double turnRate(const Planet& from, const Planet& to)
+{
+	const sf::Vector2f line = to.getPosition() - from.getPosition();
+	const sf::Vector2f vel = to.getVelocity() - from.getVelocity();
+	const double dist = std::max(std::hypot(line.x, line.y), 0.1f);
+	return (line.x * vel.y - line.y * vel.x) / (dist * dist);
+}
+
 // Stretched bodies are heated, and lose their outer layers in the shedding zone. Dust has no mass, so all of the
 // lost mass goes to the heavy body at once: mass and momentum are kept, and the stream
 // is only what it looks like.
@@ -364,13 +373,14 @@ void Space::applyTides()
 		const TidalPull& tides = tidal_pulls[i];
 		if (tides.heavy_idx < 0)
 		{
-			victim.setTidalStretch(0.0, { 0, 0 });
+			victim.followTide(0.0, { 0, 0 }, 0.0, timestep);
+			victim.settle(timestep);
 			victim.setSheddingTo(-1);
 			continue;
 		}
 
 		Planet& heavy = planets[tides.heavy_idx];
-		victim.setTidalStretch(tides.stretch, heavy.getPosition() - victim.getPosition());
+		victim.followTide(tides.stretch, heavy.getPosition() - victim.getPosition(), turnRate(victim, heavy), timestep);
 		if (victim.isMarkedForRemoval() || heavy.isMarkedForRemoval())
 			continue;
 
@@ -379,7 +389,10 @@ void Space::applyTides()
 
 		const double lost = RocheLimit::shedMass(victim.getMass(), tides.shedding_depth, timestep);
 		if (lost <= 0.0)
+		{
+			victim.settle(timestep);
 			continue;
+		}
 
 		if (victim.getSheddingTo() != heavy.getId())
 		{
@@ -409,11 +422,15 @@ void Space::addStream(const Planet& victim, const Planet& heavy, double lost_par
 		return;
 
 	const sf::Vector2f to_heavy = heavy.getPosition() - victim.getPosition();
-	const sf::Vector2f rel_vel = victim.getVelocity() - heavy.getVelocity();
 	const double dist = std::max(std::hypot(to_heavy.x, to_heavy.y), 0.1f);
-	const sf::Vector2f inward = to_heavy / static_cast<float>(dist);
+	sf::Vector2f inward = to_heavy / static_cast<float>(dist); // towards the tip on the side of the heavy body
+	if (victim.getTidalStretch() > 0.0)
+	{
+		const sf::Vector2f tip(std::cos(victim.getTidalAngle()), std::sin(victim.getTidalAngle()));
+		inward = tip.x * inward.x + tip.y * inward.y < 0.0f ? -tip : tip;
+	}
 	const sf::Vector2f side(-inward.y, inward.x);
-	const double turn_rate = (to_heavy.y * rel_vel.x - to_heavy.x * rel_vel.y) / (dist * dist);
+	const double turn_rate = turnRate(victim, heavy);
 
 	const double length = 1.0 + victim.getTidalStretch(); // half axes of the drawn ellipse, in radii
 	const double width = 1.0 / std::sqrt(length);

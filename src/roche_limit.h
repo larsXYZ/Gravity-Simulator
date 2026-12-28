@@ -34,6 +34,14 @@ namespace RocheLimit {
     // Extra length at the breakup limit.
     inline constexpr double MAX_STRETCH = 0.4;
 
+    // The shape follows the tide within about this time, also back to round. Longer, and
+    // bodies break up before they are visibly stretched.
+    inline constexpr double STRETCH_TIME = 100.0;
+    // A body that sheds until it is of a denser type (gas giant to terrestrial world) keeps
+    // its looseness, and with it its limits, as long as it sheds. Afterwards it shrinks to
+    // the normal size of its new type within about this time.
+    inline constexpr double SETTLING_TIME = 1500.0;
+
     // Tides heat a body towards this temperature at the breakup limit, and less when it
     // is stretched less. The body follows within about TIDAL_HEATING_TIME.
     inline constexpr double TIDAL_TEMP = 5000.0;
@@ -103,6 +111,12 @@ namespace RocheLimit {
     // like shedMass, so that the size of the timestep does not matter.
     inline double heatedTemp(double temp, double target, double dt) {
         return temp >= target ? temp : target + (temp - target) * std::exp(-dt / TIDAL_HEATING_TIME);
+    }
+
+    // Value after dt of moving towards target within about time, whatever the size of the timestep.
+    template <typename T>
+    T eased(T value, T target, double dt, double time) {
+        return target + (value - target) * std::exp(-dt / time);
     }
 
     // Pieces of a torn body, each lighter than MINIMUM_BREAKUP_SIZE.
