@@ -4,6 +4,7 @@
 
 - Use subagents (Agent tool) for feature work that splits into independent tasks from `todo/`, running side by side. How: `todo/README.md`. Give each its own build folder (`python tests/run.py --build --build-dir build_<task>`) and files that no other agent edits. The main agent reviews, runs the full tests and commits; subagents do not commit.
 - For searching, reading and small edits, direct tool calls are faster than a subagent.
+- **Do not change the underlying simulation unless the user explicitly asked for that change**: no rule, rate, constant or behaviour, not even as a side effect of another task. A scenario is tuned through its own data. If a change to the simulation seems useful or unavoidable, ask first. Report bugs in it before fixing them.
 - Work is managed in `todo/`: one file per task, state on `todo/workboard.txt`. Update both when starting and finishing a task, and tick its "Done when" list only for things you have checked.
 
 ## The loop
