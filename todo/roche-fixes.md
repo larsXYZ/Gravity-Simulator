@@ -1,6 +1,6 @@
 # Roche limit: sudden jump, and smooth stretching
 
-Status: **DONE** (2026-12-28), v1.5, except the gap at breakup (last section). Follows [roche-rework.md](roche-rework.md).
+Status: **DONE** (2026-12-28), v1.5. Follows [roche-rework.md](roche-rework.md).
 
 User (2026-12-28):
 > "It seems something is wrong with the roche limit sim.. When an object flies towards the roche limit, the limit suddenly becomes much smaller..."
@@ -37,13 +37,13 @@ The limit is k x cbrt(heavy mass) / density of the victim, and the density chang
 
 Cause (from the code): `addStream` stops the moment the body bursts, and its dust keeps moving away from the two tips. `disintegratePlanet` then puts the pieces and their dust in a new cloud along the *path*, not along the *stretched shape*, so nothing joins the cloud to the streams.
 
-- [ ] The debris takes over the stretched shape, reaches into both streams, and thins out evenly; its dust near the tips moves with the stream
-- [ ] Only dust changes: pieces, mass and momentum as before
-- [ ] No gap in a picture series around the breakup: the user's scene, a small moon, a black hole, timestep 1 and 10
-- [ ] Approved by the user
+- [x] The debris takes over the stretched shape, reaches into both streams, and thins out evenly; its dust near the tips moves with the stream
+- [x] Mass and momentum as before (the pieces changed later, see below)
+- [x] No gap in a picture series around the breakup: the user's scene, a small moon, a black hole, timestep 1 and 10
+- [x] Approved by the user
 
 Pieces too (user, 2026-12-28), a wanted change to the simulation:
 > "in my mind it would be logical that the disintegrating pieces are torn apart the same direction as the particles.."
 
-- [ ] Pieces start in the stretched shape, from tip to tip, and move apart like the dust; mass and momentum kept
-- [ ] They still become an arc and a ring; share swallowed or escaping compared with before
+- [x] Pieces start in the stretched shape, from tip to tip, and move apart like the dust; mass and momentum kept
+- [x] They still become an arc and a ring; share swallowed or escaping compared with before

@@ -28,7 +28,17 @@ private:
 		double strength;
 	};
 
+	// Where the pieces of one torn body are, sorted along the direction in which they are spread
+	// out most, so that only the near ones need to be looked at.
+	struct TornBody
+	{
+		bool alongY = false;
+		std::vector<float> along, across;
+	};
+
 	static ShapeBatch::Place placeOf(const CelestialBody& body);
+	void findPieces(const std::vector<CelestialBody>& bodies);
+	double glowShare(int tornFrom, sf::Vector2f position, double reach) const;
 	void findLights(const std::vector<CelestialBody>& bodies);
 	float nightStrength(const CelestialBody& body, float& lightAngle) const;
 
@@ -45,5 +55,6 @@ private:
 
 	ShapeBatch& shapes;
 	std::vector<Light> lights;
+	std::unordered_map<int, TornBody> tornBodies; // by the id that the body had
 	std::unordered_map<int, double> inflow, nextInflow; // brightness of the disc, by body id
 };

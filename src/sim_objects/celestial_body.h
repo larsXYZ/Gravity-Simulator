@@ -41,6 +41,7 @@ private:
 
 	//FOR DISINTEGRATION AND IGNORING
 	double disintegrate_grace_end_time = 0;
+	int torn_from = -1; // id of the body that tides tore into this piece and others; not saved
 	std::vector<int> ignore_ids;
 
 	//TIDES
@@ -137,6 +138,8 @@ public:
 	CelestialBody splitOff(double m);
 
 	// State modifications
+	[[nodiscard]] int getTornFrom() const noexcept { return torn_from; }
+	void setTornFrom(int id) noexcept { torn_from = id; }
 	void setDisintegrationGraceTime(double grace_time, double curr_time) noexcept;
 	void registerIgnoredId(int id);
 	void clearIgnores() noexcept { ignore_ids.clear(); }

@@ -2,6 +2,7 @@
 #include <SFML/Graphics.hpp>
 #include <algorithm>
 #include <cmath>
+#include <functional>
 
 // Discs, glows and rings, collected as squares and drawn at once by body.frag, so
 // edges are smooth at any zoom. Without shaders they are made of triangles.
@@ -28,8 +29,10 @@ public:
 	void addPlain(const sf::Vector2f (&corners)[4], const sf::Color (&colors)[4]);
 	void addSquare(sf::Vector2f center, float halfWidth, float halfHeight, float angle, sf::Color color);
 	void addHotDisc(const Place& place, double radius, sf::Color color, double coreBrightness);
+	// Which part of a glow of this reach is drawn, for what shares it with others.
+	using GlowShare = std::function<double(double reach)>;
 	// The light around something hot.
-	void addShine(const Place& place, double temperature, double radius, sf::Color color, double brightness = 1.0);
+	void addShine(const Place& place, double temperature, double radius, sf::Color color, double brightness = 1.0, const GlowShare& share = {});
 
 	[[nodiscard]] bool isShaded() const noexcept { return shaded; }
 	[[nodiscard]] const sf::FloatRect& visibleArea() const noexcept { return visible; }

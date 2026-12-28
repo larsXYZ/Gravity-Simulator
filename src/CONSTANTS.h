@@ -199,9 +199,9 @@ const double STARSHINE_FADE_LIFETIME = 250.0;
 
 //DISINTEGRATE PLANET
 const double DISINTEGRATE_PLANET_SPEEDMULT = 0.125;
-const double BREAKUP_LINE_LENGTH = 1.0;   // half length of the line of pieces at the start, in radii
 const double BREAKUP_MIN_TEMP = 3000.0;   // of the pieces, for a body that was not heated on the way in
 const double BREAKUP_DUST = 60.0;         // particles times radius
-const double BREAKUP_SPREAD = 0.25;       // how much faster than the body its first piece is
+const double BREAKUP_DENSER_MIDDLE = 0.6; // of the dust; 0 spreads it evenly from tip to tip
+const double BREAKUP_SPEED = 1.0;         // of the pieces at the tips, away from the middle, in speeds of the streams there
 const double MIN_DT_DISINTEGRATE_GRACE_PERIOD = 2000.0;
 const double MAX_DT_DISINTEGRATE_GRACE_PERIOD = 15000.0;

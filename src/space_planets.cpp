@@ -3,8 +3,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include "rng.h"
 #include "roche_limit.h"
+#include "tidal_shape.h"
 
 namespace {
 StellarSubType rollNeutronStarSubType()
@@ -189,9 +191,9 @@ size_t Space::dustRoom(double share) const
 	return particles->size() < cap ? cap - particles->size() : 0;
 }
 
-// With a heavy body: torn by its tides. The pieces start where the body was and as hot. The
-// first along the path are faster and the last slower: a line, then an arc, then a ring.
-// Without: pieces fill the disc of the body.
+// With a heavy body: torn by its tides. Pieces and dust take over the stretched shape, as hot as
+// it was, and move on towards its two tips: a line, then an arc, then a ring.
+// Without: pieces and dust fill the disc of the body.
 std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 {
 	const auto match = std::find_if(planets.begin(), planets.end(),
@@ -217,26 +219,21 @@ std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 	};
 
 	const double radius = planet.getRadius();
-	sf::Vector2f half_line, spread; // of the first piece compared with the middle; opposite for the last
+	std::optional<TidalShape> shape;
 	if (heavy)
-	{
-		const sf::Vector2f along = planet.getVelocity() - heavy->getVelocity();
-		const float speed = std::hypot(along.x, along.y);
-		const sf::Vector2f path = speed > 0 ? along / speed : sf::Vector2f(1, 0);
-		half_line = static_cast<float>(BREAKUP_LINE_LENGTH * radius) * path;
-		spread = static_cast<float>(BREAKUP_SPREAD) * along;
-	}
-
+		shape.emplace(planet, *heavy);
 	const double tidal_temp = std::max(planet.getTemp(), BREAKUP_MIN_TEMP);
 
 	const auto n_dust_particles = std::min(dustRoom(), particles_by_rad());
 	for (size_t i = 0; i < n_dust_particles; i++)
 	{
-		const auto place = heavy ? static_cast<float>(uniform_random(-1.0, 1.0)) : 0.0f;
-		const auto scatter_pos = planet.getPosition() + place * half_line + random_vector(heavy ? 0.8 * radius * (1.4 - std::abs(place)) : radius); // together about a disc
+		const auto place = heavy ? uniform_random(-1.0, 1.0) : 0.0;
+		const auto disc = random_vector(heavy ? 1.0 : radius);
 		sf::Vector2f rnd_vel = random_vector(heavy ? 7.0 : 20.0);
 		rnd_vel *= static_cast<float>(CREATEDUSTSPEEDMULT);
-		const auto scatter_vel = planet.getVelocity() + place * spread + rnd_vel;
+		const auto [offset, velocity] = shape ? shape->dust(place, disc, rnd_vel) : TidalShape::Part{ disc, rnd_vel };
+		const auto scatter_pos = planet.getPosition() + offset;
+		const auto scatter_vel = planet.getVelocity() + velocity;
 		const auto lifespan = uniform_random(DUST_LIFESPAN_MIN, DUST_LIFESPAN_MAX);
 
 		double p_temp = heavy ? tidal_temp * uniform_random(0.9, 1.1) : planet.getTemp();
@@ -255,13 +252,19 @@ std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 		Planet p(mass_per_planet, planet.getPosition().x, planet.getPosition().y, 
 			planet.getVelocity().x, planet.getVelocity().y);
 
-		const float offset_dist = uniform_random(0.0, planet.getRadius() - p.getRadius());
-		const float angle_offset = uniform_random(0.0, 2.0 * PI);
-		const sf::Vector2f scatter(cos(angle_offset) * offset_dist, sin(angle_offset) * offset_dist);
-
-		const auto place = heavy ? static_cast<float>((2.0 * n + 1.0) / n_planets - 1.0) : 0.0f; // evenly from -1 to 1 keeps the momentum
-		p.setPosition(planet.getPosition() + place * half_line + (heavy ? 0.9f - 0.7f * std::abs(place) : 1.0f) * scatter);
-		p.setVelocity(planet.getVelocity() + place * spread);
+		if (shape)
+		{
+			const auto [offset, velocity] = shape->piece((2.0 * n + 1.0) / n_planets - 1.0, uniform_random(-1.0, 1.0), p.getRadius());
+			p.setPosition(planet.getPosition() + offset);
+			p.setVelocity(planet.getVelocity() + velocity);
+			p.setTornFrom(planet.getId());
+		}
+		else
+		{
+			const float offset_dist = uniform_random(0.0, planet.getRadius() - p.getRadius());
+			const float angle_offset = uniform_random(0.0, 2.0 * PI);
+			p.setPosition(planet.getPosition() + sf::Vector2f(cos(angle_offset) * offset_dist, sin(angle_offset) * offset_dist));
+		}
 		p.setTemp(heavy ? tidal_temp * uniform_random(0.9, 1.1) : uniform_random(3500., 6000.));
 
 		generated_ids.push_back(addPlanet(std::move(p)));

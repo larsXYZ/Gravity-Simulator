@@ -60,14 +60,105 @@ def test_deep_pass_breaks_the_body_up(sim):
     check_conserved(before, sim.metrics())
 
 
-def test_pieces_lie_along_the_path(sim):
-    sim.add(0, 0, 0, 0, 1000, "STAR")
-    sim.add(65, 0, 0, 0.3, 40)  # moving along y
-    sim.step(100)  # they start as the body and draw apart
-    pieces = [o for o in sim.objects() if o["mass"] < 4]
-    length, width = (max(p[k] for p in pieces) - min(p[k] for p in pieces) for k in ("y", "x"))
-    assert length > 2 * width
-    assert max(pieces, key=lambda p: p["y"])["yv"] > min(pieces, key=lambda p: p["y"])["yv"], "the line grows"
+def near_breakup(sim):
+    """Steps to the breakup in a deep pass. Returns the star and the dust of the streams (as remove_at, which is unique)."""
+    star, _ = add_pass(sim, 1000, "STAR", 40, closest=62, start=200, farthest=500)
+    while not sim.history("BREAKUP"):
+        streams = {d["remove_at"] for d in sim.dump()["particles"]}
+        sim.step(1)
+    return star, streams
+
+
+@pytest.mark.parametrize("timestep", [1, 5, 20])
+def test_debris_stays_joined_to_the_streams(sim, timestep):
+    sim.reset(timestep=timestep)
+    star, streams = near_breakup(sim)
+    for wait in (0, 60, 60):
+        sim.step(wait // timestep)
+        s = sim.object(star)
+        pieces = [o for o in sim.objects() if o["id"] != star]
+        x, y = (sum(p[k] for p in pieces) / len(pieces) for k in ("x", "y"))
+        dust = [(d["x"] - x, d["y"] - y, d["remove_at"] in streams) for d in sim.dump()["particles"]]
+        for side in (1, -1):  # towards the star and away from it
+            here = [d for d in dust if (d[0] * (s["x"] - x) + d[1] * (s["y"] - y)) * side > 0]
+            stream, debris = ([d for d in here if d[2] == kind] for kind in (True, False))
+            if not stream:
+                assert wait and side == 1, "only the star swallows a stream"
+                continue
+            distances = sorted(min(math.dist(d[:2], t[:2]) for t in stream) for d in debris)
+            assert distances[9] < 2, "ten particles of the debris (radius 6.7) reach the stream"
+
+
+def just_before_breakup(sim, *body, **path):
+    """The arguments of add_pass, at timestep 5. The next step tears the body. Returns (heavy, body)."""
+    def start():
+        sim.reset(timestep=5, gui=0)
+        return add_pass(sim, *body, **path)
+    start()
+    sim.step_until(lambda s: s.history("BREAKUP"), limit=3000, chunk=20)
+    steps = sim.history("BREAKUP")[0]["iteration"] - 1
+    pair = start()
+    sim.step(steps)
+    assert not sim.history("BREAKUP")
+    return pair
+
+
+@pytest.mark.parametrize("heavy, kind, mass, closest", [(1000, "STAR", 40, 62), (4000, "BLACKHOLE", 40, 95), (400, "", 8, 44)])
+def test_pieces_take_over_the_stretched_shape(sim, heavy, kind, mass, closest):
+    center, planet = just_before_breakup(sim, heavy, kind, mass, closest=closest, start=3 * closest, farthest=8 * closest)
+    before, radius = sim.metrics(), sim.object(planet)["radius"]
+    body = min(sim.dump()["bodies"], key=lambda b: b["mass"])
+    sim.step(1)
+    after = sim.metrics()
+    assert after["mass"] == pytest.approx(before["mass"], rel=1e-9)
+    for axis in ("momentum_x", "momentum_y"):
+        assert after[axis] == pytest.approx(before[axis], abs=1e-4 * mass)
+
+    pieces = [o for o in sim.objects() if o["id"] != center]
+    x, y, xv, yv = (sum(p[k] for p in pieces) / len(pieces) for k in ("x", "y", "xv", "yv"))
+    c, s = math.cos(body["tidal_angle"]), math.sin(body["tidal_angle"])
+    length = radius * (1 + body["tidal_stretch"])
+    width = radius / math.sqrt(1 + body["tidal_stretch"])
+    places = []
+    for p in pieces:
+        along, across = (p["x"] - x) * c + (p["y"] - y) * s, (p["y"] - y) * c - (p["x"] - x) * s
+        places.append((along, (p["xv"] - xv) * c + (p["yv"] - yv) * s))
+        assert abs(along) + p["radius"] < 1.1 * length and abs(across) + p["radius"] < 1.1 * width, "inside the outline"
+    places.sort()
+    assert places[-1][0] - places[0][0] > length - pieces[0]["radius"], "from tip to tip"
+    speeds = [v for _, v in places]
+    assert speeds == sorted(speeds) and speeds[0] < 0 < speeds[-1], "drawn out towards both tips"
+
+
+def test_torn_body_looks_no_wider(sim, tmp_path):
+    """The glow of the pieces, which start on top of each other, must not add up to a bulge."""
+    from PIL import Image
+    hole, _ = just_before_breakup(sim, 2518, "BLACKHOLE", 100, closest=130, start=300, farthest=1200)
+
+    def bright(name):
+        others = [o for o in sim.objects() if o["id"] != hole]
+        x, y = (sum(o[k] for o in others) / len(others) for k in ("x", "y"))
+        sim.cmd(f"CAM TO {x} {y} 130 0")
+        sim.flush()
+        return sum(Image.open(sim.shot(tmp_path / name)).convert("L").histogram()[150:])
+
+    before = bright("before.png")
+    sim.step(1)
+    assert sim.history("BREAKUP")
+    assert bright("after.png") == pytest.approx(before, rel=0.2)
+
+
+def test_pieces_are_drawn_out_into_a_ring(sim):
+    sim.reset(timestep=5)
+    hole = sim.add(0, 0, 0, 0, 4000, "BLACKHOLE")
+    sim.add_orbiting(hole, 110, 40)
+    sim.step(4000)
+    assert kinds(sim)[0] == "BREAKUP"
+    h = sim.object(hole)
+    pieces = [o for o in sim.objects() if o["id"] != hole]
+    angles = sorted(math.atan2(o["y"] - h["y"], o["x"] - h["x"]) for o in pieces)
+    gaps = [b - a for a, b in zip(angles, angles[1:] + [angles[0] + 2 * math.pi])]
+    assert len(pieces) >= 6 and max(gaps) < math.pi, "all around the black hole"
 
 
 def test_stream_grows_out_of_the_body(sim):

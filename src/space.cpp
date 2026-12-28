@@ -8,6 +8,7 @@
 #include "particles/particle_container.h"
 #include "rng.h"
 #include "roche_limit.h"
+#include "tidal_shape.h"
 
 Space::~Space() = default;
 
@@ -349,15 +350,6 @@ void Space::heatByTides(Planet& victim, double stretch) const
 		victim.setTemp(RocheLimit::heatedTemp(victim.getTemp(), target, timestep));
 }
 
-// How fast the direction from one body to the other turns, in radians per time unit.
-static double turnRate(const Planet& from, const Planet& to)
-{
-	const sf::Vector2f line = to.getPosition() - from.getPosition();
-	const sf::Vector2f vel = to.getVelocity() - from.getVelocity();
-	const double dist = std::max(std::hypot(line.x, line.y), 0.1f);
-	return (line.x * vel.y - line.y * vel.x) / (dist * dist);
-}
-
 // Stretched bodies are heated, and lose their outer layers in the shedding zone. Dust has no mass, so all of the
 // lost mass goes to the heavy body at once: mass and momentum are kept, and the stream
 // is only what it looks like.
@@ -417,38 +409,22 @@ void Space::addStream(const Planet& victim, const Planet& heavy, double lost_par
 	if (count == 0)
 		return;
 
-	const sf::Vector2f to_heavy = heavy.getPosition() - victim.getPosition();
-	const double dist = std::max(std::hypot(to_heavy.x, to_heavy.y), 0.1f);
-	sf::Vector2f inward = to_heavy / static_cast<float>(dist); // towards the tip on the side of the heavy body
-	if (victim.getTidalStretch() > 0.0)
-	{
-		const sf::Vector2f tip(std::cos(victim.getTidalAngle()), std::sin(victim.getTidalAngle()));
-		inward = tip.x * inward.x + tip.y * inward.y < 0.0f ? -tip : tip;
-	}
-	const sf::Vector2f side(-inward.y, inward.x);
-	const double turn_rate = turnRate(victim, heavy);
-
-	const double length = 1.0 + victim.getTidalStretch(); // half axes of the drawn ellipse, in radii
-	const double width = 1.0 / std::sqrt(length);
-	const double speed = STREAM_SPEED * std::sqrt(G * victim.getMass() / radius);
-
+	const TidalShape shape(victim, heavy);
 	for (size_t i = 0; i < count; ++i)
 	{
 		const double direction = uniform_random(0.0, 1.0) < STREAM_FAR_SIDE ? -1.0 : 1.0;
-		const double start = uniform_random(0.75, 0.95) * length;
-		const double half_width = width * std::sqrt(1.0 - start * start / (length * length));
+		const double start = uniform_random(0.75, 0.95) * shape.length;
+		const double half_width = shape.width * std::sqrt(1.0 - start * start / (shape.length * shape.length));
 		const double across = uniform_random(-0.8, 0.8) * half_width;
-		// Three quarters narrower where the pull of the victim begins to count again.
-		const double narrowing = -0.75 * across * speed / (STREAM_FREE_RADIUS - start);
+		const double narrowing = shape.narrowing(across, start);
 		// As if it left at some moment during this step, for an even flow with large steps.
 		const double moved = uniform_random(0.0, 1.0) * timestep;
 
-		const double out = direction * (start * radius + speed * moved);
+		const double out = direction * (start * radius + shape.speed * moved);
 		const double off = across * radius + narrowing * moved;
-		const auto offset = static_cast<float>(out) * inward + static_cast<float>(off) * side;
-		const sf::Vector2f turning(static_cast<float>(-offset.y * turn_rate), static_cast<float>(offset.x * turn_rate));
+		const auto offset = static_cast<float>(out) * shape.inward + static_cast<float>(off) * shape.side;
 		addParticle(victim.getPosition() + offset,
-			victim.getVelocity() + turning + static_cast<float>(direction * speed) * inward + static_cast<float>(narrowing) * side,
+			victim.getVelocity() + shape.turning(offset) + static_cast<float>(direction * shape.speed) * shape.inward + static_cast<float>(narrowing) * shape.side,
 			2, uniform_random(DUST_LIFESPAN_MIN, DUST_LIFESPAN_MAX), victim.getTemp() * uniform_random(0.9, 1.1));
 	}
 }

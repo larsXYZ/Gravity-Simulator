@@ -156,19 +156,24 @@ void ShapeBatch::addHotDisc(const Place& place, double radius, sf::Color color, 
 	add(HOT_DISC, place, radius, withAlpha(color, 255.0 * coreBrightness));
 }
 
-void ShapeBatch::addShine(const Place& place, double temperature, double radius, sf::Color color, double brightness)
+void ShapeBatch::addShine(const Place& place, double temperature, double radius, sf::Color color, double brightness, const GlowShare& share)
 {
 	if (!std::isfinite(temperature) || temperature < 700.0)
 		return;
 
+	const auto addGlow = [&](double reach, double alpha)
+	{
+		add(GLOW, place, reach, withAlpha(color, brightness * (share ? alpha * share(reach) : alpha)));
+	};
+
 	// Seen from far away
 	if (temperature > 4000.0)
-		add(GLOW, place, std::cbrt(temperature / 1000.0) * std::sqrt(radius) * 11.0, withAlpha(color, brightness * 55.0 * smoothstep(4000.0, 5000.0, temperature)));
+		addGlow(std::cbrt(temperature / 1000.0) * std::sqrt(radius) * 11.0, 55.0 * smoothstep(4000.0, 5000.0, temperature));
 	// Around the body
 	if (temperature > 2000.0)
 	{
 		const double strength = std::clamp((temperature - 2000.0) / 5000.0, 0.0, 1.0);
-		add(GLOW, place, radius * (2.2 + strength * 2.2), withAlpha(color, brightness * 200.0 * strength));
+		addGlow(radius * (2.2 + strength * 2.2), 200.0 * strength);
 	}
 	// Close to the surface
 	add(GLOW, place, radius * 1.4, withAlpha(color, brightness * 255.0 * std::clamp((temperature - 700.0) / 800.0, 0.0, 1.0)));

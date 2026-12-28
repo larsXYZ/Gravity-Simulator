@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <xmmintrin.h>
 #include "HeatSim.h"
 
 namespace
@@ -146,6 +147,60 @@ float BodyRenderer::nightStrength(const CelestialBody& body, float& lightAngle) 
 		* smoothstep(std::log(2.0), std::log(20.0), std::log(std::max(total, 1.0)));
 }
 
+void BodyRenderer::findPieces(const std::vector<CelestialBody>& bodies)
+{
+	tornBodies.clear();
+	std::unordered_map<int, std::vector<sf::Vector2f>> positions;
+	for (const auto& body : bodies)
+		if (body.getTornFrom() >= 0)
+			positions[body.getTornFrom()].push_back(body.getPosition());
+	for (auto& [id, pieces] : positions)
+	{
+		const auto [left, right] = std::minmax_element(pieces.begin(), pieces.end(), [](auto a, auto b) { return a.x < b.x; });
+		const auto [top, bottom] = std::minmax_element(pieces.begin(), pieces.end(), [](auto a, auto b) { return a.y < b.y; });
+		TornBody& torn = tornBodies[id];
+		torn.alongY = bottom->y - top->y > right->x - left->x;
+		if (torn.alongY)
+			for (auto& piece : pieces)
+				std::swap(piece.x, piece.y);
+		std::sort(pieces.begin(), pieces.end(), [](auto a, auto b) { return a.x < b.x; });
+		for (const auto piece : pieces)
+		{
+			torn.along.push_back(piece.x);
+			torn.across.push_back(piece.y);
+		}
+	}
+}
+
+// The pieces of a torn body start on top of each other. They share their glow, so that together
+// they look like the body they were, and get their own as they move apart.
+double BodyRenderer::glowShare(int tornFrom, sf::Vector2f position, double reach) const
+{
+	const TornBody& torn = tornBodies.at(tornFrom);
+	if (torn.alongY)
+		std::swap(position.x, position.y);
+	// Every piece within reach counts, the closer the more: the piece itself as 1.
+	const auto r = static_cast<float>(reach);
+	const auto first = std::lower_bound(torn.along.begin(), torn.along.end(), position.x - r) - torn.along.begin();
+	const auto last = std::upper_bound(torn.along.begin() + first, torn.along.end(), position.x + r) - torn.along.begin();
+	// Four at a time: a body can break into a thousand pieces.
+	const __m128 x = _mm_set1_ps(position.x), y = _mm_set1_ps(position.y), perReach = _mm_set1_ps(1.0f / r);
+	__m128 sums = _mm_setzero_ps();
+	auto i = first;
+	for (; i + 4 <= last; i += 4)
+	{
+		const __m128 dx = _mm_sub_ps(_mm_loadu_ps(&torn.along[i]), x), dy = _mm_sub_ps(_mm_loadu_ps(&torn.across[i]), y);
+		const __m128 distance = _mm_sqrt_ps(_mm_add_ps(_mm_mul_ps(dx, dx), _mm_mul_ps(dy, dy)));
+		sums = _mm_add_ps(sums, _mm_max_ps(_mm_setzero_ps(), _mm_sub_ps(_mm_set1_ps(1.0f), _mm_mul_ps(distance, perReach))));
+	}
+	float parts[4];
+	_mm_storeu_ps(parts, sums);
+	double sharing = static_cast<double>(parts[0]) + parts[1] + parts[2] + parts[3];
+	for (; i < last; ++i)
+		sharing += std::max(0.0f, 1.0f - std::hypot(torn.along[i] - position.x, torn.across[i] - position.y) / r);
+	return std::pow(std::max(sharing, 1.0), -0.6); // not -1: their glow is smaller than that of the whole body
+}
+
 void BodyRenderer::addWorld(const CelestialBody& body)
 {
 	ShapeBatch::Place place = placeOf(body);
@@ -154,7 +209,10 @@ void BodyRenderer::addWorld(const CelestialBody& body)
 	const float detail = static_cast<float>(radius) / shapes.pixelSize();
 	const sf::Color color = surfaceColor(body);
 
-	shapes.addShine(place, body.getTemp(), radius, heat_color(body.getTemp()));
+	ShapeBatch::GlowShare share;
+	if (body.getTornFrom() >= 0)
+		share = [this, &body, &place](double reach) { return glowShare(body.getTornFrom(), place.position, reach); };
+	shapes.addShine(place, body.getTemp(), radius, heat_color(body.getTemp()), 1.0, share);
 
 	if (body.getType() == TERRESTRIAL && body.getCurrentAtmosphere() > 0.0)
 	{
@@ -325,6 +383,7 @@ void BodyRenderer::draw(sf::RenderTarget& target, const std::vector<CelestialBod
 {
 	shapes.begin(target);
 	findLights(bodies);
+	findPieces(bodies);
 	for (const auto& body : bodies)
 	{
 		switch (body.getType())

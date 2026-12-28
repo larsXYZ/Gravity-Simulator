@@ -9,7 +9,6 @@ Order: gfx-effects + play-fixes -> the list of the final update, top to bottom.
 === v1.5, ROUND 2 (after the split) =============================================
 
 === v1.5, ROUND 3 ===============================================================
-[IN_PROGRESS] breakup-gap   No gap between the streams and the debris when a body bursts -> roche-fixes.md
 
 === v1.5, THE FINAL UPDATE: EVERYTHING BELOW, IN THIS ORDER (user, 2026-12-28) ==
 One step at a time: the user plays and checks each step before the next one starts
@@ -28,6 +27,7 @@ One step at a time: the user plays and checks each step before the next one star
 [DESIGN]      temp-model    Holistic layered temperature model (core/surface/climate, no floor; companion to remnant-hz) -> temperature-model.md
 
 === DONE ========================================================================
+[DONE]        breakup-gap   A bursting body, its pieces, dust and streams are one torn shape -> roche-fixes.md
 [DONE]        gfx-effects   Black holes, supernovae, one trail system -> graphics-effects.md
 [DONE]        play-fixes    Hotkeys, Auto Bound off by default, danger areas of all bodies while placing -> play-test-fixes.md
 [DONE]        roche-fixes   The Roche limit no longer jumps while a body sheds; stretching is smooth and saved -> roche-fixes.md
