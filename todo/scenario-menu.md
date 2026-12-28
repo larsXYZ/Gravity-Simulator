@@ -63,3 +63,5 @@ User request (2026-12-28):
 - [ ] No enlarged drawing of bodies anywhere, and its code is gone
 - [ ] The Sun is a yellow star in colour and in Object Info, through data only
 - [ ] The solar system is still stable, habitable and good to look at without enlarging
+
+The user chose version A of the solar system (heat on, small planets) and approved it ("I like option A").

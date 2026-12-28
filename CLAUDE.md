@@ -3,7 +3,7 @@
 ## Workflow Preferences
 
 - Use subagents (Agent tool) for feature work that splits into independent tasks from `todo/`, running side by side. How: `todo/README.md`. Give each its own build folder (`python tests/run.py --build --build-dir build_<task>`) and files that no other agent edits. The main agent reviews, runs the full tests and commits; subagents do not commit.
-- For searching, reading and small edits, direct tool calls are faster than a subagent.
+- The main agent is a manager (user, 2026-12-28: "any task you do you do via subagent"): it plans, briefs, reviews, asks the user, merges and commits, and keeps `todo/` up to date. All other work goes to subagents, also small fixes, tests and measurements. Subagents do their own searching and reading directly and start no subagents.
 - **Do not change the underlying simulation unless the user explicitly asked for that change**: no rule, rate, constant or behaviour, not even as a side effect of another task. A scenario is tuned through its own data. If a change to the simulation seems useful or unavoidable, ask first. Fixing a clear bug in it is fine; tell the user what plays out differently.
 - **Do not add anything the player can see or notice that the user did not ask for** (features, labels, changed sizes, defaults, hotkeys, texts), also not as a solution to a problem within a task. Stop at what was asked, describe the idea, and ask first. Subagents report it to the manager, who asks the user; the manager does not merge it before the user has said yes.
 - Work is managed in `todo/`: one file per task, state on `todo/workboard.txt`. Update both when starting and finishing a task, and tick its "Done when" list only for things you have checked.
