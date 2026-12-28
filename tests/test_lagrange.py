@@ -80,18 +80,20 @@ def test_pair_follows_the_selection(scene):
     assert scene.lagrange() is None, "no partner left"
 
 
-def test_moon_is_paired_with_its_planet(scene):
-    """Also where the star pulls the moon harder than the planet does."""
+def test_the_strongest_pull_decides(scene):
+    """Also for a moon that the star pulls harder than its planet does, and before the first update."""
     planet = scene.add_orbiting(scene.star, 600, 1)
     moon = scene.add_orbiting(planet, 22, 0.01)
-    scene.step(1)
-    assert scene.object(moon)["attractor"] == scene.star
     scene.cmd("CAM TO 600 0 200 0")
+    scene.flush()
     scene.select(moon)
-    pair = scene.lagrange()
-    assert (pair["primary"], pair["secondary"]) == (planet, moon)
+    for _ in range(2):
+        pair = scene.lagrange()
+        assert (pair["primary"], pair["secondary"]) == (scene.star, moon)
+        scene.step(1)
+        assert scene.object(moon)["attractor"] == scene.star
     rows = {w["text"]: scene.ui_get(n.replace("label", "value")) for n, w in scene.ui().items() if n.startswith("object_info_label")}
-    assert int(rows["Distance"]) in (21, 22), "Object Info shows the same pair"
+    assert int(rows["Distance"]) in (621, 622), "Object Info shows the same pair"
 
 
 def test_the_layer_only_looks(sim):

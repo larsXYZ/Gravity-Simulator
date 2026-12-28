@@ -8,7 +8,7 @@
 #include "src/space.h"
 #include "src/input.h"
 #include "src/lagrange.h"
-#include "src/orbit_partner.h"
+#include "src/object_info.h"
 #include "src/orbit_path.h"
 #include "src/test_mode.h"
 #include "src/udp_server.h"
@@ -269,27 +269,23 @@ static void lagrangePointsFadeWhenWrong()
 	check(lagrange::points(a, a)[0].confidence == 0.0, "two bodies in the same place");
 }
 
-static void moonsBelongToTheirPlanet()
+static void partnerIsTheStrongestPull()
 {
-	auto body = [](int id, double mass, double x, double y, double yv) {
-		Planet p(mass, x, y, 0, yv);
+	auto body = [](int id, double mass, double x) {
+		Planet p(mass, x, 0);
 		p.giveID(id);
 		return p;
 	};
-	const double planetSpeed = std::sqrt(G * 1000 / 600);
-	const double moonSpeed = std::sqrt(G / 22);
-	std::vector<Planet> planets{ body(1, 1000, 0, 0, 0), body(2, 1, 600, 0, planetSpeed), body(3, 0.01, 622, 0, planetSpeed + moonSpeed) };
-	auto partner = [&](int index) { return findOrbitPartner(planets, planets[index]); };
-	check(1.0 / (22 * 22) < 1000.0 / (622 * 622), "the star pulls this moon harder than its planet");
-	check(partner(2) == 2, "moon goes with its planet");
-	check(partner(1) == 1, "planet goes with the star, not its moon");
+	std::vector<Planet> planets{ body(1, 1000, 0), body(2, 1, 600), body(3, 0.01, 622) };
+	auto partner = [&](int index) { return findStrongestAttractor(planets, planets[index]); };
+	check(partner(2) == 1, "a moon goes with the star where the star pulls harder");
+	planets[2] = body(3, 0.01, 610);
+	check(partner(2) == 2, "a moon closer to its planet goes with the planet");
+	check(partner(1) == 1, "planet goes with the star");
 	check(partner(0) == 2, "star goes with the planet that pulls it most");
-	planets[2] = body(3, 0.01, 622, 0, planetSpeed + 3 * moonSpeed);
-	check(partner(2) == 1, "a body that only flies past the planet goes with the star");
-	planets[2] = body(3, 0.01, 635, 0, planetSpeed);
-	check(partner(2) == 1, "outside the reach of the planet");
-	planets[2].markForRemoval();
-	planets.pop_back(); planets.pop_back();
+	planets[1].markForRemoval();
+	check(partner(0) == 3, "not with a body that is gone");
+	planets.resize(1, planets[0]);
 	check(partner(0) == -1, "alone");
 }
 
@@ -434,7 +430,7 @@ int main()
 	nothingPullsAtLagrangePoints();
 	lagrangePointsMatchKnownValues();
 	lagrangePointsFadeWhenWrong();
-	moonsBelongToTheirPlanet();
+	partnerIsTheStrongestPull();
 	partnerDoesNotFlicker();
 	orbitPathsMatchKnownShapes();
 	orbitPathGoesThroughTheBody();

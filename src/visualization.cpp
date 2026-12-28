@@ -1101,28 +1101,22 @@ namespace
 			if (!target || !partner) return;
 
 			const Vec2d at(target->getPosition()), other(partner->getPosition());
-			const double targetShare = target->getMass() / (target->getMass() + partner->getMass());
-			const Vec2d center = other + (at - other) * targetShare; // both turn around it
+			const double total = target->getMass() + partner->getMass();
+			const double share = partner->getMass() / total; // of the distance, up to the common centre
+			const Vec2d center = at + (other - at) * share;
 
 			const PixelView toPixels(ctx.scene);
+			const Vec2d fromCenter = toPixels(center) - toPixels.screen * 0.5;
+			const double reach = (std::hypot(fromCenter.x, fromCenter.y) + std::hypot(toPixels.screen.x, toPixels.screen.y))
+				/ toPixels.pixelsPerUnit / share;
+			const OrbitPath path = orbitPath(at - other, Vec2d(target->getVelocity() - partner->getVelocity()), total, reach);
+			if (path.size == 0.0) return;
+			// A tiny path would be a dot.
+			const float alpha = path.closed ? 170.0f * fade(static_cast<float>(path.size * share * toPixels.pixelsPerUnit), 3.0f, 10.0f) : 170.0f;
+
 			sf::VertexArray lines(sf::PrimitiveType::Triangles);
-			const auto append = [&](double share, float alpha) {
-				if (share == 0.0) return;
-				const Vec2d fromCenter = toPixels(center) - toPixels.screen * 0.5;
-				const double reach = (std::hypot(fromCenter.x, fromCenter.y) + std::hypot(toPixels.screen.x, toPixels.screen.y))
-					/ toPixels.pixelsPerUnit / std::abs(share);
-				const OrbitPath path = orbitPath(at - other, Vec2d(target->getVelocity() - partner->getVelocity()),
-					target->getMass() + partner->getMass(), reach);
-				// A light body hardly moves the other one.
-				alpha *= fade(static_cast<float>(std::abs(share)), 0.02f, 0.1f);
-				if (path.closed) // from far away it would be a dot
-					alpha *= fade(static_cast<float>(path.size * std::abs(share) * toPixels.pixelsPerUnit), 3.0f, 10.0f);
-				if (path.size == 0.0 || alpha < 1.0f) return;
-				appendCurve(lines, [&](double t) { return toPixels(center + path.at(t) * share); }, -path.end, path.end,
-					toPixels.screen, sf::Color(kColor.r, kColor.g, kColor.b, static_cast<sf::Uint8>(alpha)));
-			};
-			append(-targetShare, 80.0f);
-			append(1.0 - targetShare, 170.0f);
+			appendCurve(lines, [&](double t) { return toPixels(center + path.at(t) * share); }, -path.end, path.end,
+				toPixels.screen, sf::Color(kColor.r, kColor.g, kColor.b, static_cast<sf::Uint8>(alpha)));
 			drawPixels(ctx.scene, lines);
 		}
 
@@ -1131,6 +1125,11 @@ namespace
 	};
 
 	// --- layer: Roche limit of the pair in Object Info ----------------------
+
+	sf::Color dangerColor(const CelestialBody& heavy)
+	{
+		return heavy.isMagnetar() ? sf::Color(190, 110, 255) : sf::Color(255, 140, 0);
+	}
 
 	class RocheLayer final : public IVisualizationLayer
 	{
@@ -1142,14 +1141,73 @@ namespace
 
 		void update(const LayerContext&) override {}
 
-		void drawOverlay(const LayerContext& ctx) override
+		// Under the bodies.
+		void drawScene(const LayerContext& ctx) override
 		{
 			const Planet* target = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().get_target_id());
 			const Planet* partner = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().getPartnerId());
 			if (!target || !partner) return;
 			// Whichever was selected. At most one of the two can tear the other.
-			drawTidalRings(ctx.window, *target, *partner, 160);
-			drawTidalRings(ctx.window, *partner, *target, 160);
+			drawDangerArea(ctx.scene, *target, *partner);
+			drawDangerArea(ctx.scene, *partner, *target);
+		}
+
+	private:
+		// Around the heavy body: where the victim would shed mass, and stronger where it would be torn apart.
+		static void drawDangerArea(sf::RenderTarget& target, const Planet& victim, const Planet& heavy)
+		{
+			const auto zones = RocheLimit::zonesFor(victim, heavy);
+			if (zones.breakup <= 0.0) return;
+			const PixelView toPixels(target);
+			const Vec2d center = toPixels(Vec2d(heavy.getPosition()));
+			const double breakup = zones.breakup * toPixels.pixelsPerUnit, shedding = zones.shedding * toPixels.pixelsPerUnit;
+			const sf::Color color = dangerColor(heavy);
+
+			sf::VertexArray shapes(sf::PrimitiveType::Triangles);
+			// Lightly tinted and hatched, crosswise where it is torn apart.
+			appendDisc(shapes, center, shedding, sf::Color(color.r, color.g, color.b, 12));
+			appendDisc(shapes, center, breakup, sf::Color(color.r, color.g, color.b, 29));
+			appendHatching(shapes, center, shedding, toPixels.screen, 1, color);
+			appendHatching(shapes, center, breakup, toPixels.screen, -1, color);
+			drawPixels(target, shapes);
+		}
+
+		// The edge fades over one pixel, so that it is smooth.
+		static void appendDisc(sf::VertexArray& triangles, Vec2d center, double radius, sf::Color color)
+		{
+			const sf::Color clear(color.r, color.g, color.b, 0);
+			const int corners = std::clamp(static_cast<int>(8 * std::sqrt(radius)), 24, 20000);
+			const auto corner = [&](int i, double r) {
+				const double angle = 2 * PI * i / corners;
+				return sf::Vector2f(center + Vec2d(std::cos(angle), std::sin(angle)) * r);
+			};
+			const double inner = std::max(radius - 0.5, 0.0), outer = radius + 0.5;
+			for (int i = 0; i < corners; ++i)
+				for (const auto& [place, c] : { std::pair{ sf::Vector2f(center), color }, { corner(i, inner), color }, { corner(i + 1, inner), color },
+					{ corner(i, inner), color }, { corner(i, outer), clear }, { corner(i + 1, outer), clear },
+					{ corner(i, inner), color }, { corner(i + 1, outer), clear }, { corner(i + 1, inner), color } })
+					triangles.append(sf::Vertex(place, c));
+		}
+
+		// Slanted lines inside a circle.
+		static void appendHatching(sf::VertexArray& triangles, Vec2d center, double radius, Vec2d screen, int slant, sf::Color color)
+		{
+			constexpr double gap = 9.0;
+			color.a = 60;
+			const Vec2d along = Vec2d(1, slant) / std::sqrt(2.0), across(-along.y, along.x);
+			const Vec2d middle = screen * 0.5 - center;
+			const double view = std::hypot(screen.x, screen.y) / 2;
+			const double there = middle.x * across.x + middle.y * across.y, here = middle.x * along.x + middle.y * along.y;
+			const int first = static_cast<int>(std::ceil(std::max(-radius, there - view) / gap));
+			const int last = static_cast<int>(std::floor(std::min(radius, there + view) / gap));
+			for (int i = first; i <= last; ++i)
+			{
+				const double off = i * gap, half = std::sqrt(radius * radius - off * off);
+				const double from = std::max(-half, here - view), to = std::min(half, here + view);
+				if (from < to)
+					appendSoftLine(triangles, sf::Vector2f(center + across * off + along * from),
+						sf::Vector2f(center + across * off + along * to), 1.0f, color);
+			}
 		}
 	};
 
@@ -1245,11 +1303,12 @@ void drawTidalRings(sf::RenderTarget& target, const CelestialBody& victim, const
 	const auto zones = RocheLimit::zonesFor(victim, heavy);
 	const PixelView toPixels(target);
 	const Vec2d center = toPixels(Vec2d(heavy.getPosition()));
+	const sf::Color color = dangerColor(heavy);
 	sf::VertexArray lines(sf::PrimitiveType::Triangles);
 	const auto append_ring = [&](double radius, sf::Uint8 ring_alpha) {
 		const double pixels = radius * toPixels.pixelsPerUnit;
 		appendCurve(lines, [&](double t) { return center + Vec2d(std::cos(t), std::sin(t)) * pixels; }, 0.0, 2 * PI,
-			toPixels.screen, heavy.isMagnetar() ? sf::Color(190, 110, 255, ring_alpha) : sf::Color(255, 140, 0, ring_alpha));
+			toPixels.screen, sf::Color(color.r, color.g, color.b, ring_alpha));
 	};
 	if (zones.breakup > 0.0)
 		append_ring(zones.breakup, alpha);

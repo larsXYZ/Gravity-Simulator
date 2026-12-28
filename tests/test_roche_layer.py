@@ -1,4 +1,4 @@
-"""The Roche limit layer: its rings are where shedding and breakup really start, and when it is drawn."""
+"""The Roche limit layer: the danger area ends where shedding and breakup really start, and when it is drawn."""
 import math
 
 import pytest
@@ -6,6 +6,7 @@ import pytest
 from sim import Sim
 
 Image = pytest.importorskip("PIL.Image")
+ImageChops = pytest.importorskip("PIL.ImageChops")
 
 
 @pytest.fixture
@@ -23,53 +24,84 @@ def show(sim, heavy, selected, width=640):
     sim.select(selected)
 
 
-def rings(sim, tmp_path, heavy):
-    """Radii of the orange or purple rings around a body, from the picture."""
-    sim.cmd("SET gui 0")
-    sim.cmd("SET bloom 0")
+def picture(sim, tmp_path):
+    sim.batch(["SET gui 0", "SET bloom 0"])
     sim.flush()
     image = Image.open(sim.shot(tmp_path / "shot.png")).convert("RGB")
     sim.batch(["SET gui 1", "SET bloom 1"])
-    o = sim.object(heavy)
-    x, y = sim.world_to_window(o["x"], o["y"])
-    unit = float(sim.cmd("CAM").split()[2]) / image.width
+    return image
 
-    def strength(pixel):
-        r, g, b = image.getpixel((x, y - pixel))
-        return max(r - b, min(r, b) - g)
-    first = math.ceil(o["radius"] / unit) + 2
-    levels = [strength(p) for p in range(y)]
+
+def middle(sim, heavy):
+    """A body in the picture, and the size of a pixel."""
+    o = sim.object(heavy)
+    return *sim.world_to_window(o["x"], o["y"]), float(sim.cmd("CAM").split()[2]) / sim.width
+
+
+def what_the_layer_adds(sim, tmp_path):
+    """The difference to a picture without the layer: nothing of the bodies, their glow and the lines of the selection."""
+    shown = sim.cmd("GET layer_roche")
+    now = picture(sim, tmp_path)
+    sim.cmd("SET layer_roche 0")
+    without = picture(sim, tmp_path)
+    sim.cmd(f"SET layer_roche {shown}")
+    return ImageChops.subtract(now, without)
+
+
+def profile(added, x, y):
+    """Its colour at every distance in pixels, averaged all around, which evens out the hatching."""
+    pixels = added.load()
+    angles = [math.radians(d / 2) for d in range(720)]
+    return [[sum(c) / 720 for c in zip(*(pixels[round(x + p * math.sin(a)), round(y - p * math.cos(a))] for a in angles))]
+            for p in range(min(y, added.height - y) - 1)]
+
+
+def edges(sim, tmp_path, heavy):
+    """Radii where the danger area around a body gets weaker at once, from the picture."""
+    x, y, unit = middle(sim, heavy)
+    levels = [max(c) for c in profile(what_the_layer_adds(sim, tmp_path), x, y)]
+    # The 9 pixels before and after: the gap of the hatching, whose ripple is strong close to the centre.
+    drops = [sum(levels[p - 9:p]) / 9 - sum(levels[p + 1:p + 10]) / 9 if 9 <= p < len(levels) - 9 else 0 for p in range(len(levels))]
+    found = [p for p in range(len(drops)) if drops[p] > 8 and drops[p] == max(drops[max(p - 6, 0):p + 7])]
+    return [p * unit for p in found]
+
+
+def rings(sim, tmp_path, heavy):
+    """Radii of the orange rings of the placement preview, from the picture."""
+    x, y, unit = middle(sim, heavy)
+    image = picture(sim, tmp_path)
+    levels = [r - b for r, g, b in (image.getpixel((x, y - p)) for p in range(y))]
     found = []
-    for p in range(first + 2, y - 2):
+    for p in range(math.ceil(sim.object(heavy)["radius"] / unit) + 4, len(levels) - 2):
         if levels[p] == max(levels[p - 2:p + 3]) and levels[p] > max(levels[p - 2], levels[p + 2]) + 12:
             if not found or p * unit - found[-1] > 3 * unit:
                 found.append(p * unit)
     return found
 
 
-def test_shedding_and_breakup_start_at_the_rings(scene, tmp_path):
+def test_shedding_and_breakup_start_at_the_edges(scene, tmp_path):
     star = scene.add(0, 0, 0, 0, 1000, "STAR")
     planet = scene.add(150, 0, -0.5, 0.02, 40)
     show(scene, star, planet)
-    breakup, shedding = rings(scene, tmp_path, star)
+    breakup, shedding = edges(scene, tmp_path, star)
 
     def distance():
         a, b = scene.object(star), scene.object(planet)
         return math.hypot(a["x"] - b["x"], a["y"] - b["y"])
-    for kind, ring in (("SHEDDING", shedding), ("BREAKUP", breakup)):
+    for kind, edge in (("SHEDDING", shedding), ("BREAKUP", breakup)):
         while not scene.history(kind):
             before = distance()
             scene.step(1)
-        assert before == pytest.approx(ring, abs=1.5), kind
+        assert before == pytest.approx(edge, abs=1.5), kind
 
 
 def test_magnetar(scene, tmp_path):
     magnetar = scene.add(0, 0, 0, 0, 1500, "NEUTRONSTAR", "MAGNETAR")
     planet = scene.add(0, 300, 0, 0, 40)
     show(scene, magnetar, planet, 1280)
-    (ring,) = rings(scene, tmp_path, magnetar)
+    (edge,) = edges(scene, tmp_path, magnetar)
     radii = scene.object(magnetar)["radius"] + scene.object(planet)["radius"]
-    assert ring == pytest.approx(10 * radii, abs=1.5)
+    assert edge == pytest.approx(10 * radii, abs=1.5)
 
 
 @pytest.mark.parametrize("heavy, victim, seen", [
@@ -79,37 +111,60 @@ def test_magnetar(scene, tmp_path):
     ((1000, "STAR"), (900, "STAR"), 0),  # these merge
     ((1000, "STAR"), (100, "WHITEDWARF"), 0),
 ])
-def test_which_bodies_have_rings(scene, tmp_path, heavy, victim, seen):
+def test_which_bodies_have_a_danger_area(scene, tmp_path, heavy, victim, seen):
     a = scene.add(0, 0, 0, 0, *heavy)
     b = scene.add(900, 0, 0, 0, *victim)
     show(scene, a, b, 2600)
-    assert len(rings(scene, tmp_path, a)) == seen
+    assert len(edges(scene, tmp_path, a)) == seen
 
 
 def test_the_pair_and_the_selection(scene, tmp_path):
     star = scene.add(0, 0, 0, 0, 1000, "STAR")
     planet = scene.add(0, 170, 0, 0, 40)
     show(scene, star, planet)
-    both = rings(scene, tmp_path, star)
+    both = edges(scene, tmp_path, star)
     assert len(both) == 2
     scene.cmd("SET layer_roche 0")
-    assert not rings(scene, tmp_path, star), "Object Info alone does not draw them"
+    assert not edges(scene, tmp_path, star), "Object Info alone does not draw it"
     scene.cmd("SET layer_roche 1")
     scene.select(star)
-    assert rings(scene, tmp_path, star) == both, "the same pair, whichever is selected"
+    assert edges(scene, tmp_path, star) == both, "the same pair, whichever is selected"
     scene.ui_close("object_info")
-    assert not rings(scene, tmp_path, star), "gone with the panel"
+    assert not edges(scene, tmp_path, star), "gone with the panel"
     assert scene.cmd("GET layer_roche") == "1", "the layer stays on"
 
 
-def test_the_ring_is_one_pixel_wide_at_every_zoom(scene, tmp_path):
+def test_the_area_has_sharp_edges_at_every_zoom(scene, tmp_path):
     star = scene.add(0, 0, 0, 0, 1000, "STAR")
     planet = scene.add(0, 170, 0, 0, 40)
     for width in (640, 1280, 2000):
         show(scene, star, planet, width)
-        breakup, shedding = rings(scene, tmp_path, star)
+        breakup, shedding = edges(scene, tmp_path, star)
         assert (breakup, shedding) == pytest.approx((70, 90), abs=2 * width / 1280)
         scene.ui_close("object_info")
+
+
+def test_the_area_is_filled_and_stronger_inside(scene, tmp_path):
+    """Orange and hatched, around a black hole down to its edge; the bodies stay in front of it."""
+    hole = scene.add(0, 0, 0, 0, 4000, "BLACKHOLE")
+    star = scene.add(900, 0, 0, 0, 900, "STAR")
+    show(scene, hole, star, 2600)
+    breakup, shedding = edges(scene, tmp_path, hole)
+    x, y, unit = middle(scene, hole)
+    added = what_the_layer_adds(scene, tmp_path)
+    colors = profile(added, x, y)
+    disc, breakup, shedding = (round(r / unit) for r in (scene.object(hole)["radius"], breakup, shedding))
+    torn, sheds = colors[disc + 5:breakup - 4], colors[breakup + 4:shedding - 4]
+    assert all(r > g > b for r, g, b in torn + sheds)
+    assert min(r for r, _, _ in sheds) > 12
+    assert min(r for r, _, _ in torn) > 1.5 * max(r for r, _, _ in sheds)
+    assert max(r for r, _, _ in torn) < 130, "calm"
+    assert max(max(c) for c in colors[shedding + 4:]) < 2, "nothing outside"
+    assert max(max(c) for c in colors[:disc - 2]) < 2, "the black hole stays dark"
+    for start, end in ((disc + 5, breakup - 4), (breakup + 4, shedding - 4)):
+        line = [added.getpixel((x, y - p))[0] for p in range(start, end)]
+        lines = sum(b > max(a, c) + 15 for a, b, c in zip(line, line[2:], line[4:]))
+        assert lines >= (end - start) // 26, "hatched"  # a line every 13 pixels
 
 
 def test_placing_an_object_shows_rings_without_the_layer(scene, tmp_path):

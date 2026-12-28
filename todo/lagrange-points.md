@@ -56,6 +56,7 @@ The points-based version was tried in a prototype: field of all bodies in the tu
 - Generated systems (16 of them) and the scene files: the planet pulls its moon 5 to 13 times harder than the star, so the pair was always right.
 - Hand-made moons of light planets (below about 1/1000 of the star, or far out): the star pulls harder and the moon still stays for 10 orbits or more. So this does happen.
 - Fixed in one place, `src/orbit_partner.h/.cpp`, used by Object Info (line, Roche ring, distance) and this layer: a body bound to a planet and within 0.6 of its Hill radius belongs to that planet. A new partner must stay stronger for half a second.
+- Removed again (user, 2026-12-28): "Use the strongest pull only." The partner is the body that pulls hardest, also for moons. The half second stays.
 
 ## Look (user, 2026-12-28)
 

@@ -56,17 +56,15 @@ def test_bodies_stay_on_the_line_drawn_at_the_start(scene, tmp_path, mass, speed
     seen = 0
     for _ in range(12):
         scene.step(1500)
-        for id, least in ((body, 80), (star, 25)):
-            o = scene.object(id)
-            x, y = scene.world_to_window(o["x"], o["y"])
-            if id == star and mass < 100 or not (0 < x < 1280 and 0 < y < 720)\
-                    or any(math.hypot(o["x"] - dx, o["y"] - dy) < reach for dx, dy, reach in discs):
-                continue
-            seen += 1
-            assert line(start, x, y) > least, f"{id} at {x}, {y}"
-            speed = math.hypot(o["xv"], o["yv"])
-            beside = [(round(x + side * o["yv"] / speed * 6), round(y - side * o["xv"] / speed * 6)) for side in (-1, 1)]
-            assert min(line(start, *place) for place in beside) < 20, "a thin line"
+        o = scene.object(body)
+        x, y = scene.world_to_window(o["x"], o["y"])
+        if not (0 < x < 1280 and 0 < y < 720) or any(math.hypot(o["x"] - dx, o["y"] - dy) < reach for dx, dy, reach in discs):
+            continue
+        seen += 1
+        assert line(start, x, y) > 80, f"at {x}, {y}"
+        speed = math.hypot(o["xv"], o["yv"])
+        beside = [(round(x + side * o["yv"] / speed * 6), round(y - side * o["xv"] / speed * 6)) for side in (-1, 1)]
+        assert min(line(start, *place) for place in beside) < 20, "a thin line"
     assert seen >= 3
 
 
@@ -102,6 +100,22 @@ def test_nothing_without_a_selection(scene, tmp_path):
     scene.select(body)
     scene.cmd("SET layer_orbit 0")
     assert line(picture(scene, tmp_path), *beside) < 20
+
+
+@pytest.mark.parametrize("mass", [900, 60])
+def test_only_the_selected_body_has_an_orbit(scene, tmp_path, mass):
+    star, body = pair(scene, mass, 500, 1)
+    scene.batch(["SET layer_orbit 1", "CAM TO 0 0 1900 0"])
+    scene.flush()
+    own = {star: 500 * mass / (1000 + mass), body: 500 * 1000 / (1000 + mass)}  # radius around (0, 0)
+    for selected, other in ((body, star), (star, body)):
+        scene.cmd("SET gui 1")
+        scene.select(selected)
+        image = picture(scene, tmp_path)
+        if mass == 900 or selected == body:  # the path of the heavy star is hidden behind it
+            assert line(image, *scene.world_to_window(0, -own[selected])) > 80
+        if mass == 900 or other == body:
+            assert line(image, *scene.world_to_window(0, -own[other])) < 20
 
 
 def test_a_moon_is_shown_around_its_planet(scene, tmp_path):

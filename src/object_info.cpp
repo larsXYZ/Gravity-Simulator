@@ -76,6 +76,52 @@ void ObjectInfo::activate(int new_target_id)
 	if (m_space) m_space->trail.clear();
 }
 
+int findStrongestAttractor(const std::vector<Planet>& planets, const Planet& target)
+{
+	int strongest = -1;
+	double strongestPull = 0.0;
+	for (const Planet& p : planets)
+	{
+		if (p.getId() == target.getId() || p.isMarkedForRemoval())
+			continue;
+		const double distance = p.getDist(target);
+		const double pull = p.getMass() / std::max(distance * distance, 0.01);
+		if (pull > strongestPull)
+		{
+			strongest = p.getId();
+			strongestPull = pull;
+		}
+	}
+	return strongest;
+}
+
+void SteadyPartner::update(int strongest, bool currentExists, double seconds)
+{
+	if (!currentExists || strongest == -1)
+	{
+		current = strongest;
+		rival = -1;
+		return;
+	}
+	if (strongest == current)
+	{
+		rival = -1;
+		return;
+	}
+	if (strongest != rival)
+	{
+		rival = strongest;
+		rivalSeconds = 0.0;
+		return;
+	}
+	rivalSeconds += seconds;
+	if (rivalSeconds >= SWITCH_SECONDS)
+	{
+		current = rival;
+		rival = -1;
+	}
+}
+
 void ObjectInfo::updatePartner(Space& space)
 {
 	const double seconds = m_partnerClock.restart().asSeconds();
@@ -85,7 +131,7 @@ void ObjectInfo::updatePartner(Space& space)
 		m_partner.clear();
 		return;
 	}
-	m_partner.update(findOrbitPartner(space.getPlanets(), *target),
+	m_partner.update(findStrongestAttractor(space.getPlanets(), *target),
 		space.findPlanetPtr(m_partner.get()) != nullptr, seconds);
 }
 

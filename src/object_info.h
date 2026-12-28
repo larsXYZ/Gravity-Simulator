@@ -8,10 +8,30 @@
 #include <optional>
 #include <vector>
 #include "lagrange.h"
-#include "orbit_partner.h"
+#include "sim_objects/celestial_body.h"
 
 class Space;
-class CelestialBody;
+
+// The body that pulls `target` hardest, or -1. The same as its strongest attractor in the
+// simulation, which is only known after an update.
+int findStrongestAttractor(const std::vector<Planet>& planets, const Planet& target);
+
+// Keeps showing the same partner while two are about equally strong.
+class SteadyPartner
+{
+public:
+	static constexpr double SWITCH_SECONDS = 0.5;
+
+	int get() const { return current; }
+	void clear() { current = rival = -1; }
+	// `strongest` is the best partner now, `seconds` the time since the last call.
+	void update(int strongest, bool currentExists, double seconds);
+
+private:
+	int current{ -1 };
+	int rival{ -1 };
+	double rivalSeconds{ 0.0 };
+};
 
 struct LagrangePair
 {
@@ -72,7 +92,7 @@ public:
 
 	bool is_active() const;
 	int get_target_id() const { return target_id; }
-	// The other body of the pair: its line, distance, orbit, Roche rings and Lagrange points.
+	// The other body of the pair: its line, distance, orbit, Roche limit and Lagrange points.
 	int getPartnerId() const { return m_partner.get(); }
 	void updatePartner(Space& space);
 	// Nothing without a selected body or a partner.
