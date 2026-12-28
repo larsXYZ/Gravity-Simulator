@@ -2,7 +2,7 @@ GRAVITY SIMULATOR - WORKBOARD (local Azure DevOps-style backlog)
 Branch: feature/v1.5        Last updated: 2026-12-28
 States: IN_PROGRESS | READY_NEXT | PLANNED | REQUESTED | DESIGN | DONE | BLOCKED
 Each line links to a detailed PBI file in this folder.
-Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-effects, ui-look -> release checks.
+Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-effects -> release checks.
 
 === v1.5, ROUND 1 ===============================================================
 
@@ -14,7 +14,6 @@ Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-
 
 === v1.5, ROUND 3 ===============================================================
 [PLANNED]     gfx-effects   Black holes, supernovae, trails -> graphics-effects.md
-[PLANNED]     ui-look       Dark, flat, larger interface that scales with the window -> interface-look.md
 
 === PLANNED FOR v1.6 ============================================================
 [PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped (after roche) -> heat-effects.md
