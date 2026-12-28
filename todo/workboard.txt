@@ -13,12 +13,11 @@ Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-
 [IN_PROGRESS] roche-fixes   Roche limit jumps while a body sheds; stretching becomes smooth -> roche-fixes.md
 [IN_PROGRESS] play-fixes    Danger area while placing, lost hotkeys, Auto Bound off by default -> play-test-fixes.md
 
-=== v1.6 (branch feature/v1.6, after v1.5 is merged) ============================================================
+=== v1.5 IS THE FINAL UPDATE (user, 2026-12-28) ================================
+"i think I'll squeeze quite alot into 1.5 and call it the final update". Which of the tasks below come along: asked, not answered yet.
 [PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped (after roche) -> heat-effects.md
 [IN_PROGRESS] composition   Worlds and atmospheres made of ingredients: water, ice, gold and diamond worlds; collisions mix them -> planet-composition.md
 [DESIGN]      life-types    Kinds of life by kind of world, with rarities; after composition -> life-and-planets.md
-
-=== FUTURE: SYSTEMS AND CIVILIZATIONS AT WAR ====================================
 [PLANNED]     moving-systems Hold Ctrl while dragging H or G to give the system a speed -> moving-systems.md
 [DESIGN]      civ-tech      From single cells to interplanetary weapons: tech, government, population, living standard -> civ-tech-tree.md
 [DESIGN]      civ-battles   Civilizations fight each other, missiles to death rays -> civ-battles.md
