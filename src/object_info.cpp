@@ -60,6 +60,7 @@ bool ObjectInfo::is_active() const
 void ObjectInfo::deactivate()
 {
 	target_id = -1;
+	m_partner.clear();
 	if (m_space) m_space->trail.clear();
 	if (panel)
 		panel->setVisible(false);
@@ -69,9 +70,50 @@ void ObjectInfo::deactivate()
 
 void ObjectInfo::activate(int new_target_id)
 {
+	if (target_id != new_target_id)
+		m_partner.clear();
 	target_id = new_target_id;
 	// Switching focus starts a fresh trail for the new object.
 	if (m_space) m_space->trail.clear();
+}
+
+void ObjectInfo::updatePartner(Space& space)
+{
+	const double seconds = m_partnerClock.restart().asSeconds();
+	const Planet* target = space.findPlanetPtr(target_id);
+	if (!target || !space.config.gravity_enabled)
+	{
+		m_partner.clear();
+		return;
+	}
+	m_partner.update(findOrbitPartner(space.getPlanets(), *target),
+		space.findPlanetPtr(m_partner.get()) != nullptr, seconds);
+}
+
+std::optional<LagrangePair> ObjectInfo::lagrangePair(const Space& space) const
+{
+	const Planet* target = nullptr;
+	const Planet* partner = nullptr;
+	std::vector<lagrange::Body> others;
+	auto toBody = [](const Planet& p) {
+		return lagrange::Body{ p.getx(), p.gety(), p.getxv(), p.getyv(), p.getMass(), p.getRadius() };
+	};
+	for (const Planet& p : space.getPlanets())
+	{
+		if (p.getId() == target_id) target = &p;
+		else if (p.getId() == m_partner.get()) partner = &p;
+		else if (!p.isMarkedForRemoval()) others.push_back(toBody(p));
+	}
+	if (!target || !partner)
+		return std::nullopt;
+
+	// The id decides for equal masses, so that selecting the other one changes nothing.
+	const bool targetIsPrimary = target->getMass() != partner->getMass()
+		? target->getMass() > partner->getMass() : target->getId() < partner->getId();
+	const Planet& primary = targetIsPrimary ? *target : *partner;
+	const Planet& secondary = targetIsPrimary ? *partner : *target;
+	return LagrangePair{ primary.getId(), secondary.getId(), primary.getDist(secondary),
+		lagrange::points(toBody(primary), toBody(secondary), others) };
 }
 
 void ObjectInfo::set_visible(bool visible)
@@ -415,7 +457,7 @@ void ObjectInfo::update_info_text()
 	}
 	statRows.push_back({ "Temperature", Space::temperature_info_string(target->getTemp(), selected_temp_unit) });
 
-	Planet* target_parent = m_space->findPlanetPtr(target->getStrongestAttractorId());
+	Planet* target_parent = m_space->findPlanetPtr(m_partner.get());
 	if (target_parent)
 		statRows.push_back({ "Distance", std::to_string(static_cast<int>(std::hypot(target->getx() - target_parent->getx(),
 			target->gety() - target_parent->gety()))) });
@@ -598,7 +640,7 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 		space.drawCivConnections(window, *target, true);
 	}
 
-	Planet* target_parent = space.findPlanetPtr(target->getStrongestAttractorId());
+	Planet* target_parent = space.findPlanetPtr(m_partner.get());
 	if (target_parent)
 	{
 		sf::Vertex g[] =

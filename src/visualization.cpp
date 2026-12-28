@@ -9,6 +9,7 @@
 #include <deque>
 #include <iomanip>
 #include <sstream>
+#include <tuple>
 #include <unordered_set>
 
 namespace
@@ -1003,6 +1004,111 @@ namespace
 		int epoch_{ -1 };
 		bool dirty_{ false };
 	};
+
+	// --- layer: Lagrange points of the pair in Object Info ------------------
+
+	class LagrangeLayer final : public IVisualizationLayer
+	{
+	public:
+		LagrangeLayer() { fontLoaded_ = diag::loadAppFont(font_); }
+
+		const char* id() const override { return "layer_lagrange"; }
+		const char* displayName() const override { return "Lagrange points"; }
+		bool isEnabled(const SimConfig& c) const override { return c.layer_lagrange; }
+		void setEnabled(SimConfig& c, bool e) const override { c.layer_lagrange = e; }
+
+		void update(const LayerContext&) override {}
+
+		void drawOverlay(const LayerContext& ctx) override
+		{
+			const auto pair = ctx.space.getObjectInfo().lagrangePair(ctx.space);
+			if (!pair) return;
+
+			const sf::Vector2f screen(static_cast<float>(ctx.screenWidth), static_cast<float>(ctx.screenHeight));
+			const float pixelsPerUnit = screen.x / ctx.worldView.getSize().x;
+			const sf::Vector2f viewCorner = ctx.worldView.getCenter() - ctx.worldView.getSize() * 0.5f;
+
+			// Seen from far away the five would pile up on the pair.
+			const float pairFade = fade(static_cast<float>(pair->distance) * pixelsPerUnit, 30.0f, 70.0f);
+
+			sf::VertexArray shapes(sf::PrimitiveType::Triangles);
+			std::vector<sf::Text> labels;
+			for (int i = 0; i < 5; ++i)
+			{
+				const lagrange::Point& p = pair->points[i];
+				const float room = fade(static_cast<float>(p.clearance) * pixelsPerUnit, 3.0f, 9.0f);
+				const float strength = pairFade * room * static_cast<float>(p.confidence);
+				if (strength < 0.02f) continue;
+
+				const sf::Vector2f at = (sf::Vector2f(static_cast<float>(p.x), static_cast<float>(p.y)) - viewCorner) * pixelsPerUnit;
+				if (at.x < -40.0f || at.y < -40.0f || at.x > screen.x + 40.0f || at.y > screen.y + 40.0f) continue;
+
+				const auto alpha = [strength](float full) { return static_cast<sf::Uint8>(full * strength); };
+				const sf::Color color(kColor.r, kColor.g, kColor.b, alpha(230.0f));
+				appendRing(shapes, at, 0.0f, 0.0f, kRadius + 5.0f, sf::Color(0, 0, 0, alpha(110.0f))); // keeps it readable on heatmaps
+				if (p.stable)
+					appendRing(shapes, at, 0.0f, kRadius - 0.5f, kRadius + 0.5f, color);
+				else
+					appendRing(shapes, at, kRadius - 1.3f, kRadius - 0.3f, kRadius + 0.8f, color);
+
+				if (!fontLoaded_) continue;
+				// Drawn at half size: stays sharp while it moves by parts of a pixel.
+				sf::Text label("L" + std::to_string(i + 1), font_, 2 * kTextSize);
+				label.setScale(0.5f, 0.5f);
+				label.setFillColor(sf::Color(kColor.r, kColor.g, kColor.b, alpha(200.0f)));
+				label.setOutlineColor(sf::Color(0, 0, 0, alpha(110.0f)));
+				label.setOutlineThickness(2.0f);
+				const sf::FloatRect box = label.getLocalBounds();
+				label.setOrigin(box.left + box.width * 0.5f, box.top + box.height * 0.5f);
+				label.setPosition(at + sf::Vector2f(static_cast<float>(p.labelX), static_cast<float>(p.labelY)) * kLabelDistance);
+				labels.push_back(label);
+			}
+
+			const sf::View previousView = ctx.window.getView();
+			ctx.window.setView(sf::View(sf::FloatRect(0.0f, 0.0f, screen.x, screen.y)));
+			ctx.window.draw(shapes);
+			for (const sf::Text& label : labels)
+				ctx.window.draw(label);
+			ctx.window.setView(previousView);
+		}
+
+	private:
+		// Screen pixels, whatever the zoom.
+		static constexpr float kRadius = 3.5f;
+		static constexpr float kLabelDistance = 15.0f;
+		static constexpr unsigned int kTextSize = 11;
+		inline static const sf::Color kColor{ 190, 215, 240 };
+
+		static float fade(float value, float from, float to)
+		{
+			return std::clamp((value - from) / (to - from), 0.0f, 1.0f);
+		}
+
+		// A soft-edged ring: clear at `inner` and `outer`, full colour at `middle`.
+		// With `inner` 0 a disc, full from the centre to `middle`.
+		static void appendRing(sf::VertexArray& out, sf::Vector2f center, float inner, float middle, float outer, sf::Color color)
+		{
+			const sf::Color clear(color.r, color.g, color.b, 0);
+			const sf::Color innerColor = inner > 0.0f ? clear : color;
+			constexpr int corners = 24;
+			for (int i = 0; i < corners; ++i)
+			{
+				const float a = 2.0f * static_cast<float>(PI) * i / corners;
+				const float b = 2.0f * static_cast<float>(PI) * (i + 1) / corners;
+				const sf::Vector2f u(std::cos(a), std::sin(a)), v(std::cos(b), std::sin(b));
+				auto band = [&](float r1, sf::Color c1, float r2, sf::Color c2) {
+					for (const auto& [direction, r, c] : { std::tuple{ u, r1, c1 }, { u, r2, c2 }, { v, r2, c2 },
+						{ u, r1, c1 }, { v, r2, c2 }, { v, r1, c1 } })
+						out.append(sf::Vertex(center + direction * r, c));
+				};
+				band(inner, innerColor, middle, color);
+				band(middle, color, outer, clear);
+			}
+		}
+
+		sf::Font font_;
+		bool fontLoaded_{ false };
+	};
 }
 
 // --- visualization grid sizing ----------------------------------------------
@@ -1171,6 +1277,7 @@ VisualizationManager::VisualizationManager()
 	addLayer(std::make_unique<LifeDrawingLayer>());
 	addLayer(std::make_unique<TrailsLayer>());
 	addLayer(std::make_unique<HabitabilityLayer>());
+	addLayer(std::make_unique<LagrangeLayer>());
 }
 
 void VisualizationManager::addLayer(std::unique_ptr<IVisualizationLayer> layer)

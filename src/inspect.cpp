@@ -113,6 +113,24 @@ std::string Space::objectJson(const Planet& p) const
 	return out.str();
 }
 
+std::string Space::lagrangeJson()
+{
+	object_info.updatePartner(*this);
+	const auto pair = object_info.lagrangePair(*this);
+	if (!pair)
+		return "NONE";
+	std::ostringstream out;
+	out << "{\"primary\":" << pair->primaryId << ",\"secondary\":" << pair->secondaryId << ",\"points\":[";
+	for (int i = 0; i < 5; ++i)
+	{
+		const lagrange::Point& p = pair->points[i];
+		out << (i ? "," : "") << "{\"name\":\"L" << i + 1 << "\",\"x\":" << num(p.x) << ",\"y\":" << num(p.y)
+			<< ",\"stable\":" << (p.stable ? "true" : "false") << ",\"confidence\":" << num(p.confidence) << "}";
+	}
+	out << "]}";
+	return out.str();
+}
+
 std::string Space::historyJson(int sinceIteration) const
 {
 	std::ostringstream out;

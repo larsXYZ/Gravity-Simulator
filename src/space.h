@@ -150,6 +150,7 @@ private:
 	tgui::CheckBox::Ptr lifeLayerCheckBox = tgui::CheckBox::create("Life");
 	tgui::CheckBox::Ptr trailsLayerCheckBox = tgui::CheckBox::create("Trails");
 	tgui::CheckBox::Ptr habitabilityLayerCheckBox = tgui::CheckBox::create("Habitability");
+	tgui::CheckBox::Ptr lagrangeLayerCheckBox = tgui::CheckBox::create("Lagrange points");
 	tgui::CheckBox::Ptr bloomCheckBox = tgui::CheckBox::create("Bloom");
 	tgui::Slider::Ptr vizDensitySlider = tgui::Slider::create();
 	tgui::Label::Ptr vizDensityLabel = tgui::Label::create();
@@ -251,6 +252,7 @@ public:
 	std::string metricsJson() const;
 	std::string objectJson(const Planet& p) const;
 	std::string historyJson(int sinceIteration) const;
+	std::string lagrangeJson();
 	void runSim(sf::Vector2i window_size, bool fullscreen, int udp_port = 0);
 	void drawPlanets(sf::RenderTarget &window);
 	void drawBlackHoleDiscs(sf::RenderTarget &window);
@@ -273,6 +275,7 @@ public:
 	bool auto_bound_active() const;
 	bool shipExists() const { return ship.isExist(); }
 	const std::vector<Planet>& getPlanets() const { return planets; }
+	const ObjectInfo& getObjectInfo() const { return object_info; }
 	void syncConfigToWidgets();
 	void refreshOptionLabels();
 	// Persistent Options-menu settings (%APPDATA%/Gravity-Simulator/options.json).

@@ -4,7 +4,7 @@
 
 - Use subagents (Agent tool) for feature work that splits into independent tasks from `todo/`, running side by side. How: `todo/README.md`. Give each its own build folder (`python tests/run.py --build --build-dir build_<task>`) and files that no other agent edits. The main agent reviews, runs the full tests and commits; subagents do not commit.
 - For searching, reading and small edits, direct tool calls are faster than a subagent.
-- **Do not change the underlying simulation unless the user explicitly asked for that change**: no rule, rate, constant or behaviour, not even as a side effect of another task. A scenario is tuned through its own data. If a change to the simulation seems useful or unavoidable, ask first. Report bugs in it before fixing them.
+- **Do not change the underlying simulation unless the user explicitly asked for that change**: no rule, rate, constant or behaviour, not even as a side effect of another task. A scenario is tuned through its own data. If a change to the simulation seems useful or unavoidable, ask first. Fixing a clear bug in it is fine; tell the user what plays out differently.
 - Work is managed in `todo/`: one file per task, state on `todo/workboard.txt`. Update both when starting and finishing a task, and tick its "Done when" list only for things you have checked.
 
 ## The loop
@@ -75,6 +75,7 @@ To show the user a running game instead: `Gravity-Simulator.exe --skip-launcher 
 | `tests/test_repeatable.py` | Same seed gives the same result, on any number of threads |
 | `tests/test_udp.py` | Commands, save files, leaving the user alone |
 | `tests/test_interface.py` | Every tool, option and panel, used with the mouse |
+| `tests/test_lagrange.py` | Lagrange points: light bodies staying there, the pair, the layer |
 | `tests/test_pictures.py` | `SHOT` and what is drawn |
 | `tests/benchmark.py` | Update and draw times on a Release build; `--compare OLD.exe` against another build. Run by hand after changes to the main loop, particles or drawing |
 | `tests/manual/` | `camera.py` (opens a window) and `focus.py` (takes over the mouse): run these only when the user is not using the PC |
@@ -86,6 +87,7 @@ To show the user a running game instead: `Gravity-Simulator.exe --skip-launcher 
 | PING | `PING` | `PONG` |
 | METRICS | `METRICS` | JSON: iteration, time, bodies, particles, mass, momentum, energy, invalid_bodies, fps, update_ms, draw_ms |
 | OBJECT | `OBJECT <id>` | JSON with everything about one body |
+| LAGRANGE | `LAGRANGE` | JSON: the pair in Object Info and its points L1..L5 (`x`, `y`, `stable`, `confidence` 0..1), or `NONE`; also with the layer off |
 | HISTORY | `HISTORY [since_iteration]` | JSON list of `COLLISION`, `BREAKUP`, `STAR_DEATH`, `WHITE_DWARF_COLLAPSE` since the last reset/load (max 5000) |
 | ERRORS | `ERRORS` | warnings and errors shown in Diagnostics, or `NONE` |
 | SHOT | `SHOT <path>` | saves the drawn window as an image, `OK <w> <h> <path>`; also works when hidden or covered |
@@ -149,7 +151,7 @@ Example: `ADD 0 0 0 0 100 WHITEDWARF`
 
 ### SET/GET keys
 
-`gravity`, `heat`, `bloom`, `gui`, `system_insight`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `layer_habitability`, `viz_density`, `temperature_unit`, `max_particles`, `show_console`
+`gravity`, `heat`, `bloom`, `gui`, `system_insight`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `layer_habitability`, `layer_lagrange`, `viz_density`, `temperature_unit`, `max_particles`, `show_console`
 
 Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
@@ -161,7 +163,7 @@ Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
 ### Persistent Options menu settings
 
-Options-menu choices are saved automatically whenever changed (widget callbacks, F2/F3/F4/F6/F8/F10 layer hotkeys, and UDP `SET` for option keys) to `%APPDATA%/Gravity-Simulator/options.json` and loaded on startup before the widgets are initialized. Persisted fields: `gravity_enabled`, `heat_enabled`, `bloom_enabled`, `autobound`, `fuel_burn_rate`, `temperature_unit`, `layer_gravity`, `layer_temperature`, `layer_gravity_vectors`, `layer_life`, `layer_trails`, `layer_habitability`, `viz_density`, `predictor_max_bodies`, `predictor_mass_ratio`, `predictor_corridor_factor`, `max_particles`, `show_console`. Session state (`paused`, `timestep`, `seed`, `gui`, `system_insight`, camera) is not persisted. Missing/corrupt/partial files fall back to defaults and out-of-range values are clamped; delete `options.json` to reset to defaults. Loading a save state (F7/`LOAD`) applies that scene's config for the session without rewriting `options.json`.
+Options-menu choices are saved automatically whenever changed (widget callbacks, F2/F3/F4/F6/F8/F10/F11 layer hotkeys, and UDP `SET` for option keys) to `%APPDATA%/Gravity-Simulator/options.json` and loaded on startup before the widgets are initialized. Persisted fields: `gravity_enabled`, `heat_enabled`, `bloom_enabled`, `autobound`, `fuel_burn_rate`, `temperature_unit`, `layer_gravity`, `layer_temperature`, `layer_gravity_vectors`, `layer_life`, `layer_trails`, `layer_habitability`, `layer_lagrange`, `viz_density`, `predictor_max_bodies`, `predictor_mass_ratio`, `predictor_corridor_factor`, `max_particles`, `show_console`. Session state (`paused`, `timestep`, `seed`, `gui`, `system_insight`, camera) is not persisted. Missing/corrupt/partial files fall back to defaults and out-of-range values are clamped; delete `options.json` to reset to defaults. Loading a save state (F7/`LOAD`) applies that scene's config for the session without rewriting `options.json`.
 
 Launcher window mode/resolution are remembered separately in `%APPDATA%/Gravity-Simulator/settings.txt` (written only by the launcher START button). `--skip-launcher` runs only read this file as a fallback for unspecified `--width`/`--height`/window-mode flags and never overwrite it.
 
@@ -186,10 +188,13 @@ The Options menu also has a `Max particles` slider (left column, under Temperatu
 - Life (`layer_life`, F4): life rings and civilization connection lines.
 - Trails (`layer_trails`, F8): long orbital trails for all bodies.
 - Habitability (`layer_habitability`, F10): spatial habitability heatmap for a hypothetical TERRESTRIAL planet showing the union/max envelope across all attainable atmospheres A in [0, maxAtmo] (0..600 kPa). Ambient equilibrium temperature T_eq from heat-emitting bodies is heated with the game's greenhouse formula T_body(A) = T_eq * (1 + greenHouseEffectMult*A); the supported-biomass formula (with both temperature and atmosphere comfort terms) is maximized analytically over A at each point (denominator is a convex quadratic in A, best A clamped to [0, maxAtmo], O(1) per sample) and log-compressed for visibility; inhospitable areas are transparent, fading into a translucent orange/yellow fringe and brighter green where strongly habitable.
+- Lagrange points (`layer_lagrange`, F11): L1 to L5 of the body in Object Info and its partner; nothing without a selection. Filled markers hold light bodies (L4/L5, heavy body over 25 times the other), hollow ones do not. They fade when the orbit is not circular or other bodies disturb. Maths in `src/lagrange.h/.cpp`.
+
+The partner (`src/orbit_partner.h/.cpp`, `ObjectInfo::getPartnerId()`) is the strongest attractor, except that a moon goes with its planet even where the star pulls harder. The line, Roche ring and distance in Object Info use the same partner; `attractor` in `OBJECT` is still the raw strongest pull.
 
 ### KEY names
 
-`P` (pause), `R` (reset), `N`, `O`, `A`, `D`, `C`, `G`, `S`, `Q`, `I`, `F`, `B`, `COMMA`, `PERIOD`, `F1` (toggle GUI), `F2` (gravity potential layer), `F3` (steady-state temp layer), `F4` (life drawing layer), `F5` (save state), `F6` (gravity vectors layer), `F7` (load state), `F8` (trails layer), `F9` (toggle System Insight panel), `F10` (habitability layer). All letters, `UP`, `DOWN`, `LEFT`, `RIGHT`, `SPACE`, `ENTER`, `ESCAPE`, `BACKSPACE`, `LCTRL`, `RCTRL`, `LSHIFT`, `RSHIFT` also work, mostly useful with `KEYDOWN`. `KEY` only does what happens on release; choosing a tool or changing the timestep needs `KEYDOWN`.
+`P` (pause), `R` (reset), `N`, `O`, `A`, `D`, `C`, `G`, `S`, `Q`, `I`, `F`, `B`, `COMMA`, `PERIOD`, `F1` (toggle GUI), `F2` (gravity potential layer), `F3` (steady-state temp layer), `F4` (life drawing layer), `F5` (save state), `F6` (gravity vectors layer), `F7` (load state), `F8` (trails layer), `F9` (toggle System Insight panel), `F10` (habitability layer), `F11` (Lagrange points). All letters, `UP`, `DOWN`, `LEFT`, `RIGHT`, `SPACE`, `ENTER`, `ESCAPE`, `BACKSPACE`, `LCTRL`, `RCTRL`, `LSHIFT`, `RSHIFT` also work, mostly useful with `KEYDOWN`. `KEY` only does what happens on release; choosing a tool or changing the timestep needs `KEYDOWN`.
 
 ### System Insight panel
 

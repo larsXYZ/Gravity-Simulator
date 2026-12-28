@@ -1,0 +1,194 @@
+"""Lagrange points: where light bodies stay, which pair is shown, and what is drawn."""
+import math
+import time
+
+import pytest
+
+from sim import G
+
+
+def distance(a, b):
+    return math.hypot(a["x"] - b["x"], a["y"] - b["y"])
+
+
+def select(sim, body):
+    """Click a body with the Info tool."""
+    o = sim.object(body)
+    sim.ui_set("tools", "Info (I)")
+    sim.click(*sim.world_to_window(o["x"], o["y"]))
+    sim.flush()
+    assert sim.ui_get("object_info_name") == o["name"]
+
+
+@pytest.fixture
+def scene(sim):
+    """A star with a planet 50 times lighter, the planet selected and the layer on."""
+    sim.star = sim.add(0, 0, 0, 0, 1000, "STAR")
+    sim.planet = sim.add_orbiting(sim.star, 300, 20)
+    sim.batch(["SET layer_lagrange 1", "CAM TO 0 0 1280 0"])
+    sim.flush()
+    select(sim, sim.planet)
+    yield sim
+    sim.cmd("SET gui 1")
+    if "options" in sim.ui():
+        sim.ui_close("options")
+
+
+def points(sim):
+    return {p["name"]: p for p in sim.lagrange()["points"]}
+
+
+def add_at(sim, name):
+    """A light body at a point, turning with the pair."""
+    star, planet, p = sim.object(sim.star), sim.object(sim.planet), points(sim)[name]
+    turning = math.sqrt(G * 1020 / distance(star, planet) ** 3)
+    cx, cy, cxv, cyv = ((star[k] * star["mass"] + planet[k] * planet["mass"]) / 1020 for k in ("x", "y", "xv", "yv"))
+    return sim.add(p["x"], p["y"], cxv - turning * (p["y"] - cy), cyv + turning * (p["x"] - cx), 0.001)
+
+
+ORBIT = int(2 * math.pi / math.sqrt(G * 1020 / 300 ** 3) / 10)  # updates at timestep 10
+
+
+def test_light_body_stays_at_l4_and_l5(scene):
+    scene.cmd("SET timestep 10")
+    bodies = {name: add_at(scene, name) for name in ("L4", "L5")}
+    for _ in range(24):
+        scene.step(ORBIT // 2)
+        for name, body in bodies.items():
+            assert distance(scene.object(body), points(scene)[name]) < 15, name
+
+
+def test_light_body_leaves_l1(scene):
+    scene.cmd("SET timestep 10")
+    body = add_at(scene, "L1")
+    scene.flush()
+    assert distance(scene.object(body), points(scene)["L1"]) < 0.1
+    gone = lambda sim: (body not in map(int, sim.cmd("LIST").split())
+                        or distance(sim.object(body), points(sim)["L1"]) > 60)
+    assert 0 < scene.step_until(gone, 5 * ORBIT)
+
+
+def test_pair_follows_the_selection(scene):
+    pair = scene.lagrange()
+    assert (pair["primary"], pair["secondary"]) == (scene.star, scene.planet)
+    select(scene, scene.star)
+    assert scene.lagrange() == pair, "the heavier body is the primary, whichever one is selected"
+
+    scene.ui_close("object_info")
+    assert scene.lagrange() is None
+    assert scene.cmd("GET layer_lagrange") == "1", "the layer stays on"
+    select(scene, scene.planet)
+    assert scene.lagrange() == pair
+
+    scene.cmd("SET gravity 0")
+    scene.flush()
+    assert scene.lagrange() is None
+    scene.cmd("SET gravity 1")
+    scene.cmd(f"REMOVE {scene.star}")
+    scene.flush()
+    assert scene.lagrange() is None, "no partner left"
+
+
+def test_moon_is_paired_with_its_planet(scene):
+    """Also where the star pulls the moon harder than the planet does."""
+    planet = scene.add_orbiting(scene.star, 600, 1)
+    moon = scene.add_orbiting(planet, 22, 0.01)
+    scene.step(1)
+    assert scene.object(moon)["attractor"] == scene.star
+    scene.cmd("CAM TO 600 0 200 0")
+    select(scene, moon)
+    pair = scene.lagrange()
+    assert (pair["primary"], pair["secondary"]) == (planet, moon)
+    rows = {w["text"]: scene.ui_get(n.replace("label", "value")) for n, w in scene.ui().items() if n.startswith("object_info_label")}
+    assert int(rows["Distance"]) in (21, 22), "Object Info shows the same pair"
+
+
+def test_the_layer_only_looks(sim):
+    """Selecting a moon and showing its points changes nothing in the simulation."""
+    results = []
+    for shown in (0, 1):
+        sim.reset(layer_lagrange=shown)
+        star = sim.add(0, 0, 0, 0, 1000, "STAR")
+        planet = sim.add_orbiting(star, 600, 1)
+        moon = sim.add_orbiting(planet, 22, 0.01)
+        sim.cmd("CAM TO 600 0 200 0")
+        if shown:
+            select(sim, moon)
+        sim.play(2000)
+        assert (sim.lagrange() is not None) == bool(shown)
+        keys = ("x", "y", "xv", "yv", "mass", "radius", "temp", "attractor")
+        results.append([[o[k] - (star if k == "attractor" else 0) for k in keys] for o in sim.objects()])
+        if shown:
+            sim.ui_close("object_info")
+    assert results[0] == results[1]
+
+
+def test_a_new_partner_must_stay_stronger(scene):
+    closer = scene.add(-200, 0, 0, 0, 400)
+    scene.flush()
+    select(scene, closer)
+    assert closer in (scene.lagrange()["primary"], scene.lagrange()["secondary"])
+    select(scene, scene.star)  # a new selection takes the strongest at once
+    assert scene.lagrange()["secondary"] == closer
+    rival = scene.add(0, 100, 0, 0, 390)
+    scene.flush()
+    assert scene.lagrange()["secondary"] == closer
+    time.sleep(0.6)
+    scene.flush()
+    assert scene.lagrange()["secondary"] == rival
+
+
+def test_switching_the_layer(scene):
+    scene.cmd("SET layer_lagrange 0")
+    scene.press_key("F11")
+    assert scene.cmd("GET layer_lagrange") == "1"
+    scene.ui_click("options_button")
+    menu, box = scene.ui()["options"], scene.ui()["layer_lagrange"]
+    assert (box["text"], box["value"]) == ("Lagrange points", "1")
+    scene.ui_set("layer_lagrange", 0)
+    assert scene.cmd("GET layer_lagrange") == "0"
+    inside = [w for n, w in scene.ui().items() if n in ("layer_lagrange", "viz_density", "viz_density_label", "pred_corridor")]
+    assert all(w["y"] + w["height"] <= menu["y"] + menu["height"] for w in inside)
+
+
+def test_layer_is_saved(scene, tmp_path):
+    path = (tmp_path / "scene.json").as_posix()
+    scene.cmd(f"DUMP {path}")
+    scene.cmd("SET layer_lagrange 0")
+    scene.cmd(f"LOAD {path}")
+    assert scene.cmd("GET layer_lagrange") == "1"
+    old = (tmp_path / "old.json")
+    text = open(path, encoding="utf8").read()
+    assert '"layer_lagrange":1,' in text
+    old.write_text(text.replace('"layer_lagrange":1,', ""), encoding="utf8")
+    scene.cmd(f"LOAD {old.as_posix()}")
+    assert scene.cmd("GET layer_lagrange") == "0", "older saves do not have it"
+
+
+def test_markers_are_drawn(scene, tmp_path):
+    Image = pytest.importorskip("PIL.Image")
+    scene.cmd("SET gui 0")
+
+    def brightness(name):
+        """In the middle of a marker, and the brightest on its rim."""
+        image = Image.open(scene.shot(tmp_path / "shot.png")).convert("L")
+        x, y = scene.world_to_window(points(scene)[name]["x"], points(scene)[name]["y"])
+        near = [image.getpixel((x + dx, y + dy)) for dx in range(-6, 7) for dy in range(-6, 7)]
+        return image.getpixel((x, y)), max(near)
+
+    for width in (1280, 1000):  # the same size at every zoom
+        scene.cmd(f"CAM TO 0 0 {width} 0")
+        for name in ("L4", "L5"):
+            assert brightness(name)[0] > 150, f"{name} is filled"
+        for name in ("L2", "L3"):
+            middle, rim = brightness(name)
+            assert middle < 60 and rim > 120, f"{name} is hollow"
+
+    l4 = points(scene)["L4"]
+    scene.cmd("SET layer_lagrange 0")
+    assert brightness("L4")[1] < 10
+    scene.cmd("SET layer_lagrange 1")
+    scene.cmd("SET gui 1")
+    scene.ui_close("object_info")
+    image = Image.open(scene.shot(tmp_path / "shot.png")).convert("L")
+    assert image.getpixel(scene.world_to_window(l4["x"], l4["y"])) < 10, "gone with the panel"

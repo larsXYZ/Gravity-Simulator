@@ -5,9 +5,20 @@
 #include <TGUI/TGUI.hpp>
 #include <TGUI/Backend/SFML-Graphics.hpp>
 #include <string>
+#include <optional>
 #include <vector>
+#include "lagrange.h"
+#include "orbit_partner.h"
 
 class Space;
+
+struct LagrangePair
+{
+	int primaryId;
+	int secondaryId;
+	double distance;
+	std::array<lagrange::Point, 5> points; // L1..L5
+};
 
 class ObjectInfo
 {
@@ -50,6 +61,8 @@ class ObjectInfo
 	bool ignore_change_signals{ false };
 	Space* m_space{ nullptr };
 	mutable sf::Clock m_lastInteractionClock;
+	SteadyPartner m_partner;
+	sf::Clock m_partnerClock;
 
 	void update_info_text();
 
@@ -58,6 +71,11 @@ public:
 
 	bool is_active() const;
 	int get_target_id() const { return target_id; }
+	// The other body of the pair: its line, Roche ring, distance and Lagrange points.
+	int getPartnerId() const { return m_partner.get(); }
+	void updatePartner(Space& space);
+	// Nothing without a selected body or a partner.
+	std::optional<LagrangePair> lagrangePair(const Space& space) const;
 	void deactivate();
 	void activate(int new_target_id);
 	void set_visible(bool visible);

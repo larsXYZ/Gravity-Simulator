@@ -133,7 +133,8 @@ class Sim:
 
     DEFAULTS = dict(seed=1, timestep=1, fuel_burn=0, gravity=1, heat=1, bloom=1, gui=1, system_insight=0,
                     autobound=0, viz_density=50, max_particles=10000, layer_gravity=0, layer_temperature=0,
-                    layer_gravity_vectors=0, layer_life=0, layer_trails=0, layer_habitability=0)
+                    layer_gravity_vectors=0, layer_life=0, layer_trails=0, layer_habitability=0,
+                    layer_lagrange=0)
 
     def reset(self, **settings):
         """Empty, paused space with DEFAULTS, whatever was changed before."""
@@ -197,6 +198,11 @@ class Sim:
         """Warnings and errors the game has reported, newest first."""
         text = self.cmd("ERRORS")
         return [] if text == "NONE" else text.split("\n")
+
+    def lagrange(self):
+        """The pair in Object Info and its five points, or None."""
+        text = self.cmd("LAGRANGE")
+        return None if text == "NONE" else json.loads(text)
 
     def dump(self):
         return json.loads(self.cmd("DUMP"))

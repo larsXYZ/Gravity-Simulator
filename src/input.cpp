@@ -215,7 +215,7 @@ sf::Keyboard::Key input::keyFromName(const std::string& name)
 		{ "F1", sf::Keyboard::F1 }, { "F2", sf::Keyboard::F2 }, { "F3", sf::Keyboard::F3 },
 		{ "F4", sf::Keyboard::F4 }, { "F5", sf::Keyboard::F5 }, { "F6", sf::Keyboard::F6 },
 		{ "F7", sf::Keyboard::F7 }, { "F8", sf::Keyboard::F8 }, { "F9", sf::Keyboard::F9 },
-		{ "F10", sf::Keyboard::F10 },
+		{ "F10", sf::Keyboard::F10 }, { "F11", sf::Keyboard::F11 },
 	};
 	const auto match = keys.find(name);
 	return match == keys.end() ? sf::Keyboard::Unknown : match->second;

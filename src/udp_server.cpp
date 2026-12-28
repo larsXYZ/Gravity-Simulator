@@ -409,6 +409,10 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         const Planet* p = space.findPlanetPtr(id);
         return p ? space.objectJson(*p) : "ERR not found";
     }
+    else if (cmd == "LAGRANGE")
+    {
+        return space.lagrangeJson();
+    }
     else if (cmd == "HISTORY")
     {
         int since = 0;
@@ -642,6 +646,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "viz_density") { int v; if (!(iss >> v) || v < VIZ_DENSITY_MIN || v > VIZ_DENSITY_MAX) return "ERR range 0..100"; c.viz_density = v; space.saveOptions(); return "OK"; }
         if (key == "layer_trails") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_trails = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "layer_habitability") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_habitability = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "layer_lagrange") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_lagrange = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "temperature_unit") { int v; if (!(iss >> v) || v < 0 || v > 2) return "ERR range 0..2"; c.temperature_unit = v; space.saveOptions(); return "OK"; }
         if (key == "max_particles") { int v; if (!(iss >> v) || v < MAX_PARTICLES_MIN || v > MAX_PARTICLES_MAX) return "ERR range 0..20000"; c.max_particles = v; space.saveOptions(); return "OK"; }
         if (key == "timestep") { float v; if (!(iss >> v)) return "ERR missing value"; c.timestep_slider_value = v; return "OK"; }
@@ -675,6 +680,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "viz_density") return std::to_string(c.viz_density);
         if (key == "layer_trails") return std::to_string(c.layer_trails ? 1 : 0);
         if (key == "layer_habitability") return std::to_string(c.layer_habitability ? 1 : 0);
+        if (key == "layer_lagrange") return std::to_string(c.layer_lagrange ? 1 : 0);
         if (key == "temperature_unit") return std::to_string(c.temperature_unit);
         if (key == "max_particles") return std::to_string(c.max_particles);
         if (key == "timestep") { std::ostringstream out; out << c.timestep_slider_value; return out.str(); }

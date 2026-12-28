@@ -87,6 +87,7 @@ void Space::nameWidgets()
 	lifeLayerCheckBox->setWidgetName("layer_life");
 	trailsLayerCheckBox->setWidgetName("layer_trails");
 	habitabilityLayerCheckBox->setWidgetName("layer_habitability");
+	lagrangeLayerCheckBox->setWidgetName("layer_lagrange");
 	vizDensityLabel->setWidgetName("viz_density_label");
 	vizDensitySlider->setWidgetName("viz_density");
 	predBodiesLabel->setWidgetName("pred_bodies_label");
@@ -152,8 +153,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	gui.add(timeStepSlider);
 
 	gui.add(optionsMenu);
-	// Same centered placement as Space::initSetup() (menu is 380x360).
-	optionsMenu->setPosition("50% - 190", "50% - 180");
+	// Same centered placement as Space::initSetup() (menu is 380x386).
+	optionsMenu->setPosition("50% - 190", "50% - 193");
 	gui.add(optionsButton);
 	gui.add(insightButton);
 	gui.add(clearButton);
@@ -174,7 +175,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	// Initialize bloom effect
 	bloom.init(window_size.x, window_size.y);
 
-	// Visualization layers (gravity potential, steady-state temperature, gravity vectors, life drawing, trails, habitability)
+	// Visualization layers (gravity potential, steady-state temperature, gravity vectors, life drawing, trails, habitability, Lagrange points)
 	VisualizationManager visualizations;
 
 	// UDP command server
@@ -344,6 +345,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			object_tracker.update(*this, mainView);
 
 		system_insight.update(*this, mainView, window);
+		object_info.updatePartner(*this);
 
 		updateInfoBox();
 		const bool editButtonVisible = object_info.is_active();

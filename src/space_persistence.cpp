@@ -94,6 +94,7 @@ std::string Space::dumpState(const sf::View* view) const
 	oss << ",\"layer_life\":" << (config.layer_life ? 1 : 0);
 	oss << ",\"layer_trails\":" << (config.layer_trails ? 1 : 0);
 	oss << ",\"layer_habitability\":" << (config.layer_habitability ? 1 : 0);
+	oss << ",\"layer_lagrange\":" << (config.layer_lagrange ? 1 : 0);
 	// Legacy mirror of layer_life so older builds still load life visuals correctly.
 	oss << ",\"render_life_always\":" << (config.layer_life ? 1 : 0);
 	oss << ",\"viz_density\":" << config.viz_density;
@@ -235,6 +236,7 @@ void Space::loadOptions()
 	readBool("layer_life", config.layer_life);
 	readBool("layer_trails", config.layer_trails);
 	readBool("layer_habitability", config.layer_habitability);
+	readBool("layer_lagrange", config.layer_lagrange);
 	if (jsonNumberAt(json, "fuel_burn_rate", 0, v) && std::isfinite(v))
 		config.fuel_burn_rate = std::clamp(v, 0.0, 25.0);
 	if (jsonNumberAt(json, "temperature_unit", 0, v) && std::isfinite(v))
@@ -275,6 +277,7 @@ void Space::saveOptions()
 	out << "  \"layer_life\": " << (config.layer_life ? 1 : 0) << ",\n";
 	out << "  \"layer_trails\": " << (config.layer_trails ? 1 : 0) << ",\n";
 	out << "  \"layer_habitability\": " << (config.layer_habitability ? 1 : 0) << ",\n";
+	out << "  \"layer_lagrange\": " << (config.layer_lagrange ? 1 : 0) << ",\n";
 	out << "  \"viz_density\": " << config.viz_density << ",\n";
 	out << "  \"predictor_max_bodies\": " << config.predictor_max_bodies << ",\n";
 	out << "  \"predictor_mass_ratio\": " << jsonNum(config.predictor_mass_ratio) << ",\n";
@@ -456,6 +459,8 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 		// Habitability layer defaults off in legacy saves too.
 		config.layer_habitability = false;
 		if (jsonNumberAt(json, "layer_habitability", cfgPos, v)) config.layer_habitability = v != 0.0;
+		config.layer_lagrange = false;
+		if (jsonNumberAt(json, "layer_lagrange", cfgPos, v)) config.layer_lagrange = v != 0.0;
 		if (jsonNumberAt(json, "timestep", cfgPos, v) && std::isfinite(v)) config.timestep_slider_value = static_cast<float>(v);
 		if (jsonNumberAt(json, "fuel_burn_rate", cfgPos, v) && std::isfinite(v)) config.fuel_burn_rate = v;
 		if (jsonNumberAt(json, "rng_seed", cfgPos, v) && std::isfinite(v)) {

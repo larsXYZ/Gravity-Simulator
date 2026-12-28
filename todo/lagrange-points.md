@@ -1,6 +1,6 @@
 # Lagrange point visualizer
 
-Status: **PLANNED** (2026-12-28). **Committed for v1.5**, after the foundation.
+Status: **DONE** (2026-12-28), first version for v1.5. The pictures wait for the user's approval.
 
 User request (2026-12-28):
 > "would it be possible to have an 'lagrange point' visualizer?"
@@ -35,6 +35,28 @@ A visualization layer that marks the five points L1 to L5 of a pair of bodies: s
 
 Gains: includes disturbances from other bodies, and gives the contour lines nearly for free. Costs: points near a small planet can fall between grid cells, so L1 and L2 may need a finer grid there; other bodies near the pair create extra zero points that must be left out.
 
+### Outcome: tried, two-body points kept (2026-12-28)
+
+The points-based version was tried in a prototype: field of all bodies in the turning frame, started at the two-body points and refined with Newton steps (three ways of choosing the turning speed). Light bodies were then dropped at both kinds of points, in 12 random arrangements each. Orbits until they had left, average of L1..L5:
+
+| Scene | Two-body points | Zero points of all bodies |
+|---|---|---|
+| Star and planet, 2 other planets | 0.6, 0.7, 1.6, 1.1, 1.3 | 0.4, 0.5, 1.0, 0.9, 1.1 |
+| Star and light planet, 3 others | 0.4, 0.5, 0.5, 0.5, 0.5 | 0.3, 0.3, 0.4, 0.4, 0.3 |
+| Planet and moon, star nearby | 0.6, 0.8, 3.6, 4.6, 5.4 | 0.4, 0.4, 0.7, 0.6, 0.5 |
+| Star and planet that has a moon | 0.2, 0.3, 0.6, 1.2, 0.5 | 0.2, 0.3, 0.5, 0.9, 1.5 |
+
+- The two-body points say better where things stay. L1 and L2 differ by about 1% of the distance or less, mostly too little to see. L3 to L5 of the disturbed field swing around by 5 to 60% of the distance, or do not exist: the pull there is so even that a small push moves the zero far, while a real body only feels the average.
+- No grid: the places are known, so there is nothing to search for. It would be needed again for contour lines.
+- The field of all bodies is still used, at the five points only: the more the others disturb there, compared with the pull of the pair, the more the marker fades.
+- The points use the masses and distance, not the measured turning speed. On a circular orbit that is the same; on an eccentric one the five points keep their shape and grow and shrink with the distance. Speed gives the turning direction and the fading.
+
+### Moons and their attractor
+
+- Generated systems (16 of them) and the scene files: the planet pulls its moon 5 to 13 times harder than the star, so the pair was always right.
+- Hand-made moons of light planets (below about 1/1000 of the star, or far out): the star pulls harder and the moon still stays for 10 orbits or more. So this does happen.
+- Fixed in one place, `src/orbit_partner.h/.cpp`, used by Object Info (line, Roche ring, distance) and this layer: a body bound to a planet and within 0.6 of its Hill radius belongs to that planet. A new partner must stay stronger for half a second.
+
 ## Limits to show honestly
 
 - Exact only for two bodies on near-circular orbits. Fade the markers when the orbit is eccentric or a third body disturbs strongly.
@@ -46,6 +68,6 @@ Markers and labels for L1 to L5 of the body selected in Object Info and its stro
 
 ## Done when
 
-- [ ] Unit tests: net force in the rotating frame is zero at all five points
-- [ ] Simulation test: a light body placed at L4 stays near it for many orbits, one at L1 drifts away
+- [x] Unit tests: net force in the rotating frame is zero at all five points
+- [x] Simulation test: a light body placed at L4 stays near it for many orbits, one at L1 drifts away
 - [ ] Pictures of a star and planet and of a planet and moon approved by the user

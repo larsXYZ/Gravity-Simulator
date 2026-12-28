@@ -6,6 +6,8 @@
 #include "src/sim_objects/celestial_body.h"
 #include "src/space.h"
 #include "src/input.h"
+#include "src/lagrange.h"
+#include "src/orbit_partner.h"
 #include "src/test_mode.h"
 #include "src/udp_server.h"
 
@@ -128,6 +130,135 @@ static void normalGameKeepsItsMouse()
 	check(!input::isBusy(), "nothing was queued");
 }
 
+// Two bodies on a circular orbit, off centre and moving, with the second one on the x axis.
+static std::pair<lagrange::Body, lagrange::Body> circularPair(double ratio, double direction, double distance = 300)
+{
+	const double mass = 1000, light = mass / ratio;
+	const double speed = direction * std::sqrt(G * (mass + light) / distance);
+	return { { 70, -40, 0.3, 0.2 - speed * light / (mass + light), mass, 20 },
+		{ 70 + distance, -40, 0.3, 0.2 + speed * mass / (mass + light), light, 1 } };
+}
+
+static void nothingPullsAtLagrangePoints()
+{
+	for (const double ratio : { 1.0, 2.0, 24.0, 50.0, 1000.0, 4000.0 })
+	for (const double direction : { 1.0, -1.0 })
+	{
+		const auto [a, b] = circularPair(ratio, direction);
+		const auto points = lagrange::points(a, b);
+		const double centerX = (a.mass * a.x + b.mass * b.x) / (a.mass + b.mass);
+		const double turning = (b.yv - a.yv) / (b.x - a.x);
+		for (int i = 0; i < 5; ++i)
+		{
+			const std::string name = "L" + std::to_string(i + 1) + " at 1:" + std::to_string(static_cast<int>(ratio));
+			const auto& p = points[i];
+			double x = turning * turning * (p.x - centerX), y = turning * turning * (p.y - a.y);
+			const double scale = turning * turning * (b.x - a.x);
+			for (const auto& body : { a, b })
+			{
+				const double d = std::hypot(body.x - p.x, body.y - p.y);
+				x += G * body.mass * (body.x - p.x) / (d * d * d);
+				y += G * body.mass * (body.y - p.y) / (d * d * d);
+			}
+			check(std::hypot(x, y) < 1e-6 * scale, name + " has no net pull");
+			near(p.confidence, 1, 1e-6, name + " confidence");
+			check(p.stable == (i >= 3 && ratio >= 25), name + " stable or not");
+		}
+		check(a.x < points[0].x && points[0].x < b.x && points[1].x > b.x && points[2].x < a.x, "L1 between, L2 and L3 outside");
+		check(points[3].y * direction > a.y * direction && points[4].y * direction < a.y * direction, "L4 ahead, L5 behind");
+	}
+}
+
+static void lagrangePointsMatchKnownValues()
+{
+	// Earth and Moon, from the literature: distance 1, centre of mass at 0.
+	const double mu = 0.012150585;
+	const auto points = lagrange::points({ -mu, 0, 0, 0, 1 - mu, 0 }, { 1 - mu, 0, 0, std::sqrt(G), mu, 0 });
+	near(points[0].x, 0.836915, 1e-5, "Earth-Moon L1");
+	near(points[1].x, 1.155682, 1e-5, "Earth-Moon L2");
+	near(points[2].x, -1.005063, 1e-5, "Earth-Moon L3");
+	near(points[3].x, 0.5 - mu, 1e-6, "Earth-Moon L4 x");
+	near(points[3].y, std::sqrt(0.75), 1e-6, "Earth-Moon L4 y");
+}
+
+static void lagrangePointsFadeWhenWrong()
+{
+	auto [a, b] = circularPair(50, 1);
+	auto confidence = [&](int point, const std::vector<lagrange::Body>& others = {}) {
+		return lagrange::points(a, b, others)[point - 1].confidence;
+	};
+	check(confidence(4, { { 500, 300, 0, 0, 0.01, 1 } }) > 0.99, "a light body elsewhere does not matter");
+	const auto l4 = lagrange::points(a, b)[3];
+	check(confidence(4, { { l4.x, l4.y, 0, 0, 0.01, 1 } }) > 0.99, "nor one resting at the point");
+	check(confidence(4, { { 70, 40000, 0, 0, 5000, 1 } }) > 0.9, "a star that pulls the whole pair along does not matter");
+	const double some = confidence(4, { { 70, 1300, 0, 0, 1000, 1 } });
+	check(some > 0.1 && some < 0.95, "another star further out fades the points");
+	check(confidence(4, { { 370, 300, 0, 0, 1000, 1 } }) < 0.05, "a star next to the pair hides them");
+
+	const double speed = b.yv - a.yv;
+	double previous = 1.0;
+	for (const double factor : { 1.05, 1.15, 1.25, 1.35 }) // eccentricity 0.1 to 0.8
+	{
+		b.yv = a.yv + factor * speed;
+		check(confidence(4) < previous, "fades more the less circular the orbit is");
+		previous = confidence(4);
+	}
+	b.yv = a.yv + 1.5 * speed;
+	check(confidence(4) == 0.0, "no points when the bodies fly apart");
+	b.yv = a.yv;
+	check(confidence(4) == 0.0, "no points when the bodies fall together");
+
+	b.yv = a.yv + speed;
+	b.radius = 80;
+	check(confidence(1) == 0.0 && confidence(4) > 0.99, "L1 inside the light body");
+	check(lagrange::points(a, a)[0].confidence == 0.0, "two bodies in the same place");
+}
+
+static void moonsBelongToTheirPlanet()
+{
+	auto body = [](int id, double mass, double x, double y, double yv) {
+		Planet p(mass, x, y, 0, yv);
+		p.giveID(id);
+		return p;
+	};
+	const double planetSpeed = std::sqrt(G * 1000 / 600);
+	const double moonSpeed = std::sqrt(G / 22);
+	std::vector<Planet> planets{ body(1, 1000, 0, 0, 0), body(2, 1, 600, 0, planetSpeed), body(3, 0.01, 622, 0, planetSpeed + moonSpeed) };
+	auto partner = [&](int index) { return findOrbitPartner(planets, planets[index]); };
+	check(1.0 / (22 * 22) < 1000.0 / (622 * 622), "the star pulls this moon harder than its planet");
+	check(partner(2) == 2, "moon goes with its planet");
+	check(partner(1) == 1, "planet goes with the star, not its moon");
+	check(partner(0) == 2, "star goes with the planet that pulls it most");
+	planets[2] = body(3, 0.01, 622, 0, planetSpeed + 3 * moonSpeed);
+	check(partner(2) == 1, "a body that only flies past the planet goes with the star");
+	planets[2] = body(3, 0.01, 635, 0, planetSpeed);
+	check(partner(2) == 1, "outside the reach of the planet");
+	planets[2].markForRemoval();
+	planets.pop_back(); planets.pop_back();
+	check(partner(0) == -1, "alone");
+}
+
+static void partnerDoesNotFlicker()
+{
+	SteadyPartner partner;
+	partner.update(1, false, 0.02);
+	check(partner.get() == 1, "the first one is taken at once");
+	for (int i = 0; i < 200; ++i)
+	{
+		partner.update(i % 2 ? 1 : 2, true, 0.1);
+		check(partner.get() == 1, "no switching back and forth");
+	}
+	for (int i = 0; i < 5; ++i)
+		partner.update(2, true, 0.1);
+	check(partner.get() == 1, "not at once");
+	partner.update(2, true, 0.11);
+	check(partner.get() == 2, "switches when the new one stays stronger");
+	partner.update(3, false, 0.02);
+	check(partner.get() == 3, "at once when the old one is gone");
+	partner.update(-1, true, 0.02);
+	check(partner.get() == -1, "nothing left");
+}
+
 int main()
 {
 	typesFollowMass();
@@ -136,6 +267,11 @@ int main()
 	gravityPointsTowardsTheOtherBody();
 	segmentHitsCircle();
 	plannedSystemsAreOrdered();
+	nothingPullsAtLagrangePoints();
+	lagrangePointsMatchKnownValues();
+	lagrangePointsFadeWhenWrong();
+	moonsBelongToTheirPlanet();
+	partnerDoesNotFlicker();
 	sameSeedSameNumbers();
 	normalGameKeepsItsMouse();
 	std::cout << checks - failures << " of " << checks << " unit checks passed\n";
