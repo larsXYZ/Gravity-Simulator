@@ -170,10 +170,11 @@ def test_markers_are_drawn(scene, tmp_path):
     scene.cmd("SET gui 0")
 
     def red(name, along=0, across=0):
-        """How red it is at a distance in pixels from a point, measured along and across the line between the bodies."""
+        """How red it is at a distance in pixels from a point, measured outwards from the centre of the pair and along the orbit."""
         image = Image.open(scene.shot(tmp_path / "shot.png")).convert("RGB")
         star, planet, p = scene.object(scene.star), scene.object(scene.planet), points(scene)[name]
-        ax, ay = ((planet[k] - star[k]) / distance(star, planet) for k in "xy")
+        center = {k: (star[k] * star["mass"] + planet[k] * planet["mass"]) / 1020 for k in "xy"}
+        ax, ay = ((p[k] - center[k]) / distance(p, center) for k in "xy")
         cx, cy, width = (float(v) for v in scene.cmd("CAM").split()[:3])
         x = (p["x"] - cx) * image.width / width + image.width / 2 + ax * along - ay * across
         y = (p["y"] - cy) * image.width / width + image.height / 2 + ay * along + ax * across

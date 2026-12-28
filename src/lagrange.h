@@ -18,6 +18,8 @@ namespace lagrange
 	struct Point
 	{
 		double x{ 0 }, y{ 0 };
+		// Away from the centre the pair turns around (length 1). The orbit runs across it.
+		double outX{ 1 }, outY{ 0 };
 		// Direction in which a label is out of the way (length 1).
 		double labelX{ 0 }, labelY{ 0 };
 		// Distance to the nearest surface of the pair, negative inside a body.

@@ -61,7 +61,9 @@ The points-based version was tried in a prototype: field of all bodies in the tu
 
 > "Lets make the indicator 'red crosses' 1px wide, a bit bigger than the current circle. The orientation should be relative to the objects"
 
-One arm along the line between the two bodies, one across it. This replaces the filled and hollow circles.
+> "L4 and l4 could be oriented a bit better, maybe one axis along the orbit, one axit towards the main object?"
+
+At every point one arm lies towards the centre the pair turns around (practically the heavy body) and one along the orbit. This replaces the filled and hollow circles.
 
 ## Limits to show honestly
 

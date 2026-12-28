@@ -102,10 +102,13 @@ namespace lagrange
 		for (int i = 0; i < 5; ++i)
 		{
 			const Vec at = center + places[i] * r;
+			const Vec out = (i < 3 ? Vec(1.0) : places[i] / std::abs(places[i])) * r / distance; // L1 can be at the centre
 			const Vec label = (i == 0 ? behind : places[i] / std::abs(places[i])) * r / distance;
 			Point& p = result[i];
 			p.x = at.real();
 			p.y = at.imag();
+			p.outX = out.real();
+			p.outY = out.imag();
 			p.labelX = label.real();
 			p.labelY = label.imag();
 			p.clearance = std::min(std::abs(at - position(primary)) - primary.radius,

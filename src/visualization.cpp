@@ -1043,8 +1043,9 @@ namespace
 				if (at.x < -40.0f || at.y < -40.0f || at.x > screen.x + 40.0f || at.y > screen.y + 40.0f) continue;
 
 				const auto alpha = [strength](float full) { return static_cast<sf::Uint8>(full * strength); };
-				appendCross(shapes, at, pair->axis, kArm + 1.0f, 2.0f, sf::Color(0, 0, 0, alpha(150.0f))); // keeps it readable on heatmaps
-				appendCross(shapes, at, pair->axis, kArm, 1.0f, sf::Color(kCrossColor.r, kCrossColor.g, kCrossColor.b, alpha(255.0f)));
+				const sf::Vector2f out(static_cast<float>(p.outX), static_cast<float>(p.outY));
+				appendCross(shapes, at, out, kArm + 1.0f, 2.0f, sf::Color(0, 0, 0, alpha(150.0f))); // keeps it readable on heatmaps
+				appendCross(shapes, at, out, kArm, 1.0f, sf::Color(kCrossColor.r, kCrossColor.g, kCrossColor.b, alpha(255.0f)));
 
 				if (!fontLoaded_) continue;
 				// Drawn at half size: stays sharp while it moves by parts of a pixel.
@@ -1082,7 +1083,7 @@ namespace
 
 		// One line along `axis` and one across it. Each is full colour in the middle and
 		// clear at `width` to both sides, which looks as wide as `width` at any angle.
-		static void appendCross(sf::VertexArray& out, sf::Vector2f center, sf::Vector2f axis, float arm, float width, sf::Color color)
+		static void appendCross(sf::VertexArray& shapes, sf::Vector2f center, sf::Vector2f axis, float arm, float width, sf::Color color)
 		{
 			const sf::Color clear(color.r, color.g, color.b, 0);
 			const sf::Vector2f across(-axis.y, axis.x);
@@ -1092,7 +1093,7 @@ namespace
 					const sf::Vector2f a = center - along * arm, b = center + along * arm;
 					for (const auto& [corner, c] : { std::pair{ a, color }, { b, color }, { b + side * edge, clear },
 						{ a, color }, { b + side * edge, clear }, { a + side * edge, clear } })
-						out.append(sf::Vertex(corner, c));
+						shapes.append(sf::Vertex(corner, c));
 				}
 		}
 
