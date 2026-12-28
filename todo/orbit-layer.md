@@ -1,6 +1,6 @@
 # Orbit layer
 
-Status: **PLANNED** (2026-12-28). **Committed for v1.5.**
+Status: **DONE** (2026-12-28), for v1.5. The pictures wait for the user's approval.
 
 User request (2026-12-28):
 > "Can we add another layer that visualizes the selected objects orbit? Would fit nicely along with Lagrange point visualizations?"
@@ -19,11 +19,12 @@ User request (2026-12-28):
 - Maths in its own file without drawing, like `src/lagrange.h`, with unit tests.
 - New layer in `src/visualization.cpp` with an Options checkbox, F12, `layer_orbit`, saved setting and save files, like the others. Drawn under the Lagrange points. The Options menu grows by one row.
 - Display only: nothing in the simulation changes.
-- A first version is on branch `v15/orbit-wip`. It builds, but is untested, unreviewed and made before the Roche rework.
+- The line is divided until it is smooth on screen, and only where it is in view, so a very long orbit is exact next to the body too.
+- Drawn under the bodies. The partner's path fades out below a tenth of the mass of the pair: a star that hardly moves would only get confusing lines in a fly-by.
 
 ## Done when
 
-- [ ] Unit tests: circle, ellipse, almost straight fall, escape; the body itself lies on the line
-- [ ] Simulation test: after part of an orbit the body is still on the line drawn at the start
-- [ ] Looks right for star and planet, planet and moon, two equal stars, a fly-by, and very long orbits, near and far
+- [x] Unit tests: circle, ellipse, almost straight fall, escape; the body itself lies on the line
+- [x] Simulation test: after part of an orbit the body is still on the line drawn at the start
+- [x] Looks right for star and planet, planet and moon, two equal stars, a fly-by, and very long orbits, near and far
 - [ ] Pictures approved by the user

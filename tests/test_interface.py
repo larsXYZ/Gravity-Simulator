@@ -264,7 +264,8 @@ def test_a_held_button_is_drawn(ui, tmp_path):
 OPTIONS = {
     **{name: ((0, 1), 1) for name in (
         "gravity", "heat", "bloom", "autobound", "layer_gravity", "layer_temperature",
-        "layer_gravity_vectors", "layer_life", "layer_trails", "layer_habitability", "layer_lagrange")},
+        "layer_gravity_vectors", "layer_life", "layer_trails", "layer_habitability", "layer_orbit",
+        "layer_roche", "layer_lagrange")},
     "fuel_burn": ((0, 125), 10), "max_particles": ((500, 20000), 1), "viz_density": ((0, 80), 1),
     "pred_bodies": ((1, 60), 1), "pred_mass_ratio": ((0, 25), 100), "pred_corridor": ((0, 45), 10),
 }

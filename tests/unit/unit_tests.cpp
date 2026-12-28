@@ -9,6 +9,7 @@
 #include "src/input.h"
 #include "src/lagrange.h"
 #include "src/orbit_partner.h"
+#include "src/orbit_path.h"
 #include "src/test_mode.h"
 #include "src/udp_server.h"
 
@@ -334,6 +335,80 @@ static void heatColorsAreBlackbodyColors()
 	check(heated_color(own, 1200) == heat_color(1200), "a hot body has only the colour of its heat");
 }
 
+// At distance 300 from a mass of 1000, moving across at a multiple of the speed of a circle.
+static OrbitPath pathAt(double factor, double reach = 1000)
+{
+	return orbitPath({ 300, 0 }, { 0, factor * std::sqrt(G * 1000 / 300) }, 1000, reach);
+}
+
+static void orbitPathsMatchKnownShapes()
+{
+	const auto distance = [](const OrbitPath& path, double t) { return std::hypot(path.at(t).x, path.at(t).y); };
+
+	const OrbitPath circle = pathAt(1);
+	check(circle.closed && circle.eccentricity < 1e-9, "circle");
+	for (double t = -circle.end; t < circle.end; t += 0.1)
+		near(distance(circle, t), 300, 1e-9, "circle radius");
+
+	const OrbitPath ellipse = pathAt(std::sqrt(1.5)); // starts at its nearest place
+	check(ellipse.closed, "ellipse is closed");
+	near(ellipse.eccentricity, 0.5, 1e-9, "ellipse eccentricity");
+	near(ellipse.at(0).x, 300, 1e-9, "nearest place of the ellipse");
+	near(ellipse.at(ellipse.end).x, -900, 1e-9, "farthest place of the ellipse");
+	near(ellipse.halfWidth, 600 * std::sqrt(0.75), 1e-9, "ellipse width");
+
+	const OrbitPath fall = pathAt(0.01); // starts at its farthest place
+	check(fall.closed && fall.eccentricity > 0.999 && fall.halfWidth < 3, "almost straight fall is a needle");
+	near(fall.at(fall.end).x, 300, 1e-6, "the needle starts at the body");
+	check(fall.nearest < 0.1, "and reaches the other body");
+	near(pathAt(0).at(PI).x, 300, 1e-9, "straight fall");
+	near(pathAt(0).nearest, 0, 1e-9, "straight fall ends at the other body");
+
+	const OrbitPath escape = pathAt(2, 5000);
+	check(!escape.closed && escape.eccentricity > 1, "escape is open");
+	near(escape.at(0).x, 300, 1e-9, "nearest place of the escape");
+	near(distance(escape, escape.end), 5000, 1e-6, "escape is followed as far as asked");
+	near(distance(escape, -escape.end), 5000, 1e-6, "also where it came from");
+
+	// At escape speed the path is a parabola: at height y it has fallen back y^2 / 1200.
+	for (const double factor : { std::sqrt(2.0), std::sqrt(2.0) * (1 - 1e-13), std::sqrt(2.0) * (1 + 1e-13) })
+	{
+		const OrbitPath parabola = pathAt(factor, 5000);
+		const auto p = parabola.at(300 / parabola.halfWidth);
+		near(p.y, 300, 1e-6, "parabola, across");
+		near(p.x, 300 - 75, 1e-3, "parabola, along");
+	}
+
+	check(orbitPath({ 0, 0 }, { 1, 0 }, 1000, 100).size == 0.0, "no path for two bodies in the same place");
+	check(orbitPath({ 100, 0 }, { 1, 0 }, 0, 100).size == 0.0, "no path without mass");
+}
+
+static void orbitPathGoesThroughTheBody()
+{
+	const double circular = std::sqrt(G * 1000 / 300);
+	for (const double speed : { 0.05, 0.5, 1.0, 1.3, 1.41, 1.5, 3.0 })
+	for (double direction = 0.1; direction < 2 * PI; direction += 0.4)
+	{
+		const sf::Vector2<double> body(180, -240);
+		const OrbitPath path = orbitPath(body, { speed * circular * std::cos(direction), speed * circular * std::sin(direction) }, 1000, 1000);
+		// The distance grows with |t| on both sides, so the place at 300 is found by halving.
+		double best = 1e9;
+		for (const double side : { -1.0, 1.0 })
+		{
+			double from = 0, to = path.end;
+			for (int i = 0; i < 100; ++i)
+			{
+				const double middle = (from + to) / 2;
+				const auto p = path.at(side * middle);
+				(std::hypot(p.x, p.y) < 300 ? from : to) = middle;
+			}
+			const auto p = path.at(side * from) - body;
+			best = std::min(best, std::hypot(p.x, p.y));
+		}
+		check(best < 1e-4, "body is " + std::to_string(best) + " from its path at speed " + std::to_string(speed));
+	}
+}
+
 int main()
 {
 	heatColorsAreBlackbodyColors();
@@ -350,6 +425,8 @@ int main()
 	lagrangePointsFadeWhenWrong();
 	moonsBelongToTheirPlanet();
 	partnerDoesNotFlicker();
+	orbitPathsMatchKnownShapes();
+	orbitPathGoesThroughTheBody();
 	sameSeedSameNumbers();
 	normalGameKeepsItsMouse();
 	std::cout << checks - failures << " of " << checks << " unit checks passed\n";

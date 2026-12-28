@@ -13,10 +13,6 @@
 class Space;
 class CelestialBody;
 
-// The breakup limit, and fainter around it the start of the shedding zone.
-// Draws nothing when the heavy body cannot tear this victim.
-void drawTidalRings(sf::RenderTarget& window, const CelestialBody& victim, const CelestialBody& heavy, float thickness, sf::Uint8 alpha);
-
 struct LagrangePair
 {
 	int primaryId;
@@ -76,7 +72,7 @@ public:
 
 	bool is_active() const;
 	int get_target_id() const { return target_id; }
-	// The other body of the pair: its line, Roche ring, distance and Lagrange points.
+	// The other body of the pair: its line, distance, orbit, Roche rings and Lagrange points.
 	int getPartnerId() const { return m_partner.get(); }
 	void updatePartner(Space& space);
 	// Nothing without a selected body or a partner.

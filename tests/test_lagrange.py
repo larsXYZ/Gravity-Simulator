@@ -11,15 +11,6 @@ def distance(a, b):
     return math.hypot(a["x"] - b["x"], a["y"] - b["y"])
 
 
-def select(sim, body):
-    """Click a body with the Info tool."""
-    o = sim.object(body)
-    sim.ui_set("tools", "Info (I)")
-    sim.click(*sim.world_to_window(o["x"], o["y"]))
-    sim.flush()
-    assert sim.ui_get("object_info_name") == o["name"]
-
-
 @pytest.fixture
 def scene(sim):
     """A star with a planet 50 times lighter, the planet selected and the layer on."""
@@ -27,7 +18,7 @@ def scene(sim):
     sim.planet = sim.add_orbiting(sim.star, 300, 20)
     sim.batch(["SET layer_lagrange 1", "CAM TO 0 0 1280 0"])
     sim.flush()
-    select(sim, sim.planet)
+    sim.select(sim.planet)
     yield sim
     sim.cmd("SET gui 1")
     if "options" in sim.ui():
@@ -71,13 +62,13 @@ def test_light_body_leaves_l1(scene):
 def test_pair_follows_the_selection(scene):
     pair = scene.lagrange()
     assert (pair["primary"], pair["secondary"]) == (scene.star, scene.planet)
-    select(scene, scene.star)
+    scene.select(scene.star)
     assert scene.lagrange() == pair, "the heavier body is the primary, whichever one is selected"
 
     scene.ui_close("object_info")
     assert scene.lagrange() is None
     assert scene.cmd("GET layer_lagrange") == "1", "the layer stays on"
-    select(scene, scene.planet)
+    scene.select(scene.planet)
     assert scene.lagrange() == pair
 
     scene.cmd("SET gravity 0")
@@ -96,7 +87,7 @@ def test_moon_is_paired_with_its_planet(scene):
     scene.step(1)
     assert scene.object(moon)["attractor"] == scene.star
     scene.cmd("CAM TO 600 0 200 0")
-    select(scene, moon)
+    scene.select(moon)
     pair = scene.lagrange()
     assert (pair["primary"], pair["secondary"]) == (planet, moon)
     rows = {w["text"]: scene.ui_get(n.replace("label", "value")) for n, w in scene.ui().items() if n.startswith("object_info_label")}
@@ -113,7 +104,7 @@ def test_the_layer_only_looks(sim):
         moon = sim.add_orbiting(planet, 22, 0.01)
         sim.cmd("CAM TO 600 0 200 0")
         if shown:
-            select(sim, moon)
+            sim.select(moon)
         sim.play(2000)
         assert (sim.lagrange() is not None) == bool(shown)
         keys = ("x", "y", "xv", "yv", "mass", "radius", "temp", "attractor")
@@ -126,9 +117,9 @@ def test_the_layer_only_looks(sim):
 def test_a_new_partner_must_stay_stronger(scene):
     closer = scene.add(-200, 0, 0, 0, 400)
     scene.flush()
-    select(scene, closer)
+    scene.select(closer)
     assert closer in (scene.lagrange()["primary"], scene.lagrange()["secondary"])
-    select(scene, scene.star)  # a new selection takes the strongest at once
+    scene.select(scene.star)  # a new selection takes the strongest at once
     assert scene.lagrange()["secondary"] == closer
     rival = scene.add(0, 100, 0, 0, 390)
     scene.flush()

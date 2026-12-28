@@ -7,6 +7,11 @@
 #include "sim_config.h"
 
 class Space;
+class CelestialBody;
+
+// The breakup limit, and fainter around it the start of the shedding zone.
+// Draws nothing when the heavy body cannot tear this victim. Needs a world view.
+void drawTidalRings(sf::RenderTarget& target, const CelestialBody& victim, const CelestialBody& heavy, sf::Uint8 alpha);
 
 // Screen-space sampling grid used by spatial visualization layers.
 struct VizGridSize

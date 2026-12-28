@@ -1,6 +1,8 @@
 #include "visualization.h"
 #include "space.h"
 #include "diagnostics.h"
+#include "orbit_path.h"
+#include "roche_limit.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1004,6 +1006,153 @@ namespace
 		bool dirty_{ false };
 	};
 
+	// --- thin lines, as wide on screen at every zoom --------------------------
+
+	using Vec2d = sf::Vector2<double>;
+
+	float fade(float value, float from, float to)
+	{
+		return std::clamp((value - from) / (to - from), 0.0f, 1.0f);
+	}
+
+	// Window pixels of places in the world.
+	struct PixelView
+	{
+		Vec2d corner, screen;
+		double pixelsPerUnit;
+
+		explicit PixelView(const sf::RenderTarget& target)
+			: corner(target.getView().getCenter() - target.getView().getSize() * 0.5f)
+			, screen(target.getSize())
+			, pixelsPerUnit(screen.x / target.getView().getSize().x)
+		{
+		}
+		Vec2d operator()(Vec2d world) const { return (world - corner) * pixelsPerUnit; }
+	};
+
+	void drawPixels(sf::RenderTarget& target, const sf::Drawable& shapes)
+	{
+		const sf::View previousView = target.getView();
+		target.setView(sf::View(sf::FloatRect(sf::Vector2f(), sf::Vector2f(target.getSize()))));
+		target.draw(shapes);
+		target.setView(previousView);
+	}
+
+	// Full colour in the middle and clear at `width` to both sides, which looks as
+	// wide as `width` at any angle.
+	void appendSoftLine(sf::VertexArray& triangles, sf::Vector2f a, sf::Vector2f b, float width, sf::Color color)
+	{
+		const sf::Vector2f d = b - a;
+		const float length = std::hypot(d.x, d.y);
+		if (!(length > 0.0f)) return;
+		const sf::Color clear(color.r, color.g, color.b, 0);
+		for (const float edge : { -width, width })
+		{
+			const sf::Vector2f side = sf::Vector2f(-d.y, d.x) * (edge / length);
+			for (const auto& [corner, c] : { std::pair{ a, color }, { b, color }, { b + side, clear },
+				{ a, color }, { b + side, clear }, { a + side, clear } })
+				triangles.append(sf::Vertex(corner, c));
+		}
+	}
+
+	// The curve at(from) .. at(to) in pixels, in as many straight parts as it needs to look
+	// round. Parts outside the screen are left out, so its size does not matter.
+	template <typename Curve>
+	void appendCurve(sf::VertexArray& triangles, const Curve& at, double from, double to, Vec2d screen, sf::Color color)
+	{
+		const auto append = [&](const auto& self, double t0, Vec2d a, double t1, Vec2d b, int depth) -> void {
+			const double middle = (t0 + t1) / 2;
+			const Vec2d m = at(middle);
+			const double bend = std::hypot(m.x - (a.x + b.x) / 2, m.y - (a.y + b.y) / 2);
+			const double margin = 4 * bend + 2;
+			if (std::max(a.x, b.x) < -margin || std::min(a.x, b.x) > screen.x + margin ||
+				std::max(a.y, b.y) < -margin || std::min(a.y, b.y) > screen.y + margin)
+				return;
+			if (bend < 0.1 || depth == 0)
+				return appendSoftLine(triangles, sf::Vector2f(a), sf::Vector2f(b), 1.0f, color);
+			self(self, t0, a, middle, m, depth - 1);
+			self(self, middle, m, t1, b, depth - 1);
+		};
+		constexpr int parts = 32;
+		for (int i = 0; i < parts; ++i)
+		{
+			const double t0 = from + (to - from) * i / parts, t1 = from + (to - from) * (i + 1) / parts;
+			append(append, t0, at(t0), t1, at(t1), 40);
+		}
+	}
+
+	// --- layer: orbit of the body in Object Info ----------------------------
+
+	class OrbitLayer final : public IVisualizationLayer
+	{
+	public:
+		const char* id() const override { return "layer_orbit"; }
+		const char* displayName() const override { return "Orbit"; }
+		bool isEnabled(const SimConfig& c) const override { return c.layer_orbit; }
+		void setEnabled(SimConfig& c, bool e) const override { c.layer_orbit = e; }
+
+		void update(const LayerContext&) override {}
+
+		// Under the bodies, which hide it where they are.
+		void drawScene(const LayerContext& ctx) override
+		{
+			const Planet* target = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().get_target_id());
+			const Planet* partner = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().getPartnerId());
+			if (!target || !partner) return;
+
+			const Vec2d at(target->getPosition()), other(partner->getPosition());
+			const double targetShare = target->getMass() / (target->getMass() + partner->getMass());
+			const Vec2d center = other + (at - other) * targetShare; // both turn around it
+
+			const PixelView toPixels(ctx.scene);
+			sf::VertexArray lines(sf::PrimitiveType::Triangles);
+			const auto append = [&](double share, float alpha) {
+				if (share == 0.0) return;
+				const Vec2d fromCenter = toPixels(center) - toPixels.screen * 0.5;
+				const double reach = (std::hypot(fromCenter.x, fromCenter.y) + std::hypot(toPixels.screen.x, toPixels.screen.y))
+					/ toPixels.pixelsPerUnit / std::abs(share);
+				const OrbitPath path = orbitPath(at - other, Vec2d(target->getVelocity() - partner->getVelocity()),
+					target->getMass() + partner->getMass(), reach);
+				// A light body hardly moves the other one.
+				alpha *= fade(static_cast<float>(std::abs(share)), 0.02f, 0.1f);
+				if (path.closed) // from far away it would be a dot
+					alpha *= fade(static_cast<float>(path.size * std::abs(share) * toPixels.pixelsPerUnit), 3.0f, 10.0f);
+				if (path.size == 0.0 || alpha < 1.0f) return;
+				appendCurve(lines, [&](double t) { return toPixels(center + path.at(t) * share); }, -path.end, path.end,
+					toPixels.screen, sf::Color(kColor.r, kColor.g, kColor.b, static_cast<sf::Uint8>(alpha)));
+			};
+			append(-targetShare, 80.0f);
+			append(1.0 - targetShare, 170.0f);
+			drawPixels(ctx.scene, lines);
+		}
+
+	private:
+		inline static const sf::Color kColor{ 190, 215, 240 };
+	};
+
+	// --- layer: Roche limit of the pair in Object Info ----------------------
+
+	class RocheLayer final : public IVisualizationLayer
+	{
+	public:
+		const char* id() const override { return "layer_roche"; }
+		const char* displayName() const override { return "Roche limit"; }
+		bool isEnabled(const SimConfig& c) const override { return c.layer_roche; }
+		void setEnabled(SimConfig& c, bool e) const override { c.layer_roche = e; }
+
+		void update(const LayerContext&) override {}
+
+		void drawOverlay(const LayerContext& ctx) override
+		{
+			const Planet* target = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().get_target_id());
+			const Planet* partner = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().getPartnerId());
+			if (!target || !partner) return;
+			// Whichever was selected. At most one of the two can tear the other.
+			drawTidalRings(ctx.window, *target, *partner, 160);
+			drawTidalRings(ctx.window, *partner, *target, 160);
+		}
+	};
+
 	// --- layer: Lagrange points of the pair in Object Info ------------------
 
 	class LagrangeLayer final : public IVisualizationLayer
@@ -1076,30 +1225,37 @@ namespace
 		inline static const sf::Color kCrossColor{ 255, 40, 40 };
 		inline static const sf::Color kLabelColor{ 190, 215, 240 };
 
-		static float fade(float value, float from, float to)
-		{
-			return std::clamp((value - from) / (to - from), 0.0f, 1.0f);
-		}
-
-		// One line along `axis` and one across it. Each is full colour in the middle and
-		// clear at `width` to both sides, which looks as wide as `width` at any angle.
+		// One line along `axis` and one across it.
 		static void appendCross(sf::VertexArray& shapes, sf::Vector2f center, sf::Vector2f axis, float arm, float width, sf::Color color)
 		{
-			const sf::Color clear(color.r, color.g, color.b, 0);
 			const sf::Vector2f across(-axis.y, axis.x);
-			for (const auto& [along, side] : { std::pair{ axis, across }, { across, axis } })
-				for (const float edge : { -width, width })
-				{
-					const sf::Vector2f a = center - along * arm, b = center + along * arm;
-					for (const auto& [corner, c] : { std::pair{ a, color }, { b, color }, { b + side * edge, clear },
-						{ a, color }, { b + side * edge, clear }, { a + side * edge, clear } })
-						shapes.append(sf::Vertex(corner, c));
-				}
+			appendSoftLine(shapes, center - axis * arm, center + axis * arm, width, color);
+			appendSoftLine(shapes, center - across * arm, center + across * arm, width, color);
 		}
 
 		sf::Font font_;
 		bool fontLoaded_{ false };
 	};
+}
+
+// --- Roche limit rings --------------------------------------------------------
+
+void drawTidalRings(sf::RenderTarget& target, const CelestialBody& victim, const CelestialBody& heavy, sf::Uint8 alpha)
+{
+	const auto zones = RocheLimit::zonesFor(victim, heavy);
+	const PixelView toPixels(target);
+	const Vec2d center = toPixels(Vec2d(heavy.getPosition()));
+	sf::VertexArray lines(sf::PrimitiveType::Triangles);
+	const auto append_ring = [&](double radius, sf::Uint8 ring_alpha) {
+		const double pixels = radius * toPixels.pixelsPerUnit;
+		appendCurve(lines, [&](double t) { return center + Vec2d(std::cos(t), std::sin(t)) * pixels; }, 0.0, 2 * PI,
+			toPixels.screen, heavy.isMagnetar() ? sf::Color(190, 110, 255, ring_alpha) : sf::Color(255, 140, 0, ring_alpha));
+	};
+	if (zones.breakup > 0.0)
+		append_ring(zones.breakup, alpha);
+	if (zones.shedding > zones.breakup) // magnetars have no shedding zone
+		append_ring(zones.shedding, static_cast<sf::Uint8>(alpha * 0.4));
+	drawPixels(target, lines);
 }
 
 // --- visualization grid sizing ----------------------------------------------
@@ -1268,6 +1424,8 @@ VisualizationManager::VisualizationManager()
 	addLayer(std::make_unique<LifeDrawingLayer>());
 	addLayer(std::make_unique<TrailsLayer>());
 	addLayer(std::make_unique<HabitabilityLayer>());
+	addLayer(std::make_unique<OrbitLayer>());
+	addLayer(std::make_unique<RocheLayer>());
 	addLayer(std::make_unique<LagrangeLayer>());
 }
 

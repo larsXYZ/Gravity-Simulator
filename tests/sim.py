@@ -135,7 +135,7 @@ class Sim:
     DEFAULTS = dict(seed=1, timestep=1, fuel_burn=0, gravity=1, heat=1, bloom=1, gui=1, system_insight=0,
                     autobound=0, viz_density=50, max_particles=10000, layer_gravity=0, layer_temperature=0,
                     layer_gravity_vectors=0, layer_life=0, layer_trails=0, layer_habitability=0,
-                    layer_lagrange=0)
+                    layer_orbit=0, layer_roche=0, layer_lagrange=0)
 
     def reset(self, **settings):
         """Empty, paused space with DEFAULTS, whatever was changed before."""
@@ -281,6 +281,15 @@ class Sim:
     def ui_set(self, name, value):
         """Check box 0/1, slider number, list item (text or number), or text."""
         self.cmd(f"UI SET {name} {int(value) if isinstance(value, bool) else value}")
+
+    def select(self, body):
+        """Click a body with the Info tool. It must be in view, and no panel in front of it."""
+        o = self.object(body)
+        self.ui_set("tools", "Info (I)")
+        self.click(*self.world_to_window(o["x"], o["y"]))
+        self.flush()
+        if self.ui_get("object_info_name") != o["name"]:
+            raise SimError(f"clicked another body than {body}")
 
     def ui_close(self, name):
         """Click the close button of a panel."""

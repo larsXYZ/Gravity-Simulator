@@ -81,6 +81,8 @@ void Space::syncConfigToWidgets()
 	vizDensitySlider->setValue(static_cast<float>(config.viz_density));
 	trailsLayerCheckBox->setChecked(config.layer_trails);
 	habitabilityLayerCheckBox->setChecked(config.layer_habitability);
+	orbitLayerCheckBox->setChecked(config.layer_orbit);
+	rocheLayerCheckBox->setChecked(config.layer_roche);
 	lagrangeLayerCheckBox->setChecked(config.layer_lagrange);
 	autoBound->setChecked(config.autobound);
 	timeStepSlider->setValue(config.timestep_slider_value);
@@ -176,6 +178,11 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 			break;
 		case sf::Keyboard::F11:
 			config.layer_lagrange = !config.layer_lagrange;
+			syncConfigToWidgets();
+			saveOptions();
+			break;
+		case sf::Keyboard::F12:
+			config.layer_orbit = !config.layer_orbit;
 			syncConfigToWidgets();
 			saveOptions();
 			break;
@@ -528,13 +535,13 @@ void Space::initSetup()
 	// Two-column options menu: simulation settings on the left, overlay layers,
 	// visualization density and predictor tuning on the right.
 	constexpr float kMenuW = 380.0f;
-	constexpr float kMenuH = 386.0f;
+	constexpr float kMenuH = 438.0f;
 	constexpr float kLeftX = 12.0f;
 	constexpr float kRightX = 196.0f;
 	constexpr float kControlW = 160.0f;
 
 	optionsMenu->setSize(kMenuW, kMenuH);
-	optionsMenu->setPosition("50% - 190", "50% - 193");
+	optionsMenu->setPosition("50% - 190", "50% - 219");
 	optionsMenu->setVisible(false);
 	optionsMenu->setCloseBehavior(tgui::ChildWindow::CloseBehavior::Hide);
 
@@ -616,7 +623,7 @@ void Space::initSetup()
 	});
 	optionsMenu->add(diagnosticsButton);
 
-	// Visualization layers (see visualization.h). F2/F3/F4/F6/F8/F10/F11 toggle them too.
+	// Visualization layers (see visualization.h). F2/F3/F4/F6/F8/F10/F11/F12 toggle them too.
 	gravityLayerCheckBox->setPosition(kRightX, 8);
 	gravityLayerCheckBox->setChecked(config.layer_gravity);
 	gravityLayerCheckBox->onChange([this](bool checked) { config.layer_gravity = checked; saveOptions(); });
@@ -653,19 +660,31 @@ void Space::initSetup()
 	habitabilityLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(habitabilityLayerCheckBox);
 
-	lagrangeLayerCheckBox->setPosition(kRightX, 164);
+	orbitLayerCheckBox->setPosition(kRightX, 164);
+	orbitLayerCheckBox->setChecked(config.layer_orbit);
+	orbitLayerCheckBox->onChange([this](bool checked) { config.layer_orbit = checked; saveOptions(); });
+	orbitLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(orbitLayerCheckBox);
+
+	rocheLayerCheckBox->setPosition(kRightX, 190);
+	rocheLayerCheckBox->setChecked(config.layer_roche);
+	rocheLayerCheckBox->onChange([this](bool checked) { config.layer_roche = checked; saveOptions(); });
+	rocheLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(rocheLayerCheckBox);
+
+	lagrangeLayerCheckBox->setPosition(kRightX, 216);
 	lagrangeLayerCheckBox->setChecked(config.layer_lagrange);
 	lagrangeLayerCheckBox->onChange([this](bool checked) { config.layer_lagrange = checked; saveOptions(); });
 	lagrangeLayerCheckBox->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(lagrangeLayerCheckBox);
 
 	// Shared sampling density for spatial visualization layers (heatmaps etc.).
-	vizDensityLabel->setPosition(kRightX, 191);
+	vizDensityLabel->setPosition(kRightX, 243);
 	vizDensityLabel->setTextSize(12);
 	vizDensityLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(vizDensityLabel);
 
-	vizDensitySlider->setPosition(kRightX, 208);
+	vizDensitySlider->setPosition(kRightX, 260);
 	vizDensitySlider->setSize(kControlW, 16);
 	vizDensitySlider->setMinimum(VIZ_DENSITY_MIN);
 	vizDensitySlider->setMaximum(VIZ_DENSITY_MAX);
@@ -678,12 +697,12 @@ void Space::initSetup()
 	});
 	optionsMenu->add(vizDensitySlider);
 
-	predBodiesLabel->setPosition(kRightX, 234);
+	predBodiesLabel->setPosition(kRightX, 286);
 	predBodiesLabel->setTextSize(12);
 	predBodiesLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(predBodiesLabel);
 
-	predBodiesSlider->setPosition(kRightX, 251);
+	predBodiesSlider->setPosition(kRightX, 303);
 	predBodiesSlider->setSize(kControlW, 16);
 	predBodiesSlider->setMinimum(1);
 	predBodiesSlider->setMaximum(100);
@@ -695,12 +714,12 @@ void Space::initSetup()
 	});
 	optionsMenu->add(predBodiesSlider);
 
-	predMassRatioLabel->setPosition(kRightX, 276);
+	predMassRatioLabel->setPosition(kRightX, 328);
 	predMassRatioLabel->setTextSize(12);
 	predMassRatioLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(predMassRatioLabel);
 
-	predMassRatioSlider->setPosition(kRightX, 293);
+	predMassRatioSlider->setPosition(kRightX, 345);
 	predMassRatioSlider->setSize(kControlW, 16);
 	predMassRatioSlider->setMinimum(0);
 	predMassRatioSlider->setMaximum(50);
@@ -712,12 +731,12 @@ void Space::initSetup()
 	});
 	optionsMenu->add(predMassRatioSlider);
 
-	predCorridorLabel->setPosition(kRightX, 318);
+	predCorridorLabel->setPosition(kRightX, 370);
 	predCorridorLabel->setTextSize(12);
 	predCorridorLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(predCorridorLabel);
 
-	predCorridorSlider->setPosition(kRightX, 335);
+	predCorridorSlider->setPosition(kRightX, 387);
 	predCorridorSlider->setSize(kControlW, 16);
 	predCorridorSlider->setMinimum(0);
 	predCorridorSlider->setMaximum(100);
@@ -729,7 +748,7 @@ void Space::initSetup()
 	});
 	optionsMenu->add(predCorridorSlider);
 
-	optionsMenu->setPosition("50% - 190", "50% - 193");
+	optionsMenu->setPosition("50% - 190", "50% - 219");
 	optionsMenu->setSize(kMenuW, kMenuH);
 
 	// Apply loaded/current config to every option widget (also refreshes labels).

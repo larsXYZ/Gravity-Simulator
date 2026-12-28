@@ -161,6 +161,8 @@ private:
 	tgui::CheckBox::Ptr lifeLayerCheckBox = tgui::CheckBox::create("Life");
 	tgui::CheckBox::Ptr trailsLayerCheckBox = tgui::CheckBox::create("Trails");
 	tgui::CheckBox::Ptr habitabilityLayerCheckBox = tgui::CheckBox::create("Habitability");
+	tgui::CheckBox::Ptr orbitLayerCheckBox = tgui::CheckBox::create("Orbit");
+	tgui::CheckBox::Ptr rocheLayerCheckBox = tgui::CheckBox::create("Roche limit");
 	tgui::CheckBox::Ptr lagrangeLayerCheckBox = tgui::CheckBox::create("Lagrange points");
 	tgui::CheckBox::Ptr bloomCheckBox = tgui::CheckBox::create("Bloom");
 	tgui::Slider::Ptr vizDensitySlider = tgui::Slider::create();

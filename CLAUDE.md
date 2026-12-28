@@ -58,7 +58,7 @@ Using the interface (window pixels, no real mouse involved):
     with sim.hold_key("UP"): sim.step(100)   # steer the ship
 ```
 
-Also: `sim.move`, `sim.click`, `sim.press`/`release`, `sim.wheel`, `sim.press_key`.
+Also: `sim.select(id)` (click a body with the Info tool), `sim.move`, `sim.click`, `sim.press`/`release`, `sim.wheel`, `sim.press_key`.
 
 `--test`: hidden window, temporary settings folder, starts paused, free port (written to `--port-file PATH`), no error dialogs, closes when its script ends (`--owner PID`) or after `--idle-timeout` seconds (600) without a command.
 
@@ -77,6 +77,8 @@ To show the user a running game instead: `Gravity-Simulator.exe --skip-launcher 
 | `tests/test_udp.py` | Commands, save files, leaving the user alone |
 | `tests/test_interface.py` | Every tool, option and panel, used with the mouse |
 | `tests/test_lagrange.py` | Lagrange points: light bodies staying there, the pair, the layer |
+| `tests/test_orbit_layer.py` | Orbit layer: bodies stay on the line drawn at the start |
+| `tests/test_roche_layer.py` | Roche limit layer: rings are where shedding and breakup start; the Options menu fits 800x600 |
 | `tests/test_pictures.py` | `SHOT` and what is drawn |
 | `tests/benchmark.py` | Update and draw times on a Release build; `--compare OLD.exe` against another build. Run by hand after changes to the main loop, particles or drawing |
 | `tests/manual/` | `camera.py` (opens a window) and `focus.py` (takes over the mouse): run these only when the user is not using the PC |
@@ -152,7 +154,7 @@ Example: `ADD 0 0 0 0 100 WHITEDWARF`
 
 ### SET/GET keys
 
-`gravity`, `heat`, `bloom`, `gui`, `system_insight`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `layer_habitability`, `layer_lagrange`, `viz_density`, `temperature_unit`, `max_particles`, `show_console`
+`gravity`, `heat`, `bloom`, `gui`, `system_insight`, `autobound`, `fuel_burn`, `render_life`, `timestep`, `paused`, `seed`, `pred_bodies`, `pred_mass_ratio`, `pred_corridor`, `layer_gravity`, `layer_temp` (alias `layer_temperature`), `layer_gravity_vectors` (alias `layer_grav_vectors`), `layer_life` (legacy alias `render_life`), `layer_trails`, `layer_habitability`, `layer_orbit`, `layer_roche`, `layer_lagrange`, `viz_density`, `temperature_unit`, `max_particles`, `show_console`
 
 Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
@@ -164,7 +166,7 @@ Boolean settings use `0`/`1`. Example: `SET gravity 0`, `GET bloom`
 
 ### Persistent Options menu settings
 
-Options-menu choices are saved automatically whenever changed (widget callbacks, F2/F3/F4/F6/F8/F10/F11 layer hotkeys, and UDP `SET` for option keys) to `%APPDATA%/Gravity-Simulator/options.json` and loaded on startup before the widgets are initialized. Persisted fields: `gravity_enabled`, `heat_enabled`, `bloom_enabled`, `autobound`, `fuel_burn_rate`, `temperature_unit`, `layer_gravity`, `layer_temperature`, `layer_gravity_vectors`, `layer_life`, `layer_trails`, `layer_habitability`, `layer_lagrange`, `viz_density`, `predictor_max_bodies`, `predictor_mass_ratio`, `predictor_corridor_factor`, `max_particles`, `show_console`. Session state (`paused`, `timestep`, `seed`, `gui`, `system_insight`, camera) is not persisted. Missing/corrupt/partial files fall back to defaults and out-of-range values are clamped; delete `options.json` to reset to defaults. Loading a save state (F7/`LOAD`) applies that scene's config for the session without rewriting `options.json`.
+Options-menu choices are saved automatically whenever changed (widget callbacks, F2/F3/F4/F6/F8/F10/F11/F12 layer hotkeys, and UDP `SET` for option keys) to `%APPDATA%/Gravity-Simulator/options.json` and loaded on startup before the widgets are initialized. Persisted fields: `gravity_enabled`, `heat_enabled`, `bloom_enabled`, `autobound`, `fuel_burn_rate`, `temperature_unit`, `layer_gravity`, `layer_temperature`, `layer_gravity_vectors`, `layer_life`, `layer_trails`, `layer_habitability`, `layer_orbit`, `layer_roche`, `layer_lagrange`, `viz_density`, `predictor_max_bodies`, `predictor_mass_ratio`, `predictor_corridor_factor`, `max_particles`, `show_console`. Session state (`paused`, `timestep`, `seed`, `gui`, `system_insight`, camera) is not persisted. Missing/corrupt/partial files fall back to defaults and out-of-range values are clamped; delete `options.json` to reset to defaults. Loading a save state (F7/`LOAD`) applies that scene's config for the session without rewriting `options.json`.
 
 Launcher window mode/resolution are remembered separately in `%APPDATA%/Gravity-Simulator/settings.txt` (written only by the launcher START button). `--skip-launcher` runs only read this file as a fallback for unspecified `--width`/`--height`/window-mode flags and never overwrite it.
 
@@ -189,13 +191,15 @@ The Options menu also has a `Max particles` slider (left column, under Temperatu
 - Life (`layer_life`, F4): life rings and civilization connection lines.
 - Trails (`layer_trails`, F8): long orbital trails for all bodies.
 - Habitability (`layer_habitability`, F10): spatial habitability heatmap for a hypothetical TERRESTRIAL planet showing the union/max envelope across all attainable atmospheres A in [0, maxAtmo] (0..600 kPa). Ambient equilibrium temperature T_eq from heat-emitting bodies is heated with the game's greenhouse formula T_body(A) = T_eq * (1 + greenHouseEffectMult*A); the supported-biomass formula (with both temperature and atmosphere comfort terms) is maximized analytically over A at each point (denominator is a convex quadratic in A, best A clamped to [0, maxAtmo], O(1) per sample) and log-compressed for visibility; inhospitable areas are transparent, fading into a translucent orange/yellow fringe and brighter green where strongly habitable.
+- Orbit (`layer_orbit`, F12): path of the body in Object Info around the common centre with its partner, as if only the two existed (ellipse, or open when it escapes), and the partner's own path fainter, left out when it hardly moves. Drawn under the bodies. Maths in `src/orbit_path.h/.cpp`.
+- Roche limit (`layer_roche`, no hotkey, on by default): where the lighter body of that pair would break up at the other one, and fainter where it starts to shed; purple for magnetars. Nothing when it would not be torn. Zones from `RocheLimit::zonesFor`.
 - Lagrange points (`layer_lagrange`, F11): L1 to L5 of the body in Object Info and its partner; nothing without a selection. Red crosses, one arm towards the centre of the pair and one along the orbit. They fade when the orbit is not circular or other bodies disturb. Maths in `src/lagrange.h/.cpp`.
 
-The partner (`src/orbit_partner.h/.cpp`, `ObjectInfo::getPartnerId()`) is the strongest attractor, except that a moon goes with its planet even where the star pulls harder. The line, Roche ring and distance in Object Info use the same partner; `attractor` in `OBJECT` is still the raw strongest pull.
+The partner (`src/orbit_partner.h/.cpp`, `ObjectInfo::getPartnerId()`) is the strongest attractor, except that a moon goes with its planet even where the star pulls harder. The line and distance in Object Info and the orbit, Roche limit and Lagrange layers use the same partner, and these layers show nothing without a selection; `attractor` in `OBJECT` is still the raw strongest pull.
 
 ### KEY names
 
-`P` (pause), `R` (reset), `N`, `O`, `A`, `D`, `C`, `G`, `S`, `Q`, `I`, `F`, `B`, `COMMA`, `PERIOD`, `F1` (toggle GUI), `F2` (gravity potential layer), `F3` (steady-state temp layer), `F4` (life drawing layer), `F5` (save state), `F6` (gravity vectors layer), `F7` (load state), `F8` (trails layer), `F9` (toggle System Insight panel), `F10` (habitability layer), `F11` (Lagrange points). All letters, `UP`, `DOWN`, `LEFT`, `RIGHT`, `SPACE`, `ENTER`, `ESCAPE`, `BACKSPACE`, `LCTRL`, `RCTRL`, `LSHIFT`, `RSHIFT` also work, mostly useful with `KEYDOWN`. `KEY` only does what happens on release; choosing a tool or changing the timestep needs `KEYDOWN`.
+`P` (pause), `R` (reset), `N`, `O`, `A`, `D`, `C`, `G`, `S`, `Q`, `I`, `F`, `B`, `COMMA`, `PERIOD`, `F1` (toggle GUI), `F2` (gravity potential layer), `F3` (steady-state temp layer), `F4` (life drawing layer), `F5` (save state), `F6` (gravity vectors layer), `F7` (load state), `F8` (trails layer), `F9` (toggle System Insight panel), `F10` (habitability layer), `F11` (Lagrange points), `F12` (orbit layer). All letters, `UP`, `DOWN`, `LEFT`, `RIGHT`, `SPACE`, `ENTER`, `ESCAPE`, `BACKSPACE`, `LCTRL`, `RCTRL`, `LSHIFT`, `RSHIFT` also work, mostly useful with `KEYDOWN`. `KEY` only does what happens on release; choosing a tool or changing the timestep needs `KEYDOWN`.
 
 ### System Insight panel
 
@@ -209,7 +213,7 @@ Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()
 - **Colony ships**: use a Lambert orbital-transfer planner around the common central body (star, shared parent for moons, etc.) with a small N-body target predictor and receding-horizon guidance; timeout 80,000 time units; cadence/16-ship cap/retargeting/particle trail preserved.
 - **Player ship landing**: `SpaceShip` lands on `ROCKY`/`TERRESTRIAL` worlds below `TERRESTRIALLIMIT` when relative speed <= `maxCollisionSpeed` (0.5); it snaps to the surface and rides the planet, locks controls for ~60 frames, and `Up` takes off along the outward normal. Fast impacts/non-landable bodies keep the existing shield/explosion behavior.
 - **Remnant cooling**: `WHITEDWARF`/`NEUTRONSTAR` radiative cooling is divided by `REMNANT_COOLING_SLOWDOWN` (400; ~18-22 h time constant at 1x, no floor). Habitable distance is shown by the **Habitability** / **Temperature** layers — do NOT render goldilocks/HZ rings in Object Info or tool previews.
-- **Roche limit** (`src/roche_limit.h`, the only place with the rule and its constants): limit = k × victim radius × cbrt(heavy mass / victim mass). `STRETCH_K` 6 (turns egg-shaped, drawing only), `SHEDDING_K` 4.5 (loses mass, faster when deeper: `SHEDDING_RATE` 1/1000 per time unit at the inner edge), `BREAKUP_K` 3.5 (bursts). Used by the simulation, predictor (path is orange while shedding), rings of the placement preview and Object Info (`drawTidalRings`: breakup, and fainter shedding) and the system generator, which keeps worlds and moons outside the shedding zone.
+- **Roche limit** (`src/roche_limit.h`, the only place with the rule and its constants): limit = k × victim radius × cbrt(heavy mass / victim mass). `STRETCH_K` 6 (turns egg-shaped, drawing only), `SHEDDING_K` 4.5 (loses mass, faster when deeper: `SHEDDING_RATE` 1/1000 per time unit at the inner edge), `BREAKUP_K` 3.5 (bursts). Used by the simulation, predictor (path is orange while shedding), rings of the placement preview and the Roche limit layer (`drawTidalRings` in `visualization.cpp`: breakup, and fainter shedding) and the system generator, which keeps worlds and moons outside the shedding zone.
   - Not torn: compact remnants, bodies below mass 4 (shedding stops there, a body on a circular orbit in the zone ends as a small survivor) and bodies above 30% of the heavy body's mass, which merge instead; the 30% rule does not apply to compact remnants.
   - `Space::shedMass`: dust has no mass, so all shed mass, momentum, heat and fuel go to the heavy body at once (`splitOff` + `becomeAbsorbedBy`); the dust stream is only its look. Losing mass never refuels a star; a brown dwarf fed above 600 ignites with full fuel, as in a merger.
   - `disintegratePlanet` with a heavy body lines the pieces up along the path (faster first, slower last: becomes an arc, then a ring). The pieces are lighter than 4, so they do not break up again. Without one (explosions) they fill a disc as before.

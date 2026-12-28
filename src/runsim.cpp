@@ -92,6 +92,8 @@ void Space::nameWidgets()
 	lifeLayerCheckBox->setWidgetName("layer_life");
 	trailsLayerCheckBox->setWidgetName("layer_trails");
 	habitabilityLayerCheckBox->setWidgetName("layer_habitability");
+	orbitLayerCheckBox->setWidgetName("layer_orbit");
+	rocheLayerCheckBox->setWidgetName("layer_roche");
 	lagrangeLayerCheckBox->setWidgetName("layer_lagrange");
 	vizDensityLabel->setWidgetName("viz_density_label");
 	vizDensitySlider->setWidgetName("viz_density");
@@ -159,8 +161,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	gui.add(timeStepSlider);
 
 	gui.add(optionsMenu);
-	// Same centered placement as Space::initSetup() (menu is 380x386).
-	optionsMenu->setPosition("50% - 190", "50% - 193");
+	// Same centered placement as Space::initSetup() (menu is 380x438).
+	optionsMenu->setPosition("50% - 190", "50% - 219");
 	gui.add(optionsButton);
 	gui.add(insightButton);
 	gui.add(clearButton);
@@ -181,7 +183,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	bloom.init(window_size.x, window_size.y);
 	body_renderer.init();
 
-	// Visualization layers (gravity potential, steady-state temperature, gravity vectors, life drawing, trails, habitability, Lagrange points)
+	// Visualization layers (gravity potential, steady-state temperature, gravity vectors, life drawing, trails, habitability, orbit, Roche limit, Lagrange points)
 	VisualizationManager visualizations;
 
 	// UDP command server

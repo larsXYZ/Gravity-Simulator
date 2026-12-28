@@ -5,6 +5,7 @@
 #include "input.h"
 #include "physics_utils.h"
 #include "roche_limit.h"
+#include "visualization.h"
 #include <algorithm>
 #include <cmath>
 
@@ -543,7 +544,7 @@ public:
 				context.window.draw(center_point);
 
 				//DRAWING ROCHE LIMIT
-				drawTidalRings(context.window, temp_planet, *target, context.zoom, 255);
+				drawTidalRings(context.window, temp_planet, *target, 255);
 
 				//DRAWING PLANET
 				sf::CircleShape bump(temp_planet.getRadius());

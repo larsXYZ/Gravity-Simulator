@@ -646,6 +646,8 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "viz_density") { int v; if (!(iss >> v) || v < VIZ_DENSITY_MIN || v > VIZ_DENSITY_MAX) return "ERR range 0..100"; c.viz_density = v; space.saveOptions(); return "OK"; }
         if (key == "layer_trails") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_trails = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "layer_habitability") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_habitability = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "layer_orbit") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_orbit = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "layer_roche") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_roche = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "layer_lagrange") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_lagrange = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "temperature_unit") { int v; if (!(iss >> v) || v < 0 || v > 2) return "ERR range 0..2"; c.temperature_unit = v; space.saveOptions(); return "OK"; }
         if (key == "max_particles") { int v; if (!(iss >> v) || v < MAX_PARTICLES_MIN || v > MAX_PARTICLES_MAX) return "ERR range 0..20000"; c.max_particles = v; space.saveOptions(); return "OK"; }
@@ -680,6 +682,8 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "viz_density") return std::to_string(c.viz_density);
         if (key == "layer_trails") return std::to_string(c.layer_trails ? 1 : 0);
         if (key == "layer_habitability") return std::to_string(c.layer_habitability ? 1 : 0);
+        if (key == "layer_orbit") return std::to_string(c.layer_orbit ? 1 : 0);
+        if (key == "layer_roche") return std::to_string(c.layer_roche ? 1 : 0);
         if (key == "layer_lagrange") return std::to_string(c.layer_lagrange ? 1 : 0);
         if (key == "temperature_unit") return std::to_string(c.temperature_unit);
         if (key == "max_particles") return std::to_string(c.max_particles);
