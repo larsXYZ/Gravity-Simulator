@@ -10,6 +10,11 @@ namespace
 	constexpr double MIN_RADIUS_PX = 0.8;      // smaller bodies stay visible as a dot
 	constexpr float DETAIL_RADIUS_PX = 2.0f;   // bands and cities appear from this size
 	constexpr float NIGHT_DARKNESS = 0.8f;
+	constexpr std::size_t OPENED_STAR_GLOWS = 8;
+	constexpr double OPENED_STAR_REACH = 11.0; // in radii of a piece times cube root of their number
+	constexpr double OPENED_STAR_GLOW = 105.0;
+	constexpr double OPENED_STAR_LIMIT = 0.25;  // of the brightness of the screen, as for explosions
+	constexpr double GLOW_AVERAGE = 0.26;       // brightness of a glow over its square
 
 	sf::Color brighten(sf::Color color, double amount)
 	{
@@ -44,7 +49,7 @@ namespace
 				color = mix_colors(color, mix_colors(body.getLife().getCol(), sf::Color::White, 0.5), 0.28 * density);
 			}
 		}
-		return heated_color(color, body.getTemp());
+		return heated_color(color, body.getTemp() + body.getInnerHeat());
 	}
 
 	// Places on a surface that are the same in every frame.
@@ -201,6 +206,58 @@ double BodyRenderer::glowShare(int tornFrom, sf::Vector2f position, double reach
 	return std::pow(std::max(sharing, 1.0), -0.6); // not -1: their glow is smaller than that of the whole body
 }
 
+// The light of stars that tides have opened: one glow around all pieces at first, about as strong
+// as that of the star, then along the arc. Not one glow for each piece: hundreds of very faint
+// ones add up to the wrong colour.
+void BodyRenderer::addOpenedStars(const std::vector<CelestialBody>& bodies)
+{
+	struct Glow { sf::Vector2f position; double reach; sf::Color color; double alpha; };
+	std::vector<Glow> glows;
+	std::unordered_map<int, std::vector<const CelestialBody*>> stars;
+	for (const auto& body : bodies)
+		if (body.isTornFromStar())
+			stars[body.getTornFrom()].push_back(&body); // stays in the order from tip to tip
+	for (const auto& [id, pieces] : stars)
+	{
+		const CelestialBody& any = *pieces.front(); // they are all alike
+		const double opened = any.getInnerHeat() / INNER_HEAT;
+		const double own = 0.8 * std::exp(-any.getAge() / INNER_HEAT_RISE); // that the star had already
+		if (opened + own < 0.01)
+			continue;
+		const double reach = OPENED_STAR_REACH * any.getRadius() * std::cbrt(static_cast<double>(pieces.size()));
+		const std::size_t count = std::min(OPENED_STAR_GLOWS, pieces.size());
+		std::vector<sf::Vector2f> centers(count);
+		std::vector<double> temperatures(count);
+		for (std::size_t i = 0; i < count; ++i)
+		{
+			const std::size_t first = i * pieces.size() / count, last = (i + 1) * pieces.size() / count;
+			for (std::size_t k = first; k < last; ++k)
+			{
+				centers[i] += pieces[k]->getPosition() / static_cast<float>(last - first);
+				temperatures[i] += (pieces[k]->getTemp() + pieces[k]->getInnerHeat()) / static_cast<double>(last - first);
+			}
+		}
+		// A bright one near the pieces, and a wide one that only comes with the hot matter.
+		for (const auto [size, brightness] : { std::pair(1.0, 0.7 * opened), std::pair(0.5, opened + own) })
+			for (std::size_t i = 0; i < count; ++i)
+			{
+				double sharing = 0.0; // as in glowShare
+				for (const auto& other : centers)
+					sharing += std::max(0.0, 1.0 - std::hypot(other.x - centers[i].x, other.y - centers[i].y) / (size * reach));
+				glows.push_back({ centers[i], size * reach, heat_color(std::min(temperatures[i], 4800.0)),
+					OPENED_STAR_GLOW * brightness * std::pow(sharing, -0.6) });
+			}
+	}
+
+	// Seen from close by, they must not fill the screen with light.
+	double light = 0.0;
+	for (const Glow& glow : glows)
+		light += glow.alpha / 255.0 * GLOW_AVERAGE * shapes.shareOfScreen(glow.position, glow.reach);
+	const double dimming = light > OPENED_STAR_LIMIT ? OPENED_STAR_LIMIT / light : 1.0;
+	for (const Glow& glow : glows)
+		shapes.add(ShapeBatch::GLOW, { glow.position }, glow.reach, withAlpha(glow.color, dimming * glow.alpha));
+}
+
 void BodyRenderer::addWorld(const CelestialBody& body)
 {
 	ShapeBatch::Place place = placeOf(body);
@@ -211,8 +268,14 @@ void BodyRenderer::addWorld(const CelestialBody& body)
 
 	ShapeBatch::GlowShare share;
 	if (body.getTornFrom() >= 0)
-		share = [this, &body, &place](double reach) { return glowShare(body.getTornFrom(), place.position, reach); };
-	shapes.addShine(place, body.getTemp(), radius, heat_color(body.getTemp()), 1.0, share);
+		share = [this, &body, &place, radius](double reach)
+		{
+			if (body.isTornFromStar() && reach > 5.0 * radius)
+				return 0.0; // addOpenedStars
+			return glowShare(body.getTornFrom(), place.position, reach);
+		};
+	const double temperature = body.getTemp() + body.getInnerHeat();
+	shapes.addShine(place, temperature, radius, heat_color(temperature), 1.0, share);
 
 	if (body.getType() == TERRESTRIAL && body.getCurrentAtmosphere() > 0.0)
 	{
@@ -384,6 +447,7 @@ void BodyRenderer::draw(sf::RenderTarget& target, const std::vector<CelestialBod
 	shapes.begin(target);
 	findLights(bodies);
 	findPieces(bodies);
+	addOpenedStars(bodies);
 	for (const auto& body : bodies)
 	{
 		switch (body.getType())

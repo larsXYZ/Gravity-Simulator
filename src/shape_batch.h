@@ -36,6 +36,8 @@ public:
 
 	[[nodiscard]] bool isShaded() const noexcept { return shaded; }
 	[[nodiscard]] const sf::FloatRect& visibleArea() const noexcept { return visible; }
+	// The part of the picture that is covered by the square around a shape.
+	[[nodiscard]] double shareOfScreen(sf::Vector2f position, double radius) const;
 	[[nodiscard]] float pixelSize() const noexcept { return pixel; } // in the world
 
 private:

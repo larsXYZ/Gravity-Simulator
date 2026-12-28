@@ -132,6 +132,15 @@ void ShapeBatch::add(Kind kind, const Place& place, double radius, sf::Color col
 			{ tc * corner.x - ts * corner.y + kindOffset(kind), ts * corner.x + tc * corner.y }));
 }
 
+double ShapeBatch::shareOfScreen(sf::Vector2f position, double radius) const
+{
+	const auto r = static_cast<float>(radius);
+	sf::FloatRect seen;
+	if (!sf::FloatRect(position.x - r, position.y - r, 2 * r, 2 * r).intersects(visible, seen))
+		return 0.0;
+	return static_cast<double>(seen.width) * seen.height / (static_cast<double>(visible.width) * visible.height);
+}
+
 void ShapeBatch::addPlain(const sf::Vector2f (&corners)[4], const sf::Color (&colors)[4])
 {
 	const auto append = [&](int i) { vertices.append(sf::Vertex(corners[i], colors[i], { kindOffset(PLAIN), 0.0f })); };

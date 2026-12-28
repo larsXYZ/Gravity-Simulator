@@ -157,6 +157,20 @@ def test_dust_has_the_colour_of_a_body_as_hot(sim, tmp_path, temperature, bloom)
     assert all(abs(a - b) < 40 for a, b in zip(body, dust)), (body, dust)
 
 
+def test_very_hot_dust_sparkles_instead_of_hiding_the_view(sim, tmp_path):
+    """Its light must not go on growing with the temperature: exploded hot stars leave dust of 200,000 K."""
+    sim.cmd("SET bloom 0")
+    reach = {}  # of the light around one particle, in particle radii (2, 12.8 pixels each)
+    for temperature in 3000, 5900, 6100, 20000, 66000, 200000:
+        image = show(sim, tmp_path, [], 100, [(0, 0, temperature)])
+        reach[temperature] = sum(brightness(image.getpixel((x, 360))) > 1 for x in range(640, 1280)) / 25.6
+    sizes = list(reach.values())
+    assert sizes == sorted(sizes), reach
+    assert 1.4 < reach[3000] < 1.7 and 2.1 < reach[5900] < 2.5, ("ordinary dust has changed", reach)
+    assert reach[6100] - reach[5900] < 0.1, ("a jump", reach)
+    assert reach[200000] < 2.2 * reach[5900], reach
+
+
 @pytest.mark.parametrize("shaders", [True, False])
 def test_tides_stretch_the_drawing(tmp_path, shaders):
     with Sim(shaders=shaders) as sim:

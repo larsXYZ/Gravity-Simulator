@@ -189,6 +189,8 @@ void Space::drawEffects(sf::RenderTarget &window)
 
 void Space::drawDust(sf::RenderTarget &window)
 {
+    const sf::View& view = window.getView();
+    dust_in_view = { view.getCenter() - view.getSize() / 2.0f, view.getSize() };
     particles->render_all(window);
 }
 

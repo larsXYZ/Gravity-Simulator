@@ -89,6 +89,8 @@ private:
 	std::vector<Planet> planets;
 	std::vector<Planet> pending_planets;
 	std::unique_ptr<IParticleContainer> particles;
+	size_t spare_dust = 0; // room made by removing dust that no new dust has taken yet
+	sf::FloatRect dust_in_view; // what the last picture showed: dust there is not missed unnoticed
 	std::vector<Explosion> explosions;
 	std::vector<StarshineFade> starshine_fades;
 	std::vector<Missile> missiles;
@@ -242,7 +244,7 @@ private:
 	void applyTides();
 	void heatByTides(Planet& victim, double stretch) const;
 	void addStream(const Planet& victim, const Planet& heavy, double lost_part);
-	size_t dustRoom(double share = 1.0) const;
+	size_t makeDustRoom(size_t wanted, double share = 1.0);
 	void absorbCollidedPlanets(const std::vector<CollisionEvent>& collision_events);
 	void killBurntOutStars();
 	void launchColonyShips();
@@ -283,7 +285,7 @@ public:
 	void generateStableSystem(double starMass, int numPlanets, double systemRadius, sf::Vector2f pos, sf::Vector2f velocity = {});
 	void addExplosion(sf::Vector2f p, double s, sf::Vector2f v, int l);
 	void fadeStarshine(const Planet& star);
-	void addParticle(sf::Vector2f p, sf::Vector2f v, double s, double lifespan, double initial_temp = 2000.0);
+	void addParticle(sf::Vector2f p, sf::Vector2f v, double s, double lifespan, double initial_temp = 2000.0, double inner_heat = 0.0);
 	void updateEffects();
 	double matterFallingInto(const Planet& hole) const;
 	bool launchColonyShip(Planet& source);

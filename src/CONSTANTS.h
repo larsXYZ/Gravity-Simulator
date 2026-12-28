@@ -121,6 +121,11 @@ const double STREAM_FAR_SIDE = 0.25;        // part that leaves on the side away
 const double STREAM_SPEED = 0.4;            // when leaving the body, in its circular speeds
 const double STREAM_FREE_RADIUS = 2.5;      // in radii; about where the pull of a shedding body ends
 const int DUST_MIN_PHYSICS_SIZE = 15;
+// When max_particles is reached, new dust takes the place of old (Space::makeDustRoom)
+const double DUST_YOUNG = 2000.0;           // younger dust is never taken
+const double DUST_OLD = 10000.0;            // dust in sight is taken only from this age,
+const double DUST_SEEN_SHARE = 0.1;         // and at most this part of all dust at a time
+const double DUST_TINY = 0.0005;            // of the width of the view: too small to be missed
 
 //COLLISIONS
 const int COLLISION_HEAT_MULTIPLIER = 450000;
@@ -203,5 +208,16 @@ const double BREAKUP_MIN_TEMP = 3000.0;   // of the pieces, for a body that was 
 const double BREAKUP_DUST = 60.0;         // particles times radius
 const double BREAKUP_DENSER_MIDDLE = 0.6; // of the dust; 0 spreads it evenly from tip to tip
 const double BREAKUP_SPEED = 1.0;         // of the pieces at the tips, away from the middle, in speeds of the streams there
+// Stars and brown dwarfs are hotter inside. What tides lay open looks this much hotter: it lights
+// up within about INNER_HEAT_RISE and fades within about INNER_HEAT_TIME. Only seen: the
+// temperature of the pieces is not changed.
+const double INNER_HEAT = 2500.0;
+const double INNER_HEAT_RISE = 120.0;
+const double INNER_HEAT_TIME = 2000.0;
+
+// The light around a dust particle grows with the square root of its temperature up to here (K),
+// then by at most GLOW_GROWTH_LEFT times the size of the particle
+const double GLOW_LEVELS_OFF = 6000.0;
+const double GLOW_GROWTH_LEFT = 2.5;
 const double MIN_DT_DISINTEGRATE_GRACE_PERIOD = 2000.0;
 const double MAX_DT_DISINTEGRATE_GRACE_PERIOD = 15000.0;

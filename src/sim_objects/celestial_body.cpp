@@ -287,6 +287,12 @@ double CelestialBody::maxFuel() const noexcept
 	return 0.0;
 }
 
+bool CelestialBody::hasStellarInterior() const noexcept
+{
+	// A little fuel can also come from a star that was torn apart nearby.
+	return planetType == STAR || planetType == BROWNDWARF || (planetType <= GASGIANT && fuel > 0.1 * getMass());
+}
+
 double CelestialBody::fuelFraction() const noexcept
 {
 	const double mf = maxFuel();

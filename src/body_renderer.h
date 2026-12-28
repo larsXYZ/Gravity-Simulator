@@ -42,6 +42,7 @@ private:
 	void findLights(const std::vector<CelestialBody>& bodies);
 	float nightStrength(const CelestialBody& body, float& lightAngle) const;
 
+	void addOpenedStars(const std::vector<CelestialBody>& bodies);
 	void addWorld(const CelestialBody& body);
 	void addStar(const CelestialBody& body);
 	void addRemnant(const CelestialBody& body);

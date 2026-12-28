@@ -42,6 +42,7 @@ private:
 	//FOR DISINTEGRATION AND IGNORING
 	double disintegrate_grace_end_time = 0;
 	int torn_from = -1; // id of the body that tides tore into this piece and others; not saved
+	bool torn_from_star = false; // the same for a body with a stellar interior
 	std::vector<int> ignore_ids;
 
 	//TIDES
@@ -139,7 +140,15 @@ public:
 
 	// State modifications
 	[[nodiscard]] int getTornFrom() const noexcept { return torn_from; }
-	void setTornFrom(int id) noexcept { torn_from = id; }
+	void setTornFrom(int id, bool star) noexcept { torn_from = id; torn_from_star = star; }
+	// A star or brown dwarf, also one that has shed so much that it is a gas giant by now: it keeps its fuel.
+	[[nodiscard]] bool hasStellarInterior() const noexcept;
+	[[nodiscard]] bool isTornFromStar() const noexcept { return torn_from_star; }
+	// How much hotter than its temperature a piece of a star looks.
+	[[nodiscard]] double getInnerHeat() const noexcept
+	{
+		return torn_from_star ? INNER_HEAT * (1.0 - std::exp(-age / INNER_HEAT_RISE)) * std::exp(-age / INNER_HEAT_TIME) : 0.0;
+	}
 	void setDisintegrationGraceTime(double grace_time, double curr_time) noexcept;
 	void registerIgnoredId(int id);
 	void clearIgnores() noexcept { ignore_ids.clear(); }

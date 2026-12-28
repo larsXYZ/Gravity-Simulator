@@ -13,7 +13,9 @@ public:
 	~IParticleContainer() = default;
 	virtual void update(const std::vector<Planet> & planets, const Bound &bound, double timestep, double curr_time, bool gravity_enabled, bool heat_enabled) = 0;
 	virtual void render_all(sf::RenderTarget &w) = 0;
-	virtual void add_particle(const sf::Vector2f& position, const sf::Vector2f& velocity, double size, double removal_time, double initial_temp, bool ice = false) = 0;
+	virtual void add_particle(const sf::Vector2f& position, const sf::Vector2f& velocity, double size, double removal_time, double initial_temp, bool ice = false, double born = -1.0, double inner_heat = 0.0) = 0;
+	// Removes up to this many particles that nobody will miss, to make room for new ones. Returns how many.
+	virtual size_t remove_spent(size_t wanted, const sf::FloatRect& view, double curr_time) = 0;
 	virtual void clear() = 0;
 	virtual size_t size() const = 0;
 	// Dust within reach of a body on a path that ends in it.
@@ -207,22 +209,17 @@ public:
 				body_vertices.append(sf::Vertex(sf::Vector2f(pos.x - r, pos.y + r), col, sf::Vector2f(0, 32)));
 
 				// Heat Glow
-				double temp = particle.get_temp();
-				if (temp > 500.0)
+				const auto gr = static_cast<float>(particle.get_glow_radius());
+				if (gr > 0.0f)
 				{
-					double glow_scale = std::sqrt(temp - 500.0) / 30.0;
-					if (glow_scale > 0.1)
-					{
-						float gr = static_cast<float>(r * glow_scale);
-                        // Using higher alpha because the texture has falloff now
-						sf::Color glow_col = heat_color(temp);
-						glow_col.a = 120;
+					// Using higher alpha because the texture has falloff now
+					sf::Color glow_col = heat_color(particle.get_shown_temp());
+					glow_col.a = 120;
 
-						glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x - gr, pos.y - gr), glow_col, sf::Vector2f(0, 0)));
-						glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x + gr, pos.y - gr), glow_col, sf::Vector2f(32, 0)));
-						glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x + gr, pos.y + gr), glow_col, sf::Vector2f(32, 32)));
-						glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x - gr, pos.y + gr), glow_col, sf::Vector2f(0, 32)));
-					}
+					glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x - gr, pos.y - gr), glow_col, sf::Vector2f(0, 0)));
+					glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x + gr, pos.y - gr), glow_col, sf::Vector2f(32, 0)));
+					glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x + gr, pos.y + gr), glow_col, sf::Vector2f(32, 32)));
+					glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x - gr, pos.y + gr), glow_col, sf::Vector2f(0, 32)));
 				}
 			}
 		}
@@ -231,7 +228,7 @@ public:
 		window.draw(body_vertices, sf::RenderStates(&circle_texture));
 	}
 
-	void add_particle(const sf::Vector2f& position, const sf::Vector2f& velocity, double size, double removal_time, double initial_temp, bool ice = false) override
+	void add_particle(const sf::Vector2f& position, const sf::Vector2f& velocity, double size, double removal_time, double initial_temp, bool ice = false, double born = -1.0, double inner_heat = 0.0) override
 	{
 		auto smallest_vector = std::min_element(particles.begin(),
 			particles.end(), [](const auto& vec1, const auto& vec2) {return vec1.size() < vec2.size(); });
@@ -242,8 +239,51 @@ public:
 			size,
 			removal_time,
 			initial_temp,
-			ice
+			ice,
+			born,
+			inner_heat
 		));
+	}
+
+	// What is out of sight goes first, the farthest first. Of what can be seen only a little at a
+	// time, and the coldest, which hardly shows. Never rings and belts, which are made to
+	// last, or young dust: it belongs to what is going on.
+	size_t remove_spent(size_t wanted, const sf::FloatRect& view, double curr_time) override
+	{
+		if (wanted == 0)
+			return 0;
+		struct Spent { double score; LegacyParticle* particle; };
+		std::vector<Spent> hidden, seen;
+		const sf::Vector2f middle(view.left + view.width / 2, view.top + view.height / 2);
+		for (auto& bucket : particles)
+			for (auto& particle : bucket)
+			{
+				const double age = particle.get_born() < 0.0 ? DUST_LIFESPAN_MAX : curr_time - particle.get_born();
+				if (age < DUST_YOUNG || particle.get_removal_time() - curr_time > DUST_LIFESPAN_MAX)
+					continue;
+				const auto offset = particle.get_position() - middle;
+				const double size = std::max(particle.get_render_radius(), particle.get_glow_radius());
+				if (size < DUST_TINY * view.width || std::abs(offset.x) > view.width / 2 + size || std::abs(offset.y) > view.height / 2 + size)
+					hidden.push_back({ static_cast<double>(offset.x) * offset.x + static_cast<double>(offset.y) * offset.y, &particle });
+				else if (age > DUST_OLD)
+					seen.push_back({ -particle.get_shown_temp(), &particle });
+			}
+
+		size_t removed = 0;
+		const auto removeBest = [&](std::vector<Spent>& spent, size_t count)
+		{
+			count = std::min(count, spent.size());
+			std::nth_element(spent.begin(), spent.begin() + count, spent.end(), [](const Spent& a, const Spent& b) { return a.score > b.score; });
+			for (size_t i = 0; i < count; ++i)
+				spent[i].particle->mark_for_removal();
+			removed += count;
+		};
+		removeBest(hidden, wanted);
+		removeBest(seen, std::min(wanted - removed, static_cast<size_t>(DUST_SEEN_SHARE * size())));
+		if (removed > 0)
+			for (auto& bucket : particles)
+				std::erase_if(bucket, [](const auto& particle) { return particle.is_marked_for_removal(); });
+		return removed;
 	}
 
 	void clear() override
@@ -300,7 +340,10 @@ public:
 					<< ",\"size\":" << num(p.get_radius())
 					<< ",\"temp\":" << num(p.get_temp())
 					<< ",\"remove_at\":" << num(p.get_removal_time())
-					<< ",\"ice\":" << (p.is_ice() ? 1 : 0) << "}";
+					<< ",\"ice\":" << (p.is_ice() ? 1 : 0);
+				if (p.get_inner_heat() > 0.0)
+					oss << ",\"inner_heat\":" << num(p.get_inner_heat());
+				oss << "}";
 			}
 		}
 		oss << "]";
@@ -347,8 +390,10 @@ public:
 			numberAt(obj, "remove_at", removeAt);
 			double iceFlag = 0.0;
 			numberAt(obj, "ice", iceFlag);
+			double innerHeat = 0.0;
+			numberAt(obj, "inner_heat", innerHeat);
 			if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(xv) || !std::isfinite(yv) ||
-				!std::isfinite(sz) || !std::isfinite(temp) || !std::isfinite(removeAt) ||
+				!std::isfinite(sz) || !std::isfinite(temp) || !std::isfinite(removeAt) || !std::isfinite(innerHeat) ||
 				sz <= 0.0 || sz > 1e6)
 			{
 				err = "particle has invalid numeric field";
@@ -358,7 +403,7 @@ public:
 			loaded[index % decimation_factor].emplace_back(
 				sf::Vector2f(static_cast<float>(x), static_cast<float>(y)),
 				sf::Vector2f(static_cast<float>(xv), static_cast<float>(yv)),
-				sz, removeAt, temp, iceFlag != 0.0);
+				sz, removeAt, temp, iceFlag != 0.0, -1.0, std::clamp(innerHeat, 0.0, INNER_HEAT));
 			++index;
 		}
 		particles = std::move(loaded);

@@ -184,11 +184,33 @@ void Space::fadeStarshine(const Planet& star)
 	starshine_fades.push_back({ { star.getPosition(), star.getVelocity(), static_cast<int>(STARSHINE_FADE_LIFETIME) }, star.getRadius(), star.getTemp() });
 }
 
-// Room for more dust, when it may fill this share of the user's max_particles option.
-size_t Space::dustRoom(double share) const
+// How much of the wanted dust may be made, when dust may fill this share of the user's max_particles
+// option. Beyond that it takes the place of old dust, so there is never more than before.
+// The caller still draws the random numbers for all it wanted: dust must not change what bodies do.
+size_t Space::makeDustRoom(size_t wanted, double share)
 {
-	const auto cap = static_cast<size_t>(share * std::clamp(config.max_particles, MAX_PARTICLES_MIN, MAX_PARTICLES_MAX));
-	return particles->size() < cap ? cap - particles->size() : 0;
+	const auto limit = static_cast<size_t>(std::clamp(config.max_particles, MAX_PARTICLES_MIN, MAX_PARTICLES_MAX));
+	const auto cap = static_cast<size_t>(share * limit);
+	const size_t room = particles->size() < cap ? cap - particles->size() : 0;
+	if (room > 0)
+		spare_dust = 0;
+	wanted = std::min(wanted, cap);
+	if (wanted <= room)
+		return wanted;
+
+	// Looking for old dust takes time, and a stream needs a little in every update: some is made ahead.
+	const size_t missing = wanted - room;
+	const size_t free = particles->size() < limit ? limit - particles->size() : 0;
+	size_t usable = std::min(spare_dust, free);
+	if (usable < missing)
+	{
+		const size_t removed = particles->remove_spent(std::max(missing - usable, limit / 100), dust_in_view, curr_time);
+		spare_dust = usable + removed;
+		usable = spare_dust;
+	}
+	const size_t taken = std::min(missing, usable);
+	spare_dust -= taken;
+	return room + taken;
 }
 
 // With a heavy body: torn by its tides. Pieces and dust take over the stretched shape, as hot as
@@ -202,7 +224,7 @@ std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 	if (match == planets.end())
 		return {};
 
-	if (planet.isMainSequenceStar())
+	if (planet.isMainSequenceStar() && !heavy) // tides: its pieces take over the light
 		fadeStarshine(planet);
 
 	if (!RocheLimit::hasMinimumBreakupSize(match->getMass()))
@@ -224,8 +246,11 @@ std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 		shape.emplace(planet, *heavy);
 	const double tidal_temp = std::max(planet.getTemp(), BREAKUP_MIN_TEMP);
 
-	const auto n_dust_particles = std::min(dustRoom(), particles_by_rad());
-	for (size_t i = 0; i < n_dust_particles; i++)
+	const double inner_heat = heavy && planet.hasStellarInterior() ? INNER_HEAT : 0.0;
+
+	const size_t n_dust_wanted = particles_by_rad();
+	const size_t n_dust_particles = makeDustRoom(n_dust_wanted);
+	for (size_t i = 0; i < n_dust_wanted; i++)
 	{
 		const auto place = heavy ? uniform_random(-1.0, 1.0) : 0.0;
 		const auto disc = random_vector(heavy ? 1.0 : radius);
@@ -239,7 +264,8 @@ std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 		double p_temp = heavy ? tidal_temp * uniform_random(0.9, 1.1) : planet.getTemp();
 		if (!heavy && uniform_random(0, 100) < 15) p_temp *= 2.5; // 15% of particles are much hotter/glowing
 
-		addParticle(scatter_pos, scatter_vel, 2, lifespan, p_temp);
+		if (i < n_dust_particles)
+			addParticle(scatter_pos, scatter_vel, 2, lifespan, p_temp, inner_heat);
 	}
 
 	recordEvent("BREAKUP", planet, heavy ? heavy->getId() : -1);
@@ -257,7 +283,7 @@ std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 			const auto [offset, velocity] = shape->piece((2.0 * n + 1.0) / n_planets - 1.0, uniform_random(-1.0, 1.0), p.getRadius());
 			p.setPosition(planet.getPosition() + offset);
 			p.setVelocity(planet.getVelocity() + velocity);
-			p.setTornFrom(planet.getId());
+			p.setTornFrom(planet.getId(), planet.hasStellarInterior());
 		}
 		else
 		{
@@ -402,13 +428,11 @@ std::vector<int> Space::explodePlanet(Planet planet, CelestialBody* remnant)
 		fadeStarshine(planet);
 
 	//Fast fragments
-	const size_t particle_cap = static_cast<size_t>(std::clamp(config.max_particles, MAX_PARTICLES_MIN, MAX_PARTICLES_MAX));
-	auto particleRoom = [&]() -> int {
-		return static_cast<int>(particles->size() < particle_cap ? particle_cap - particles->size() : 0);
-	};
-	int particle_budget = particleRoom();
-	int particle_count = std::min(static_cast<int>(planet.getRadius() * 10.0), particle_budget / 2);
-	for (int i = 0; i < particle_count; i++)
+	const auto particles_wanted = static_cast<size_t>(planet.getRadius() * 10.0);
+	const size_t room = makeDustRoom(2 * particles_wanted);
+	const size_t fast_count = std::min(particles_wanted, room / 2);
+	const size_t slow_count = std::min(particles_wanted, room - fast_count);
+	for (size_t i = 0; i < particles_wanted; i++)
 	{
 		const auto scatter_pos = original_position + random_vector(planet.getRadius());
 		const auto scatter_vel = original_velocity + random_vector(1.5);
@@ -417,13 +441,12 @@ std::vector<int> Space::explodePlanet(Planet planet, CelestialBody* remnant)
 		// Hot particles
 		double p_temp = std::max(planet.getTemp() * 3.0, 20000.0);
 
-		addParticle(scatter_pos, scatter_vel, 2, lifespan, p_temp);
+		if (i < fast_count)
+			addParticle(scatter_pos, scatter_vel, 2, lifespan, p_temp);
 	}
 
 	//Slow fragments
-	particle_budget = particleRoom();
-	particle_count = std::min(static_cast<int>(planet.getRadius() * 10.0), particle_budget);
-	for (int i = 0; i < particle_count; i++)
+	for (size_t i = 0; i < particles_wanted; i++)
 	{
 		const auto scatter_pos = original_position + random_vector(planet.getRadius());
 		const auto scatter_vel = original_velocity + random_vector(0.15);
@@ -432,7 +455,8 @@ std::vector<int> Space::explodePlanet(Planet planet, CelestialBody* remnant)
 		// Hot particles
 		double p_temp = std::max(planet.getTemp() * 3.0, 20000.0);
 
-		addParticle(scatter_pos, scatter_vel, 2, lifespan, p_temp);
+		if (i < slow_count)
+			addParticle(scatter_pos, scatter_vel, 2, lifespan, p_temp);
 	}
 
 	const auto fragment_ids = disintegratePlanet(planet);

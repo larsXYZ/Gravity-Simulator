@@ -19,16 +19,12 @@ namespace
 	// Many explosions at once, or one very close, must not turn the whole screen white.
 	double flashDimming(const ShapeBatch& shapes, const std::vector<Explosion>& explosions)
 	{
-		const sf::FloatRect& screen = shapes.visibleArea();
 		double light = 0.0;
 		for (const auto& explosion : explosions)
 		{
 			const double strength = flashStrength(explosion);
-			const auto radius = static_cast<float>(FLASH_REACH * explosion.size);
-			const sf::FloatRect square(explosion.position.x - radius, explosion.position.y - radius, 2 * radius, 2 * radius);
-			sf::FloatRect seen;
-			if (strength > 0.0 && square.intersects(screen, seen))
-				light += 0.5 * strength * seen.width * seen.height / (screen.width * screen.height);
+			if (strength > 0.0)
+				light += 0.5 * strength * shapes.shareOfScreen(explosion.position, FLASH_REACH * explosion.size);
 		}
 		return light > FLASH_LIMIT ? FLASH_LIMIT / light : 1.0;
 	}

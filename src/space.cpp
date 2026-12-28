@@ -23,9 +23,9 @@ void Space::addExplosion(sf::Vector2f p, double s, sf::Vector2f v, int l)
 	explosions.push_back({ { p, v, l }, s });
 }
 
-void Space::addParticle(sf::Vector2f p,  sf::Vector2f v, double s, double lifespan, double initial_temp)
+void Space::addParticle(sf::Vector2f p,  sf::Vector2f v, double s, double lifespan, double initial_temp, double inner_heat)
 {
-	particles->add_particle(p, v, s, curr_time+lifespan, initial_temp);
+	particles->add_particle(p, v, s, curr_time+lifespan, initial_temp, false, curr_time, inner_heat);
 }
 
 void Space::step(int n, float dt)
@@ -405,12 +405,13 @@ void Space::addStream(const Planet& victim, const Planet& heavy, double lost_par
 	const double radius = victim.getRadius();
 	const double expected = STREAM_DUST * std::sqrt(radius) * lost_part;
 	const auto wanted = static_cast<size_t>(expected + uniform_random(0.0, 1.0));
-	const size_t count = std::min(wanted, dustRoom(STREAM_DUST_SHARE));
-	if (count == 0)
+	if (wanted == 0)
 		return;
+	const size_t count = makeDustRoom(wanted, STREAM_DUST_SHARE);
 
 	const TidalShape shape(victim, heavy);
-	for (size_t i = 0; i < count; ++i)
+	const double inner_heat = victim.hasStellarInterior() ? INNER_HEAT * std::min(victim.getTidalStretch() / RocheLimit::MAX_STRETCH, 1.0) : 0.0;
+	for (size_t i = 0; i < wanted; ++i)
 	{
 		const double direction = uniform_random(0.0, 1.0) < STREAM_FAR_SIDE ? -1.0 : 1.0;
 		const double start = uniform_random(0.75, 0.95) * shape.length;
@@ -423,9 +424,11 @@ void Space::addStream(const Planet& victim, const Planet& heavy, double lost_par
 		const double out = direction * (start * radius + shape.speed * moved);
 		const double off = across * radius + narrowing * moved;
 		const auto offset = static_cast<float>(out) * shape.inward + static_cast<float>(off) * shape.side;
-		addParticle(victim.getPosition() + offset,
-			victim.getVelocity() + shape.turning(offset) + static_cast<float>(direction * shape.speed) * shape.inward + static_cast<float>(narrowing) * shape.side,
-			2, uniform_random(DUST_LIFESPAN_MIN, DUST_LIFESPAN_MAX), victim.getTemp() * uniform_random(0.9, 1.1));
+		const auto velocity = victim.getVelocity() + shape.turning(offset) + static_cast<float>(direction * shape.speed) * shape.inward + static_cast<float>(narrowing) * shape.side;
+		const double temp = victim.getTemp() * uniform_random(0.9, 1.1);
+		const double lifespan = uniform_random(DUST_LIFESPAN_MIN, DUST_LIFESPAN_MAX);
+		if (i < count)
+			addParticle(victim.getPosition() + offset, velocity, 2, lifespan, temp, inner_heat);
 	}
 }
 
@@ -492,13 +495,10 @@ void Space::absorbCollidedPlanets(const std::vector<CollisionEvent>& collision_e
 						sf::Vector2f(collision_vel.x * 0.5f, collision_vel.y * 0.5f),
 						static_cast<int>(sqrt(pB.getMass())));
 
-			// Particle generation (capped by the user's max_particles option)
-			const size_t particle_cap = static_cast<size_t>(std::clamp(config.max_particles, MAX_PARTICLES_MIN, MAX_PARTICLES_MAX));
-			const size_t particle_room = particles->size() < particle_cap ? particle_cap - particles->size() : 0;
 			const size_t n_particles_to_add = static_cast<size_t>(20 * collision_radius * std::sqrt(collision_radius));
-			const auto n_dust_particles = std::min(particle_room, n_particles_to_add);
+			const size_t n_dust_particles = makeDustRoom(n_particles_to_add);
 
-			for (size_t k = 0; k < n_dust_particles; k++)
+			for (size_t k = 0; k < n_particles_to_add; k++)
 			{
 				const auto scatter_pos = collision_pos + random_vector(collision_radius);
 				sf::Vector2f rnd_vel = random_vector(30.0);
@@ -509,7 +509,8 @@ void Space::absorbCollidedPlanets(const std::vector<CollisionEvent>& collision_e
 				double p_temp = collision_temp;
 				if (uniform_random(0, 100) < 15) p_temp *= 2.5;
 
-				addParticle(scatter_pos, scatter_vel, 2, lifespan, p_temp);
+				if (k < n_dust_particles)
+					addParticle(scatter_pos, scatter_vel, 2, lifespan, p_temp);
 			}
 		}
 	}

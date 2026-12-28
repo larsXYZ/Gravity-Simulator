@@ -457,3 +457,166 @@ def test_generated_worlds_keep_their_mass(sim, seed, radius):
     after = {o["id"]: o["mass"] for o in sim.objects()}
     for body in [star, world, *near]:
         assert after[body["id"]] >= body["mass"] * 0.999
+
+
+# --- dust when max_particles is reached -----------------------------------------
+
+LIMIT = 3000
+
+
+def load_with_dust(sim, folder, dust, limit=LIMIT):
+    """The present scene with this dust, given as (x, y, remove_at)."""
+    scene = sim.dump()
+    scene["particles"] = [{"x": x, "y": y, "xv": 0, "yv": 0, "size": 2, "temp": 1000, "remove_at": end, "ice": 0} for x, y, end in dust]
+    scene["config"]["max_particles"] = limit
+    path = folder / "scene.json"
+    path.write_text(json.dumps(scene))
+    sim.load(path)
+    sim.cmd("SET gui 0")
+
+
+def far_dust(count=LIMIT, end=70000):
+    return [(20000 + i % 100 * 50, 20000 + i // 100 * 50, end + i) for i in range(count)]
+
+
+def brown_dwarf_at_a_hole(sim):
+    sim.reset(timestep=5, gui=0)
+    return add_pass(sim, 1791, "BLACKHOLE", 400, closest=109, start=354, farthest=680)
+
+
+def until_breakup(sim):
+    """One step at a time. Returns the largest number of particles seen."""
+    most = 0
+    while not sim.history("BREAKUP"):
+        sim.step(1)
+        most = max(most, sim.metrics()["particles"])
+    return most
+
+
+def test_breakup_has_its_dust_at_the_limit(sim, tmp_path):
+    hole, _ = brown_dwarf_at_a_hole(sim)
+    load_with_dust(sim, tmp_path, far_dust())
+    sim.cmd("CAM TO 0 0 1500 0")
+    sim.flush()
+    assert until_breakup(sim) <= LIMIT
+    h = sim.object(hole)
+    ends = [d["remove_at"] for d in sim.dump()["particles"] if math.hypot(d["x"] - h["x"], d["y"] - h["y"]) < 1000]
+    assert len(ends) > 2000, "streams and debris"
+    for _ in range(10):
+        sim.step(20)
+        assert sim.metrics()["particles"] <= LIMIT
+
+
+def test_explosion_has_its_dust_at_the_limit(sim, tmp_path):
+    sim.add(0, 0, 0, 0, 1000, "STAR")
+    sim.add(60, 0, -0.5, 0, 90)
+    sim.flush()
+    load_with_dust(sim, tmp_path, far_dust())
+    sim.step_until(lambda s: s.history("COLLISION"), limit=500, chunk=1)
+    dust = sim.dump()["particles"]
+    assert len(dust) <= LIMIT and sum(d["x"] < 1000 for d in dust) > 50
+
+
+def ends(sim):
+    return {round(d["remove_at"]) for d in sim.dump()["particles"]}
+
+
+def test_dust_out_of_sight_goes_first(sim, tmp_path):
+    """Rings and belts, which are made to last, stay too."""
+    brown_dwarf_at_a_hole(sim)
+    belt = [(-20000 - i, 0, 1000000 + i) for i in range(1000)]
+    seen = [(-1800 + i % 100 * 8, -900 + i // 100 * 8, 60000 + i) for i in range(500)]
+    load_with_dust(sim, tmp_path, belt + seen + far_dust(4500), limit=6000)
+    sim.cmd("CAM TO 0 0 4000 0")
+    sim.flush()
+    assert until_breakup(sim) <= 6000
+    left = ends(sim)
+    assert {end for _, _, end in belt + seen} <= left
+    assert len({end for _, _, end in far_dust(4500)} - left) > 2000
+
+
+def test_a_breakup_takes_little_of_the_dust_in_sight(sim, tmp_path):
+    brown_dwarf_at_a_hole(sim)
+    seen = [(-1800 + i % 100 * 8, -900 + i // 100 * 8, 60000 + i) for i in range(LIMIT)]
+    load_with_dust(sim, tmp_path, seen)
+    sim.cmd("CAM TO 0 0 4000 0")
+    sim.flush()
+    start = int(sim.cmd("STATE").split()[3])
+    until_breakup(sim)
+    updates = sim.history("BREAKUP")[0]["iteration"] - start
+    sim.load(tmp_path / "scene.json")
+    sim.cmd("CAM TO 0 0 4000 0")
+    sim.flush()
+    sim.step(updates - 10)
+    while not sim.history("BREAKUP"):
+        before = ends(sim)
+        sim.step(1)
+        gone = before - ends(sim)
+        assert len(gone) <= 0.1 * LIMIT + 5, "at a time (a few are swallowed)"
+    assert len(gone) > 100, "but it has its dust"
+
+
+def test_the_particle_limit_does_not_change_the_bodies(sim):
+    def run(limit):
+        sim.reset(seed=5, timestep=5, max_particles=limit)
+        add_pass(sim, 1791, "BLACKHOLE", 400, closest=109, start=354, farthest=680)
+        sim.add(-700, 0, 0.5, 0, 90)
+        sim.add(-600, 0, 0, 0, 200)
+        sim.step(800)
+        assert {"SHEDDING", "BREAKUP", "COLLISION"} <= set(kinds(sim))
+        assert sim.metrics()["particles"] <= limit
+        bodies = sim.dump()["bodies"]
+        for body in bodies:
+            for key in ("id", "name", "civ_id"):
+                body.pop(key)
+        return bodies
+    assert run(0) == run(300) == run(10000)
+
+
+# --- light of torn stars ----------------------------------------------------------
+
+def test_torn_star_shines_and_then_fades(sim, tmp_path):
+    from PIL import Image
+    hole, _ = brown_dwarf_at_a_hole(sim)
+    until_breakup(sim)
+    updates = sim.history("BREAKUP")[0]["iteration"]
+
+    def light():
+        """Around the pieces, not of them: the darker half of the picture."""
+        pieces = [o for o in sim.objects() if o["id"] != hole]
+        x, y = (sum(o[k] for o in pieces) / len(pieces) for k in ("x", "y"))
+        sim.cmd(f"CAM TO {x} {y} 400 0")
+        sim.flush()
+        pixels = sorted(Image.open(sim.shot(tmp_path / "light.png")).convert("L").resize((160, 90)).getdata())
+        return sum(pixels[len(pixels) // 2:len(pixels) * 3 // 4]) / (len(pixels) // 4)
+
+    hole, _ = brown_dwarf_at_a_hole(sim)
+    sim.step(updates - 1)
+    before = light()
+    sim.step(1)
+    assert light() < 2.5 * before + 10, "no flash"
+    sim.step(30)
+    assert light() > 1.5 * before, "hot matter is laid open"
+    temps = [o["temp"] for o in sim.objects() if o["id"] != hole]
+    assert max(temps) < 5500, "only seen, the pieces are as hot as before"
+    sim.step(1500)
+    assert light() < before
+
+
+def test_inner_heat_of_dust_is_only_for_stars_and_is_saved(sim, tmp_path):
+    def inner():
+        return [d.get("inner_heat", 0) for d in sim.dump()["particles"]]
+    brown_dwarf_at_a_hole(sim)
+    until_breakup(sim)
+    first = inner()
+    assert sum(h > 2000 for h in first) > 1000
+    sim.cmd(f"DUMP {(tmp_path / 'saved.json').as_posix()}")
+    sim.load(tmp_path / "saved.json")
+    assert sorted(inner()) == pytest.approx(sorted(first))
+    sim.step(1000)
+    assert max(inner()) < 0.15 * max(first), "cools"
+
+    sim.reset(timestep=5)
+    add_pass(sim, 1000, "STAR", 40, closest=62, start=200, farthest=500)
+    until_breakup(sim)
+    assert max(inner()) == 0, "a planet"
