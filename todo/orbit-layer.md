@@ -32,3 +32,5 @@ User request (2026-12-28):
 ## Change (user, 2026-12-28)
 
 The partner's own path is removed ("Remove 7"): only the orbit of the selected body is drawn.
+
+The pair (user, 2026-12-28): "Use the strongest pull only." No special rule for moons, in Object Info and all three layers.
