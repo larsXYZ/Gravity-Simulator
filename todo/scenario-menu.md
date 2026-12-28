@@ -1,6 +1,6 @@
 # Scenario menu
 
-Status: **DONE** (2026-12-28), for v1.5. The pictures wait for the user's approval.
+Status: **IN_PROGRESS** (2026-12-28), for v1.5. Merged; the user's feedback below is being worked in.
 
 User request (2026-12-28):
 > "Add a task there to expose the scenarios to the user via a GUI menu. It shall have an icon in the bottom right of the simulator and contain a few pre-made scenarios. One of the scenarios shall be a 'recreation of the solar system'"
@@ -54,3 +54,12 @@ User request (2026-12-28):
 - [x] Every scenario loads from an installed copy, not just from the repository
 - [x] Solar system: after 100,000 steps no planet is lost and the order is unchanged (done by hand on a Release build; the automatic test covers the first 8,000)
 - [ ] The user has approved the look of the menu and each scenario
+
+## Feedback on the finished menu (user, 2026-12-28)
+
+> "Make the scenario list more compact. Do not have the enlarged planet features. Try to make the sun a yellow star."
+
+- [ ] The list is clearly more compact, in the existing look
+- [ ] No enlarged drawing of bodies anywhere, and its code is gone
+- [ ] The Sun is a yellow star in colour and in Object Info, through data only
+- [ ] The solar system is still stable, habitable and good to look at without enlarging
