@@ -10,7 +10,7 @@ User (2026-12-29):
 Yes, they do go outside: `planStableSystem` allows planets out to 1.25 x the circle, and the asteroid belt comes beyond the last planet. The smallest system needs about 1,020 (belt) whatever the drag, because the warm orbit of the lightest star is at about 370.
 
 - [ ] Everything (planets, moons, belt, dust) starts inside the circle that is shown
-- [ ] A drag that is too small shows the circle, and the radius in the text, of the smallest system that will really be made
+- [ ] What is made adapts to the circle, also a small one (user: "then just make it dynmic! adjust what is created to the circle available!"): fewer planets, no belt, a dimmer centre, at last the centre alone. The preview text says only what will be there
 - [ ] Still stable, one habitable world, moons and a belt (existing tests)
 - [ ] Pictures approved by the user
 
@@ -22,3 +22,7 @@ Masses under 1 are shown as 0 (cut off to a whole number), and a rocky body unde
 - [ ] Every planet shows a mass, and none is called an asteroid
 - [ ] Types and feel come first, sizes do not matter; still stable over 100,000 steps
 - [ ] Names that really fit (iron world, desert, ice giant) come with the kinds of worlds in [planet-composition.md](planet-composition.md)
+
+## C. Masses under 10 with one decimal
+
+- [ ] User: "yes to decimals for less than 10 mass"; "<0.1" for the smallest
