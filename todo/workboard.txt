@@ -14,7 +14,8 @@ Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-
 
 === PLANNED FOR v1.6 ============================================================
 [PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped (after roche) -> heat-effects.md
-[DESIGN]      life-types    Kinds of life by kind of world, with rarities; needs a rework of bodies with simple compositions first -> life-and-planets.md
+[REQUESTED]   composition   Worlds and atmospheres made of ingredients: water, ice, gold and diamond worlds; collisions mix them -> planet-composition.md
+[DESIGN]      life-types    Kinds of life by kind of world, with rarities; after composition -> life-and-planets.md
 
 === BACKLOG =====================================================================
 [PLANNED]     performance   Drawing many bodies, dust against many bodies, faster gravity -> performance.md
