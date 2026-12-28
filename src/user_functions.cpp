@@ -800,6 +800,7 @@ class SystemDrag
 public:
 	sf::Vector2f centre{};
 	sf::Vector2f edge{};          // its distance from the centre is the size
+	bool moved{false};            // the mouse was moved since the press: a drag, not a click
 
 	void start(const FunctionContext& context)
 	{
@@ -814,6 +815,7 @@ public:
 		const bool ctrl = input::isKeyDown(sf::Keyboard::LControl); // the right one switches the ship's tool
 		ctrl_from_before = ctrl_from_before && ctrl;
 		const bool aim = ctrl && !ctrl_from_before;
+		moved = moved || context.mouse_pos_window != last_mouse;
 		if (aim)
 			pull += context.mouse_pos_window - last_mouse;
 		else
@@ -953,7 +955,8 @@ public:
 
 			if (!input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
-				context.space.randomPlanets(MASS_MULTIPLIER * cbrt(rad), NUMBER_OF_OBJECT_MULTIPLIER * rad, rad, location, drag.velocity());
+				if (drag.moved) // a click makes nothing, also when the view moved under the mouse
+					context.space.randomPlanets(MASS_MULTIPLIER * cbrt(rad), NUMBER_OF_OBJECT_MULTIPLIER * rad, rad, location, drag.velocity());
 				reset();
 			}
 			break;

@@ -55,6 +55,8 @@ void Space::randomPlanets(int totmass,int antall, double radius, sf::Vector2f po
 	double angle = 0;
 	double delta_angle = 2*PI / antall;
 	double centermass = uniform_random(totmass / 3 , totmass / 2);
+	if (centermass <= 0) // too small a system to weigh anything
+		return;
 	totmass -= centermass;
 
 	Planet centerP(centermass, pos.x, pos.y, velocity.x, velocity.y);

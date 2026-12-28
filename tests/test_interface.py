@@ -118,6 +118,33 @@ def test_proto_system(ui):
     assert all(math.hypot(o["x"], o["y"]) <= 201 for o in bodies)
 
 
+def test_proto_system_click_makes_nothing(ui):
+    use(ui, "Proto-system (G)")
+    click_world(ui, 0, 0)
+    assert ui.objects() == []
+    ui.move(500, 360)  # the view moves under a still mouse, as when it follows a body
+    ui.press()
+    ui.cmd("CAM PAN 3 0 0")
+    ui.release()
+    assert ui.objects() == []
+
+
+@pytest.mark.parametrize("wheel", [0, 50, 100])  # zoom ticks: the wheel goes further in than CAM does
+def test_proto_system_tiny_drags_make_real_bodies(ui, wheel):
+    use(ui, "Proto-system (G)")
+    for pixels in (1, 2, 3, 6):
+        ui.reset(seed=5)
+        ui.cmd("CAM TO 0 0 1280 0")
+        ui.move(640, 360)
+        for _ in range(wheel):
+            ui.wheel(1)
+        ui.drag(640, 360, 640 + pixels, 360)
+        for body in ui.objects():
+            assert body["mass"] > 0
+            assert all(math.isfinite(body[k]) for k in ("x", "y", "xv", "yv", "mass", "radius"))
+        assert ui.metrics()["invalid_bodies"] == 0
+
+
 def test_generate_system(ui):
     use(ui, "Generate system (H)")
     drag_world(ui, 100, 0, 400, 0)
