@@ -20,6 +20,7 @@
 #include "Bound.h"
 #include "click_and_drag.h"
 #include "camera_director.h"
+#include "colony.h"
 #include "object_info.h"
 #include "object_tracker.h"
 #include "system_insight.h"
@@ -71,24 +72,6 @@ private:
 
 	struct LifeEvent { std::string text; sf::Color color; int frames{0}; int target_id{-1}; };
 	struct LifeSnapshot { int level{0}; int maxLevel{0}; std::string planetName; std::string civName; };
-	struct ColonyShip {
-		sf::Vector2f pos;
-		sf::Vector2f vel;
-		int civId{-1};
-		int sourceId{-1};
-		int targetId{-1};
-		std::string civName;
-		std::string civDesc;
-		sf::Color color;
-		double launchedAt{0};
-		int centralId{-1};
-		double arrivalTime{0};
-		double nextGuidanceTime{0};
-		sf::Vector2f steerAccel{0.f, 0.f};
-		bool guiding{false};
-		bool needsPlan{false};
-		bool directMode{false};
-	};
 	std::vector<ColonyShip> colony_ships;
 	std::unordered_map<int, double> colony_launch_cooldown;
 	std::vector<LifeEvent> life_events;
@@ -199,6 +182,20 @@ private:
 	void nameWidgets();
 	void renderMST(sf::RenderTarget& window, const std::vector<size_t>& members);
 
+	// The steps of update(), in the order they run.
+	void prepareHotPlanets();
+	void firstKickAndDrift();
+	void computeForcesAndContacts(std::vector<CollisionEvent>& collision_events, std::vector<RocheEvent>& roche_events);
+	void secondKick();
+	void applyContacts(std::vector<CollisionEvent>& collision_events, std::vector<RocheEvent>& roche_events);
+	void absorbCollidedPlanets(const std::vector<CollisionEvent>& collision_events);
+	void killBurntOutStars();
+	void launchColonyShips();
+	void updateLifeEvents();
+	void applyBounds();
+	void launchMissiles();
+	void updateMissiles();
+
 public:
 
 	explicit Space();
@@ -208,7 +205,6 @@ public:
 	void removePlanet(const int id);
 	void removeExplosion(int ind);
 	void removeStarshineFade(int ind);
-	void removeSmoke(int ind);
 	void removeTrail(int ind);
 	void full_reset(sf::View& view, const sf::RenderWindow & window);
 
@@ -264,7 +260,6 @@ public:
 	void drawMissiles(sf::RenderTarget& window);
 	void drawDust(sf::RenderTarget &window);
 	void giveId(Planet &p);
-	Planet findPlanet(int id);
 	Planet* findPlanetPtr(int id);
 	int findBestPlanetByRef(const Planet& query_planet);
 	int findBestPlanetByPosition(sf::Vector2f queryPos, int queryId);

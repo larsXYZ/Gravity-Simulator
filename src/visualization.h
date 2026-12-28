@@ -61,7 +61,7 @@ struct LayerContext
 //      for spatial scalar fields) in visualization.cpp.
 //   3. Register it in VisualizationManager::VisualizationManager().
 //   4. Wire the flag to UDP SET/GET in udp_server.cpp, to dumpState/loadState
-//      in space.cpp, and to a checkbox in Space::initSetup()/syncConfigToWidgets().
+//      in space_persistence.cpp, and to a checkbox in Space::initSetup()/syncConfigToWidgets().
 // Spatial sampling fineness is shared via SimConfig::viz_density and exposed
 // to layers as LayerContext::vizDensity / LayerContext::gridSize() (see
 // vizGridSize()); include it in cache keys when the grid changes.

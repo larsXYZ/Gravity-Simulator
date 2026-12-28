@@ -5,7 +5,6 @@ Each line links to a detailed PBI file in this folder.
 Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-effects, ui-look -> release checks.
 
 === v1.5, ROUND 1 ===============================================================
-[IN_PROGRESS] space-split   Split up space.cpp -> space-split.md
 
 === v1.5, ROUND 2 (after the split) =============================================
 [PLANNED]     scenarios     Scenario menu from a bottom-right icon, incl. a recreation of the solar system -> scenario-menu.md
@@ -25,6 +24,7 @@ Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-
 [DESIGN]      temp-model    Holistic layered temperature model (core/surface/climate, no floor; companion to remnant-hz) -> temperature-model.md
 
 === DONE ========================================================================
+[DONE]        space-split   Split up space.cpp -> space-split.md
 [DONE]        trailer-dir   One top-level trailer folder -> trailer-folder.md
 [DONE]        ui-control    UDP MOUSE/KEYDOWN/UI commands and interface tests -> ui-control.md
 [DONE]        tests         Unit, physics, scenario and repeatability tests, run.py -> v1.5-tests.md
