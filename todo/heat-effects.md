@@ -1,6 +1,6 @@
 # Heat effects on worlds
 
-Status: **PLANNED for v1.6** (2026-12-28). The look of hot worlds is part of v1.5, see [v1.5-graphics.md](v1.5-graphics.md).
+Status: **PLANNED for v1.5** (2026-12-28). The look of hot worlds is part of v1.5, see [v1.5-graphics.md](v1.5-graphics.md).
 
 User (2026-12-28):
 > "another thing ive been thinking about is how high heat should affect objects"

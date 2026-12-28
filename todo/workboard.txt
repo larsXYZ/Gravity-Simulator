@@ -2,7 +2,7 @@ GRAVITY SIMULATOR - WORKBOARD (local Azure DevOps-style backlog)
 Branch: feature/v1.5        Last updated: 2026-12-28
 States: IN_PROGRESS | READY_NEXT | PLANNED | REQUESTED | DESIGN | DONE | BLOCKED
 Each line links to a detailed PBI file in this folder.
-Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-effects -> release checks.
+Order: gfx-effects + play-fixes -> the list of the final update, top to bottom.
 
 === v1.5, ROUND 1 ===============================================================
 
@@ -12,14 +12,15 @@ Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-
 [IN_PROGRESS] gfx-effects   Black holes, supernovae, trails (also replaces the blue dot trail of the selected body) -> graphics-effects.md
 [IN_PROGRESS] play-fixes    Danger area while placing, lost hotkeys, Auto Bound off by default -> play-test-fixes.md
 
-=== v1.5 IS THE FINAL UPDATE (user, 2026-12-28) ================================
-"i think I'll squeeze quite alot into 1.5 and call it the final update". Which of the tasks below come along: asked, not answered yet.
-[PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped (after roche) -> heat-effects.md
+=== v1.5, THE FINAL UPDATE: EVERYTHING BELOW, IN THIS ORDER (user, 2026-12-28) ==
+Each step is a finished game by itself. What the player sees is approved by the user, step by step.
+[PLANNED]     moving-systems Hold Ctrl while dragging H or G to give the system a speed (after play-fixes) -> moving-systems.md
 [IN_PROGRESS] composition   Worlds and atmospheres made of ingredients: water, ice, gold and diamond worlds; collisions mix them -> planet-composition.md
-[DESIGN]      life-types    Kinds of life by kind of world, with rarities; after composition -> life-and-planets.md
-[PLANNED]     moving-systems Hold Ctrl while dragging H or G to give the system a speed -> moving-systems.md
-[DESIGN]      civ-tech      From single cells to interplanetary weapons: tech, government, population, living standard -> civ-tech-tree.md
-[DESIGN]      civ-battles   Civilizations fight each other, missiles to death rays -> civ-battles.md
+[PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped -> heat-effects.md
+[PLANNED]     life-types    Kinds of life by kind of world, with rarities; after composition -> life-and-planets.md
+[PLANNED]     civ-tech      From single cells to interplanetary weapons: tech, government, population, living standard -> civ-tech-tree.md
+[PLANNED]     civ-battles   Civilizations fight each other: missiles, nukes, death ray -> civ-battles.md
+[PLANNED]     release       Full tests, camera and focus tests, installers, speed, version, release notes
 
 === BACKLOG =====================================================================
 [PLANNED]     performance   Drawing many bodies, dust against many bodies, faster gravity -> performance.md

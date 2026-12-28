@@ -1,6 +1,6 @@
 # From single cells to interplanetary war
 
-Status: **DESIGN** (2026-12-28), future. Read-only draft.
+Status: **DESIGN** (2026-12-28), part of v1.5. Read-only draft.
 
 User (2026-12-28):
 > "3. A subagent to draft how we can expand the "tech tree for civilizations" (read only) (all the way from single cell life to interplanetary battle between civs. i want interplanetary weaponry (from simple small missiles to nukes and planet exploding deathrays)
