@@ -1,6 +1,6 @@
 # Orbit layer
 
-Status: **DONE** (2026-12-28), for v1.5. The pictures wait for the user's approval.
+Status: **IN_PROGRESS** (2026-12-28), for v1.5. Merged; the user's change below is being made.
 
 User request (2026-12-28):
 > "Can we add another layer that visualizes the selected objects orbit? Would fit nicely along with Lagrange point visualizations?"
@@ -28,3 +28,7 @@ User request (2026-12-28):
 - [x] Simulation test: after part of an orbit the body is still on the line drawn at the start
 - [x] Looks right for star and planet, planet and moon, two equal stars, a fly-by, and very long orbits, near and far
 - [ ] Pictures approved by the user
+
+## Change (user, 2026-12-28)
+
+The partner's own path is removed ("Remove 7"): only the orbit of the selected body is drawn.

@@ -1,6 +1,6 @@
 # Roche limit layer
 
-Status: **DONE** (2026-12-28), for v1.5. The pictures wait for the user's approval.
+Status: **IN_PROGRESS** (2026-12-28), for v1.5. Merged; the user's change below is being made.
 
 User request (2026-12-28):
 > "Also add a roche limit vidualizer layer in todo, for 1.5 as well"
@@ -29,3 +29,10 @@ It exists in part: Object Info always draws the limit as a ring around the partn
 - [x] Rings appear only with the layer on and a body selected, at the distances where shedding and breakup really start (tests)
 - [x] Magnetars, black holes and bodies too small to break up are shown correctly
 - [ ] Pictures approved by the user
+
+## Change (user, 2026-12-28)
+
+> "Change 3 so it shows like a danger area where it would either shed mass or be torn apart."
+
+- [ ] A danger area instead of two rings: the zone where the body sheds mass and the zone where it is torn apart
+- [ ] Pictures approved by the user before it is merged
