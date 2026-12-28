@@ -854,18 +854,15 @@ public:
 		const sf::Vector2f tip = from + along;
 		const sf::Vector2f neck = tip - forward * head;
 
-		const sf::Vertex shaft[] =
+		const sf::Vertex lines[] =
 		{
-			{ from + side, color }, { neck + side, color }, { neck - side, color }, { from - side, color }
-		};
-		const sf::Vertex point[] =
-		{
-			{ tip, color }, { neck + side * (head * 0.5f), color }, { neck - side * (head * 0.5f), color }
+			{ from, color }, { tip, color },
+			{ tip, color }, { neck + side * (head * 0.5f), color },
+			{ tip, color }, { neck - side * (head * 0.5f), color }
 		};
 		const sf::View worldView = window.getView();
 		window.setView(window.getDefaultView());
-		window.draw(shaft, 4, sf::Quads);
-		window.draw(point, 3, sf::Triangles);
+		window.draw(lines, 6, sf::Lines);
 		window.setView(worldView);
 	}
 };
