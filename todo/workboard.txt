@@ -13,6 +13,7 @@ Order: gfx-effects + play-fixes -> the list of the final update, top to bottom.
 === v1.5, THE FINAL UPDATE: EVERYTHING BELOW, IN THIS ORDER (user, 2026-12-28) ==
 One step at a time: the user plays and checks each step before the next one starts
 ("take your time, well do one step at a time and ill check your work gradually").
+[IN_PROGRESS] play-test-3   Generated systems stay inside the circle; one scenario, Sol -> play-test-3.md
 [IN_PROGRESS] composition   Worlds and atmospheres made of ingredients: water, ice, gold and diamond worlds; collisions mix them -> planet-composition.md
 [DESIGN]      planet-state  Core, surface, seas of many things, magnetic field, worlds that dry out or grow green; first in D:/Projects/Planet-Lab -> planet-state.md
 [PLANNED]     irregular     Asteroids and other small bodies are lumpy instead of round (with the looks of composition) -> irregular-shapes.md
