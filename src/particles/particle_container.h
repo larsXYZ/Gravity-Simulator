@@ -90,6 +90,7 @@ public:
 		for (const auto& planet : planets)
 		{
 			if (planet.getMass() < DUST_MIN_PHYSICS_SIZE) continue;
+			if (planet.isMarkedForRemoval()) continue; // an exploded body must not swallow its own dust
 			cached.push_back({
 				planet.getx(), planet.gety(),
 				planet.getMass(), G * planet.getMass(),

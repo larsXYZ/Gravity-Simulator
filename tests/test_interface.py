@@ -94,7 +94,7 @@ def test_explode_an_object(ui):
     click_world(ui, 0, 0)
     ui.step(1)
     assert body not in [o["id"] for o in ui.objects()]
-    assert ui.metrics()["particles"] > 0
+    assert ui.metrics()["particles"] > 1000
 
 
 def test_add_rings(ui):
@@ -190,7 +190,6 @@ def test_bound_removes_what_leaves_it(ui):
     assert [o["id"] for o in ui.objects()] == [inside] != [outside]
 
 
-@pytest.mark.xfail(strict=True, reason="syncConfigToWidgets() switches off a drawn boundary whenever autobound is off")
 def test_bound_survives_changing_an_option(ui):
     inside, outside = ui.add(0, 0, 0, 0, 5), ui.add(500, 0, 0, 0, 5)
     draw_bound(ui)

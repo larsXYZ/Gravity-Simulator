@@ -10,6 +10,7 @@ def test_star_dies_into_the_right_remnant(sim, mass, remnant):
     assert sim.history("STAR_DEATH")[0]["id"] == star
     sim.step(1)
     assert remnant in [o["type"] for o in sim.objects()]
+    assert sim.metrics()["particles"] > 1000, "the explosion leaves dust"
 
 
 def test_overweight_white_dwarf_collapses(sim):

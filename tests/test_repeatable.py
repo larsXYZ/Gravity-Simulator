@@ -66,3 +66,16 @@ def test_different_seed_differs(sim):
     touching_pairs(sim)
     sim.step(20)
     assert state(sim) != first
+
+
+def test_drawn_frames_do_not_matter(sim):
+    """The interface must not use up the random numbers of the simulation."""
+    def run(frames):
+        sim.reset(seed=42)
+        touching_pairs(sim)
+        for _ in range(4):
+            for _ in range(frames):
+                sim.cmd("PING")  # one frame each
+            sim.step(5)
+        return state(sim)
+    assert run(0) == run(5)

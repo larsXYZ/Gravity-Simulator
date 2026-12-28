@@ -82,7 +82,6 @@ void Space::syncConfigToWidgets()
 	trailsLayerCheckBox->setChecked(config.layer_trails);
 	habitabilityLayerCheckBox->setChecked(config.layer_habitability);
 	autoBound->setChecked(config.autobound);
-	if (!config.autobound) bound.setActiveState(false);
 	timeStepSlider->setValue(config.timestep_slider_value);
 	fuelBurnSlider->setValue(static_cast<float>(config.fuel_burn_rate * 10.0));
 	predBodiesSlider->setValue(static_cast<float>(config.predictor_max_bodies));

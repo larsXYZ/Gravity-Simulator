@@ -61,6 +61,7 @@ int Space::get_iteration() const
 
 void Space::update()
 {
+	const simrng::StreamScope random(simrng::Stream::Simulation);
 	flushPlanets();
 	curr_time += timestep;
 

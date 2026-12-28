@@ -376,6 +376,7 @@ static std::string handleCameraCommand(std::istringstream& iss, Space& space, co
 
 std::string UdpCommandServer::handleCommand(const std::string& line, Space& space, sf::View& view, sf::RenderWindow& window, tgui::Gui& gui)
 {
+    const simrng::StreamScope random(simrng::Stream::Simulation);
     std::istringstream iss(line);
     std::string cmd;
     iss >> cmd;

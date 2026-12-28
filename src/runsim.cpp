@@ -5,6 +5,7 @@
 #include "visualization.h"
 #include "diagnostics.h"
 #include "input.h"
+#include "rng.h"
 #include "test_mode.h"
 #include "diagnostics_ui.h"
 #include "console.h"
@@ -192,6 +193,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	bool editButtonWasVisible = false;
 	while (window.isOpen())
 	{
+		const simrng::StreamScope random(simrng::Stream::Interface); // except in update() and UDP commands
 		const sf::Clock frameClock;
 		if (testmode::isEnabled())
 		{
