@@ -4,20 +4,17 @@ States: IN_PROGRESS | READY_NEXT | PLANNED | REQUESTED | DESIGN | DONE | BLOCKED
 Each line links to a detailed PBI file in this folder.
 Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-effects -> release checks.
 
-PAUSED 2026-12-28 (usage limit). To resume: review and merge branch v15/scenarios (worktree .claude/worktrees/scenarios),
-then v15/gfx-effects (worktree .claude/worktrees/gfx-light); each has "State when paused" in its task file.
-Then release checks: full tests, real-mouse tests (tests/manual), installers x64 + Win32, speed, version 1.5, release notes.
-
 === v1.5, ROUND 1 ===============================================================
 
 === v1.5, ROUND 2 (after the split) =============================================
 [IN_PROGRESS] scenarios     Scenario menu (built-in and own folders, save as scenario), incl. a recreation of the solar system -> scenario-menu.md
 
 === v1.5, ROUND 3 ===============================================================
-[IN_PROGRESS] gfx-effects   Black holes, supernovae, trails -> graphics-effects.md
+[IN_PROGRESS] gfx-effects   Black holes, supernovae, trails (also replaces the blue dot trail of the selected body) -> graphics-effects.md
 
 === PLANNED FOR v1.6 ============================================================
 [PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped (after roche) -> heat-effects.md
+[DESIGN]      life-types    Kinds of life by kind of world, with rarities; needs a rework of bodies with simple compositions first -> life-and-planets.md
 
 === BACKLOG =====================================================================
 [PLANNED]     performance   Drawing many bodies, dust against many bodies, faster gravity -> performance.md
