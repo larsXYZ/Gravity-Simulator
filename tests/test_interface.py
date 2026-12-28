@@ -127,6 +127,119 @@ def test_generate_system(ui):
     assert (star["x"], star["y"]) == pytest.approx((100, 0), abs=5)
 
 
+SYSTEM_TOOLS = ["Proto-system (G)", "Generate system (H)"]
+
+
+def make_system(ui, tool, throw=None, before_drag=False, after=(), width=1280):
+    """Drag out a system 300 pixels wide in a fresh space. throw: pixels the mouse moves on with Ctrl held.
+    after: mouse moves in pixels once Ctrl is let go again (None keeps it held until the release).
+    Returns its bodies and dust as (x, y, xv, yv, mass)."""
+    use(ui, tool)  # before the seed is set: the New Object tool draws random numbers in every frame
+    ui.reset(seed=5)
+    ui.cmd(f"CAM TO 0 0 {width} 0")
+    x, y = 500, 360
+    if before_drag:
+        ui.cmd("KEYDOWN LCTRL")
+        ui.held["LCTRL"] = "KEYUP LCTRL"
+    ui.move(x, y)
+    ui.press()
+    x += 300
+    ui.move(x, y)
+    if throw is not None:
+        ui.cmd("KEYDOWN LCTRL")
+        ui.held["LCTRL"] = "KEYUP LCTRL"
+        x, y = x + throw[0], y + throw[1]
+        ui.move(x, y)
+        if after is not None:
+            ui.cmd(ui.held.pop("LCTRL"))
+            for dx, dy in after:
+                x, y = x + dx, y + dy
+                ui.move(x, y)
+    ui.release()
+    ui.release_all()
+    ui.flush()
+    dump = ui.dump()
+    keys = ("x", "y", "xv", "yv")
+    return ([tuple(b[k] for k in keys) + (b["mass"],) for b in dump["bodies"]],
+            [tuple(p[k] for k in keys) for p in dump["particles"]])
+
+
+def assert_same_but_moving(moved, at_rest, velocity):
+    """The same bodies and dust in the same places, all with this velocity on top."""
+    for some, still in zip(moved, at_rest):
+        assert len(some) == len(still)
+        for a, b in zip(some, still):
+            assert a[:2] == b[:2] and a[4:] == b[4:]
+            assert (a[2] - b[2], a[3] - b[3]) == pytest.approx(velocity, abs=1e-6)
+
+
+@pytest.mark.parametrize("tool", SYSTEM_TOOLS)
+def test_ctrl_gives_a_new_system_a_speed(ui, tool):
+    at_rest = make_system(ui, tool)
+    assert len(at_rest[0]) > 1 and (tool.startswith("Proto") or len(at_rest[1]) > 0)
+    # Thrown backwards, 0.0005 per pixel. The size stays, whether Ctrl or the button is let go first.
+    for after in (None, ()):
+        assert_same_but_moving(make_system(ui, tool, throw=(30, -40), after=after), at_rest, (-0.015, 0.02))
+    # The smallest step
+    assert_same_but_moving(make_system(ui, tool, throw=(2, 0)), at_rest, (-0.001, 0))
+    # Ctrl without moving, or already down before the drag, changes nothing.
+    assert make_system(ui, tool, throw=(0, 0)) == at_rest
+    assert make_system(ui, tool, before_drag=True) == at_rest
+
+
+@pytest.mark.parametrize("tool", SYSTEM_TOOLS)
+def test_after_ctrl_the_size_goes_on_from_where_it_was(ui, tool):
+    at_rest = make_system(ui, tool)
+    # Out to the side and back by the same amount: the size it had when Ctrl was pressed.
+    bigger = make_system(ui, tool, throw=(100, 0), after=[(50, 0)])
+    assert bigger != at_rest
+    assert_same_but_moving(make_system(ui, tool, throw=(100, 0), after=[(50, 0), (-50, 0)]), at_rest, (-0.05, 0))
+
+
+def test_the_speed_is_the_same_at_every_zoom(ui):
+    for width in (320, 1280, 20000):
+        at_rest = make_system(ui, "Generate system (H)", width=width)
+        assert_same_but_moving(make_system(ui, "Generate system (H)", throw=(0, 48), width=width), at_rest, (0, -0.024))
+
+
+def test_two_thrown_systems_circle_each_other(ui):
+    ui.reset(seed=3, timestep=10)
+    ui.cmd("CAM TO 0 0 6000 0")
+    use(ui, "Generate system (H)")
+    stars, systems = [], []
+    for side in (-1, 1):
+        known = {o["id"] for o in ui.objects()}
+        x, y = ui.world_to_window(side * 1863, 0)
+        ui.move(x, y)
+        ui.press()
+        ui.move(x + 85, y)  # 400 units: the smallest kind of system
+        with ui.hold_key("LCTRL"):
+            ui.move(x + 85, y - side * 48)  # 0.024, one up and one down
+            ui.release()
+        ui.flush()
+        new = [o for o in ui.objects() if o["id"] not in known]
+        stars.append(max(new, key=lambda o: o["mass"])["id"])
+        systems.append([o["id"] for o in new if o["mass"] > 1.5 and o["id"] != stars[-1]])
+    assert all(systems)
+
+    def distances():
+        now = {o["id"]: o for o in ui.objects()}
+        apart = lambda a, b: math.hypot(now[a]["x"] - now[b]["x"], now[a]["y"] - now[b]["y"])
+        return apart(*stars), [apart(star, p) for star, planets in zip(stars, systems) for p in planets]
+
+    def angle():
+        a, b = (ui.object(s) for s in stars)
+        return math.atan2(b["y"] - a["y"], b["x"] - a["x"])
+
+    start_apart, start_orbits = distances()
+    for _ in range(4):  # about a fifth of an orbit around each other
+        ui.step(2500)
+        apart, orbits = distances()  # a planet that is gone would raise here
+        assert apart == pytest.approx(start_apart, rel=0.15)
+        assert orbits == pytest.approx(start_orbits, rel=0.2)
+    assert abs(angle()) > 1.0
+
+
 def test_spawn_and_steer_the_ship(ui):
     assert ui.ask("CAM FOLLOW SHIP") == "ERR not found"
     use(ui, "Spawn ship (S)")

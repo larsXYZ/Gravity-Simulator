@@ -21,3 +21,7 @@ Seen in the save file: the body was a brown dwarf (mass 400, 1,003 K), and the s
 - [ ] Cause shown with numbers
 - [ ] A breakup has its dust also when the limit is reached
 - [ ] Brighter glow when a star or brown dwarf bursts; before and after pictures approved by the user
+
+## Seen on the way
+
+- A plain click with Proto-system (G) adds one invisible body without mass (old bug, not fixed yet).

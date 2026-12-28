@@ -49,7 +49,7 @@ GeneratedStarModel generatedStarModel(double mass)
 }
 }
 
-void Space::randomPlanets(int totmass,int antall, double radius, sf::Vector2f pos)
+void Space::randomPlanets(int totmass,int antall, double radius, sf::Vector2f pos, sf::Vector2f velocity)
 {
 	double speedmultRandom = 0.00000070 * uniform_random(120*totmass, 150*totmass);
 	double angle = 0;
@@ -57,7 +57,7 @@ void Space::randomPlanets(int totmass,int antall, double radius, sf::Vector2f po
 	double centermass = uniform_random(totmass / 3 , totmass / 2);
 	totmass -= centermass;
 
-	Planet centerP(centermass, pos.x, pos.y);
+	Planet centerP(centermass, pos.x, pos.y, velocity.x, velocity.y);
 
 	set_ambient_temperature(centerP);
 	addPlanet(std::move(centerP));
@@ -81,7 +81,7 @@ void Space::randomPlanets(int totmass,int antall, double radius, sf::Vector2f po
 		double xv = (speedmultRandom*cos(angle + 1.507) + randomelement1);
 		double yv = (speedmultRandom*sin(angle + 1.507) + randomelement2);
 
-		auto new_planet = Planet(mass, pos.x + x, pos.y + y, xv, yv);
+		auto new_planet = Planet(mass, pos.x + x, pos.y + y, velocity.x + xv, velocity.y + yv);
 		set_ambient_temperature(new_planet);
 		addPlanet(std::move(new_planet));
 	}
@@ -171,7 +171,7 @@ Space::StableSystemPlan Space::planStableSystem(double starMassHint, int request
 	return plan;
 }
 
-void Space::generateStableSystem(double starMass, int numPlanets, double systemRadius, sf::Vector2f pos)
+void Space::generateStableSystem(double starMass, int numPlanets, double systemRadius, sf::Vector2f pos, sf::Vector2f velocity)
 {
 	const StableSystemPlan plan = planStableSystem(starMass, numPlanets, systemRadius);
 	const double bestMass = plan.starMass;
@@ -215,8 +215,9 @@ void Space::generateStableSystem(double starMass, int numPlanets, double systemR
 		totalMass += mass;
 	}
 
-	const double starVx = -momentumX / totalMass;
-	const double starVy = -momentumY / totalMass;
+	// The planets, moons, asteroids and dust all build on the star's velocity.
+	const double starVx = velocity.x - momentumX / totalMass;
+	const double starVy = velocity.y - momentumY / totalMass;
 
 	Planet star(bestMass, pos.x, pos.y, starVx, starVy);
 	const double starThermalOutput = star.emitsHeat() ? star.giveThermalEnergy(1) : 0.0;

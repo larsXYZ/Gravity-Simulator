@@ -8,6 +8,8 @@
 #include "visualization.h"
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
+#include <sstream>
 
 
 FunctionType getSelectedFunction(tgui::ListBox::Ptr listbox)
@@ -783,6 +785,91 @@ public:
 	}
 };
 
+// The drag of the tools that make a whole system: press at its centre and drag out its size. While
+// Ctrl is held the size stays, and moving the mouse on sets the speed of the system, thrown backwards
+// as with New Object. Letting go of Ctrl keeps the speed and goes on with the size from where it was.
+class SystemDrag
+{
+	static constexpr float SPEED_PER_PIXEL = 0.0005f; // screen pixels, so the same at every zoom
+
+	sf::Vector2i last_mouse{};
+	sf::Vector2i pull{};          // how far the mouse has moved with Ctrl held
+	sf::Vector2f offset{};        // of the mouse from the edge, after the speed was set
+	bool aiming{ false };
+	bool ctrl_from_before{ false }; // held already when the drag began: has to be let go first
+public:
+	sf::Vector2f centre{};
+	sf::Vector2f edge{};          // its distance from the centre is the size
+
+	void start(const FunctionContext& context)
+	{
+		*this = {};
+		centre = edge = context.mouse_pos_world;
+		last_mouse = context.mouse_pos_window;
+		ctrl_from_before = input::isKeyDown(sf::Keyboard::LControl);
+	}
+
+	void update(const FunctionContext& context)
+	{
+		const bool ctrl = input::isKeyDown(sf::Keyboard::LControl); // the right one switches the ship's tool
+		ctrl_from_before = ctrl_from_before && ctrl;
+		const bool aim = ctrl && !ctrl_from_before;
+		if (aim)
+			pull += context.mouse_pos_window - last_mouse;
+		else
+		{
+			if (aiming)
+				offset = context.mouse_pos_world - edge;
+			edge = context.mouse_pos_world - offset;
+		}
+		aiming = aim;
+		last_mouse = context.mouse_pos_window;
+	}
+
+	float radius() const { return std::hypot(edge.x - centre.x, edge.y - centre.y); }
+
+	sf::Vector2f velocity() const { return sf::Vector2f(-pull) * SPEED_PER_PIXEL; }
+
+	// A line for the preview text, once there is a speed to speak of.
+	std::string speedText() const
+	{
+		if (!aiming && pull == sf::Vector2i())
+			return "";
+		std::ostringstream text;
+		text << "\nSpeed: " << std::fixed << std::setprecision(3) << std::hypot(velocity().x, velocity().y);
+		return text.str();
+	}
+
+	// From the centre, as long on screen as the mouse was moved.
+	void drawArrow(sf::RenderWindow& window, sf::Color color) const
+	{
+		if (pull == sf::Vector2i())
+			return;
+		const sf::Vector2f from(window.mapCoordsToPixel(centre));
+		const sf::Vector2f along(-pull);
+		const float length = std::hypot(along.x, along.y);
+		const sf::Vector2f forward = along / length;
+		const sf::Vector2f side(-forward.y, forward.x);
+		const float head = std::min(10.0f, length);
+		const sf::Vector2f tip = from + along;
+		const sf::Vector2f neck = tip - forward * head;
+
+		const sf::Vertex shaft[] =
+		{
+			{ from + side, color }, { neck + side, color }, { neck - side, color }, { from - side, color }
+		};
+		const sf::Vertex point[] =
+		{
+			{ tip, color }, { neck + side * (head * 0.5f), color }, { neck - side * (head * 0.5f), color }
+		};
+		const sf::View worldView = window.getView();
+		window.setView(window.getDefaultView());
+		window.draw(shaft, 4, sf::Quads);
+		window.draw(point, 3, sf::Triangles);
+		window.setView(worldView);
+	}
+};
+
 class ProtoSystemFunction : public IUserFunction
 {
 	sf::Font font;
@@ -793,12 +880,11 @@ class ProtoSystemFunction : public IUserFunction
 		LOCATION_FOUND
 	} state{RandomSystemState::INACTIVE};
 
-	sf::Vector2f location{};
+	SystemDrag drag;
 
-	void reset()
+	void reset() override
 	{
 		state = RandomSystemState::INACTIVE;
-		location = {};
 	}
 public:
 	ProtoSystemFunction()
@@ -809,7 +895,7 @@ public:
     void on_selection(FunctionContext& context) override
     {
         IUserFunction::on_selection(context);
-        context.new_object_info->setText("Click and drag to spawn a proto-system.");
+        context.new_object_info->setText("Click and drag to spawn a proto-system. Hold Ctrl while dragging to set its speed.");
         updateGuiSize(context.new_object_info, 1);
     }
 
@@ -821,15 +907,16 @@ public:
 			{
 				if (input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 				{
-					location = context.mouse_pos_world;
+					drag.start(context);
 					state = RandomSystemState::LOCATION_FOUND;
 				}
 				break;
 			}
 		case RandomSystemState::LOCATION_FOUND:
 			{
-			const auto rad = std::hypot(context.mouse_pos_world.x - location.x,
-				context.mouse_pos_world.y - location.y);
+			drag.update(context);
+			const auto location = drag.centre;
+			const auto rad = drag.radius();
 
 			sf::CircleShape indicator(rad);
 			indicator.setPosition(location);
@@ -843,10 +930,11 @@ public:
 			sf::Vertex line[] =
 			{
 				sf::Vertex(location,sf::Color::Red),
-				sf::Vertex(context.mouse_pos_world, sf::Color::Red)
+				sf::Vertex(drag.edge, sf::Color::Red)
 			};
 
 			context.window.draw(line, 2, sf::Lines);
+			drag.drawArrow(context.window, sf::Color::Red);
 
 			// Draw text in screen space so size is constant regardless of zoom
 			sf::Vector2i screenPos = context.window.mapCoordsToPixel(context.mouse_pos_world);
@@ -856,7 +944,8 @@ public:
 			sf::Text t;
 			t.setString("Planets: " + std::to_string((int)((NUMBER_OF_OBJECT_MULTIPLIER * rad) + 1))
 				+ "\nMass: ca " + std::to_string(MASS_MULTIPLIER * cbrt(rad))
-				+ "\nRadius: " + std::to_string(rad));
+				+ "\nRadius: " + std::to_string(rad)
+				+ drag.speedText());
 			t.setPosition(static_cast<float>(screenPos.x + 10), static_cast<float>(screenPos.y));
 			t.setFillColor(sf::Color::Red);
 			t.setFont(font);
@@ -867,7 +956,7 @@ public:
 
 			if (!input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
-				context.space.randomPlanets(MASS_MULTIPLIER * cbrt(rad), NUMBER_OF_OBJECT_MULTIPLIER * rad, rad, location);
+				context.space.randomPlanets(MASS_MULTIPLIER * cbrt(rad), NUMBER_OF_OBJECT_MULTIPLIER * rad, rad, location, drag.velocity());
 				reset();
 			}
 			break;
@@ -886,12 +975,11 @@ class GenerateSystemFunction : public IUserFunction
 		LOCATION_FOUND
 	} state{State::INACTIVE};
 
-	sf::Vector2f location{};
+	SystemDrag drag;
 
-	void reset()
+	void reset() override
 	{
 		state = State::INACTIVE;
-		location = {};
 	}
 public:
 	GenerateSystemFunction()
@@ -902,7 +990,7 @@ public:
 	void on_selection(FunctionContext& context) override
 	{
 		IUserFunction::on_selection(context);
-		context.new_object_info->setText("Click and drag to generate a stable star system with a habitable world, moons and an asteroid belt.");
+		context.new_object_info->setText("Click and drag to generate a stable star system with a habitable world, moons and an asteroid belt. Hold Ctrl while dragging to set its speed.");
 		updateGuiSize(context.new_object_info, 1);
 	}
 
@@ -913,15 +1001,16 @@ public:
 		case State::INACTIVE:
 			if (input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
-				location = context.mouse_pos_world;
+				drag.start(context);
 				state = State::LOCATION_FOUND;
 			}
 			break;
 
 		case State::LOCATION_FOUND:
 		{
-			const auto rad = std::hypot(context.mouse_pos_world.x - location.x,
-				context.mouse_pos_world.y - location.y);
+			drag.update(context);
+			const auto location = drag.centre;
+			const auto rad = drag.radius();
 
 			// Preview matches exactly what generateStableSystem will build.
 			const double starMassHint = std::clamp(MASS_MULTIPLIER * std::cbrt(rad), GASGIANTLIMIT, STARLIMIT * 0.9);
@@ -940,10 +1029,11 @@ public:
 			sf::Vertex line[] =
 			{
 				sf::Vertex(location, sf::Color(100, 200, 255)),
-				sf::Vertex(context.mouse_pos_world, sf::Color(100, 200, 255))
+				sf::Vertex(drag.edge, sf::Color(100, 200, 255))
 			};
 
 			context.window.draw(line, 2, sf::Lines);
+			drag.drawArrow(context.window, sf::Color(100, 200, 255));
 
 			// Draw text in screen space
 			sf::Vector2i screenPos = context.window.mapCoordsToPixel(context.mouse_pos_world);
@@ -954,7 +1044,8 @@ public:
 			t.setString("Star mass: " + std::to_string(static_cast<int>(plan.starMass))
 				+ "\nPlanets: " + std::to_string(plan.planetCount)
 				+ "\nHabitable world, moons, asteroids"
-				+ "\nRadius: " + std::to_string(static_cast<int>(rad)));
+				+ "\nRadius: " + std::to_string(static_cast<int>(rad))
+				+ drag.speedText());
 			t.setPosition(static_cast<float>(screenPos.x + 10), static_cast<float>(screenPos.y));
 			t.setFillColor(sf::Color(100, 200, 255));
 			t.setFont(font);
@@ -965,7 +1056,7 @@ public:
 
 			if (!input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
-				context.space.generateStableSystem(starMassHint, requestedPlanets, rad, location);
+				context.space.generateStableSystem(starMassHint, requestedPlanets, rad, location, drag.velocity());
 				reset();
 			}
 			break;

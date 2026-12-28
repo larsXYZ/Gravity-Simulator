@@ -1,6 +1,6 @@
 # Generated systems with a speed
 
-Status: **IN_PROGRESS** (2026-12-28), v1.5.
+Status: **DONE** (2026-12-28), v1.5. Built on branch v15/moving-systems, waiting for review.
 
 **Decided** (user, 2026-12-28): "I like the ctrl holding solution, its a nice extra functionality. Dont worry about the other "issues"".
 Build only the speed with Ctrl for H and G, with the arrow, speed text and hint from question 1. Not: setting systems in orbit around a star, a new scenario, or anything about fuel burn, heat or orbit times.
@@ -105,12 +105,18 @@ Positions are `float`. The smallest step is 0.001 at 8,000 to 16,000 from the or
 - **Ideas, not to be built without a yes:** set in orbit around a star; switching fuel burn off, or a scenario with two circling systems and fuel burn 0; showing the stars' mutual orbit; missiles that inherit their planet's speed.
 
 ### Done when
-- [ ] H and G can be created with a speed, direction and size visible while dragging
-- [ ] Without Ctrl, and with a plain click, both tools give exactly the same system as before for the same seed
-- [ ] All bodies and dust of the system share the speed; its inner orbits are unchanged
-- [ ] The speed can be set to about 0.001 at any zoom
-- [ ] Nothing is deleted by a bound the player did not switch on
-- [ ] Tests and a picture; all tests pass
+- [x] H and G can be created with a speed, direction and size visible while dragging
+- [x] Without Ctrl, and with a plain click, both tools give exactly the same system as before for the same seed (compared with a build of 7f7e97c: 24 cases, bodies and dust, also 200 updates later)
+- [x] All bodies and dust of the system share the speed; its inner orbits are unchanged
+- [x] The speed can be set to about 0.001 at any zoom
+- [x] Nothing is deleted by a bound the player did not switch on (Auto Bound is off by default, a reset never turns it on)
+- [x] Tests and a picture; all tests pass
+
+### As built
+- Ctrl is the left one, as for the A tool (releasing the right one switches the ship's tool).
+- While it is held the size stays and the mouse movement throws the system the other way. Letting go keeps the speed; the size goes on from where it was, without a jump. Pressing again goes on with the speed.
+- A Ctrl already down when the drag starts does nothing until it is pressed again.
+- Helper `SystemDrag` in `src/user_functions.cpp`.
 
 ### Questions for the user
 1. Hold Ctrl during the drag to set the speed, with an arrow and a speed text? *Recommended: yes.*

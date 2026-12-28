@@ -14,7 +14,6 @@ Order: gfx-effects + play-fixes -> the list of the final update, top to bottom.
 One step at a time: the user plays and checks each step before the next one starts
 ("take your time, well do one step at a time and ill check your work gradually").
 [IN_PROGRESS] play-test-2   Menus (bound size, fuel burn 10x, scenarios) and more light when a small star is torn apart -> play-test-2.md
-[IN_PROGRESS] moving-systems Hold Ctrl while dragging H or G to give the system a speed -> moving-systems.md
 [IN_PROGRESS] composition   Worlds and atmospheres made of ingredients: water, ice, gold and diamond worlds; collisions mix them -> planet-composition.md
 [PLANNED]     irregular     Asteroids and other small bodies are lumpy instead of round (with the looks of composition) -> irregular-shapes.md
 [PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped -> heat-effects.md
@@ -28,6 +27,7 @@ One step at a time: the user plays and checks each step before the next one star
 [DESIGN]      temp-model    Holistic layered temperature model (core/surface/climate, no floor; companion to remnant-hz) -> temperature-model.md
 
 === DONE ========================================================================
+[DONE]        moving-systems Hold Ctrl while dragging H or G to give the system a speed -> moving-systems.md
 [DONE]        breakup-gap   A bursting body, its pieces, dust and streams are one torn shape -> roche-fixes.md
 [DONE]        gfx-effects   Black holes, supernovae, one trail system -> graphics-effects.md
 [DONE]        play-fixes    Hotkeys, Auto Bound off by default, danger areas of all bodies while placing -> play-test-fixes.md

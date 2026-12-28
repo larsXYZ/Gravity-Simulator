@@ -278,9 +278,9 @@ public:
 		bool hasAsteroidBelt{ false };
 	};
 
-	void randomPlanets(int totmass, int antall, double radius, sf::Vector2f pos);
+	void randomPlanets(int totmass, int antall, double radius, sf::Vector2f pos, sf::Vector2f velocity = {});
 	static StableSystemPlan planStableSystem(double starMassHint, int requestedPlanets, double systemRadius);
-	void generateStableSystem(double starMass, int numPlanets, double systemRadius, sf::Vector2f pos);
+	void generateStableSystem(double starMass, int numPlanets, double systemRadius, sf::Vector2f pos, sf::Vector2f velocity = {});
 	void addExplosion(sf::Vector2f p, double s, sf::Vector2f v, int l);
 	void fadeStarshine(const Planet& star);
 	void addParticle(sf::Vector2f p, sf::Vector2f v, double s, double lifespan, double initial_temp = 2000.0);
