@@ -25,7 +25,7 @@ User decision (2026-12-28): "As usual define the work in the todo and follow thr
 
 ## Steps
 
-1. **Design** (read-only agent, running): ingredients, kinds of world, rarities in numbers, mixing rules, texts, tests. The manager reviews it, saves it here and sends it to the user.
+1. **Design**: done, see [world-design.md](world-design.md). Its key facts about the present code were checked. First its "Small" package (step A), then "Medium".
 2. **Branch** `feature/v1.6` from `feature/v1.5`, once the scenario menu and the effects are merged there.
 3. **Foundation** (one agent): composition of body and atmosphere, how it is chosen, kinds of world, mixing in collisions, shedding, breakup and explosions, save files, `OBJECT` readout. No new looks yet.
 4. **Then side by side** (one agent each):
