@@ -57,6 +57,12 @@ The points-based version was tried in a prototype: field of all bodies in the tu
 - Hand-made moons of light planets (below about 1/1000 of the star, or far out): the star pulls harder and the moon still stays for 10 orbits or more. So this does happen.
 - Fixed in one place, `src/orbit_partner.h/.cpp`, used by Object Info (line, Roche ring, distance) and this layer: a body bound to a planet and within 0.6 of its Hill radius belongs to that planet. A new partner must stay stronger for half a second.
 
+## Look (user, 2026-12-28)
+
+> "Lets make the indicator 'red crosses' 1px wide, a bit bigger than the current circle. The orientation should be relative to the objects"
+
+One arm along the line between the two bodies, one across it. This replaces the filled and hollow circles.
+
 ## Limits to show honestly
 
 - Exact only for two bodies on near-circular orbits. Fade the markers when the orbit is eccentric or a third body disturbs strongly.

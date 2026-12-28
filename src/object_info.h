@@ -17,6 +17,7 @@ struct LagrangePair
 	int primaryId;
 	int secondaryId;
 	double distance;
+	sf::Vector2f axis; // from the primary to the secondary, length 1
 	std::array<lagrange::Point, 5> points; // L1..L5
 };
 

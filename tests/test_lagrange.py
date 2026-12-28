@@ -169,24 +169,27 @@ def test_markers_are_drawn(scene, tmp_path):
     Image = pytest.importorskip("PIL.Image")
     scene.cmd("SET gui 0")
 
-    def brightness(name):
-        """In the middle of a marker, and the brightest on its rim."""
-        image = Image.open(scene.shot(tmp_path / "shot.png")).convert("L")
-        x, y = scene.world_to_window(points(scene)[name]["x"], points(scene)[name]["y"])
-        near = [image.getpixel((x + dx, y + dy)) for dx in range(-6, 7) for dy in range(-6, 7)]
-        return image.getpixel((x, y)), max(near)
+    def red(name, along=0, across=0):
+        """How red it is at a distance in pixels from a point, measured along and across the line between the bodies."""
+        image = Image.open(scene.shot(tmp_path / "shot.png")).convert("RGB")
+        star, planet, p = scene.object(scene.star), scene.object(scene.planet), points(scene)[name]
+        ax, ay = ((planet[k] - star[k]) / distance(star, planet) for k in "xy")
+        cx, cy, width = (float(v) for v in scene.cmd("CAM").split()[:3])
+        x = (p["x"] - cx) * image.width / width + image.width / 2 + ax * along - ay * across
+        y = (p["y"] - cy) * image.width / width + image.height / 2 + ay * along + ax * across
+        near = [image.getpixel((int(x) + dx, int(y) + dy)) for dx in (0, -1) for dy in (0, -1)]
+        return max(r - max(g, b) for r, g, b in near)
 
-    for width in (1280, 1000):  # the same size at every zoom
+    scene.step(700)  # the pair is no longer level: the crosses turn with it
+    for width in (1500, 2000):  # the same size at every zoom
         scene.cmd(f"CAM TO 0 0 {width} 0")
-        for name in ("L4", "L5"):
-            assert brightness(name)[0] > 150, f"{name} is filled"
-        for name in ("L2", "L3"):
-            middle, rim = brightness(name)
-            assert middle < 60 and rim > 120, f"{name} is hollow"
+        for name in ("L2", "L3", "L4", "L5"):
+            assert min(red(name), red(name, along=5), red(name, along=-5), red(name, across=5), red(name, across=-5)) > 90, name
+            assert max(red(name, 4, 4), red(name, -4, 4), red(name, along=10)) < 40, f"{name} is a thin cross"
 
     l4 = points(scene)["L4"]
     scene.cmd("SET layer_lagrange 0")
-    assert brightness("L4")[1] < 10
+    assert red("L4") < 10
     scene.cmd("SET layer_lagrange 1")
     scene.cmd("SET gui 1")
     scene.ui_close("object_info")

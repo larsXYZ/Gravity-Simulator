@@ -112,7 +112,10 @@ std::optional<LagrangePair> ObjectInfo::lagrangePair(const Space& space) const
 		? target->getMass() > partner->getMass() : target->getId() < partner->getId();
 	const Planet& primary = targetIsPrimary ? *target : *partner;
 	const Planet& secondary = targetIsPrimary ? *partner : *target;
-	return LagrangePair{ primary.getId(), secondary.getId(), primary.getDist(secondary),
+	const double distance = primary.getDist(secondary);
+	const sf::Vector2f axis = distance > 0.0
+		? (secondary.getPosition() - primary.getPosition()) / static_cast<float>(distance) : sf::Vector2f(1.0f, 0.0f);
+	return LagrangePair{ primary.getId(), secondary.getId(), distance, axis,
 		lagrange::points(toBody(primary), toBody(secondary), others) };
 }
 

@@ -9,7 +9,6 @@
 #include <deque>
 #include <iomanip>
 #include <sstream>
-#include <tuple>
 #include <unordered_set>
 
 namespace
@@ -1044,18 +1043,14 @@ namespace
 				if (at.x < -40.0f || at.y < -40.0f || at.x > screen.x + 40.0f || at.y > screen.y + 40.0f) continue;
 
 				const auto alpha = [strength](float full) { return static_cast<sf::Uint8>(full * strength); };
-				const sf::Color color(kColor.r, kColor.g, kColor.b, alpha(230.0f));
-				appendRing(shapes, at, 0.0f, 0.0f, kRadius + 5.0f, sf::Color(0, 0, 0, alpha(110.0f))); // keeps it readable on heatmaps
-				if (p.stable)
-					appendRing(shapes, at, 0.0f, kRadius - 0.5f, kRadius + 0.5f, color);
-				else
-					appendRing(shapes, at, kRadius - 1.3f, kRadius - 0.3f, kRadius + 0.8f, color);
+				appendCross(shapes, at, pair->axis, kArm + 1.0f, 2.0f, sf::Color(0, 0, 0, alpha(150.0f))); // keeps it readable on heatmaps
+				appendCross(shapes, at, pair->axis, kArm, 1.0f, sf::Color(kCrossColor.r, kCrossColor.g, kCrossColor.b, alpha(255.0f)));
 
 				if (!fontLoaded_) continue;
 				// Drawn at half size: stays sharp while it moves by parts of a pixel.
 				sf::Text label("L" + std::to_string(i + 1), font_, 2 * kTextSize);
 				label.setScale(0.5f, 0.5f);
-				label.setFillColor(sf::Color(kColor.r, kColor.g, kColor.b, alpha(200.0f)));
+				label.setFillColor(sf::Color(kLabelColor.r, kLabelColor.g, kLabelColor.b, alpha(200.0f)));
 				label.setOutlineColor(sf::Color(0, 0, 0, alpha(110.0f)));
 				label.setOutlineThickness(2.0f);
 				const sf::FloatRect box = label.getLocalBounds();
@@ -1074,36 +1069,31 @@ namespace
 
 	private:
 		// Screen pixels, whatever the zoom.
-		static constexpr float kRadius = 3.5f;
-		static constexpr float kLabelDistance = 15.0f;
+		static constexpr float kArm = 7.0f;
+		static constexpr float kLabelDistance = 18.0f;
 		static constexpr unsigned int kTextSize = 11;
-		inline static const sf::Color kColor{ 190, 215, 240 };
+		inline static const sf::Color kCrossColor{ 255, 40, 40 };
+		inline static const sf::Color kLabelColor{ 190, 215, 240 };
 
 		static float fade(float value, float from, float to)
 		{
 			return std::clamp((value - from) / (to - from), 0.0f, 1.0f);
 		}
 
-		// A soft-edged ring: clear at `inner` and `outer`, full colour at `middle`.
-		// With `inner` 0 a disc, full from the centre to `middle`.
-		static void appendRing(sf::VertexArray& out, sf::Vector2f center, float inner, float middle, float outer, sf::Color color)
+		// One line along `axis` and one across it. Each is full colour in the middle and
+		// clear at `width` to both sides, which looks as wide as `width` at any angle.
+		static void appendCross(sf::VertexArray& out, sf::Vector2f center, sf::Vector2f axis, float arm, float width, sf::Color color)
 		{
 			const sf::Color clear(color.r, color.g, color.b, 0);
-			const sf::Color innerColor = inner > 0.0f ? clear : color;
-			constexpr int corners = 24;
-			for (int i = 0; i < corners; ++i)
-			{
-				const float a = 2.0f * static_cast<float>(PI) * i / corners;
-				const float b = 2.0f * static_cast<float>(PI) * (i + 1) / corners;
-				const sf::Vector2f u(std::cos(a), std::sin(a)), v(std::cos(b), std::sin(b));
-				auto band = [&](float r1, sf::Color c1, float r2, sf::Color c2) {
-					for (const auto& [direction, r, c] : { std::tuple{ u, r1, c1 }, { u, r2, c2 }, { v, r2, c2 },
-						{ u, r1, c1 }, { v, r2, c2 }, { v, r1, c1 } })
-						out.append(sf::Vertex(center + direction * r, c));
-				};
-				band(inner, innerColor, middle, color);
-				band(middle, color, outer, clear);
-			}
+			const sf::Vector2f across(-axis.y, axis.x);
+			for (const auto& [along, side] : { std::pair{ axis, across }, { across, axis } })
+				for (const float edge : { -width, width })
+				{
+					const sf::Vector2f a = center - along * arm, b = center + along * arm;
+					for (const auto& [corner, c] : { std::pair{ a, color }, { b, color }, { b + side * edge, clear },
+						{ a, color }, { b + side * edge, clear }, { a + side * edge, clear } })
+						out.append(sf::Vertex(corner, c));
+				}
 		}
 
 		sf::Font font_;
