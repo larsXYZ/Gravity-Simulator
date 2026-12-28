@@ -69,7 +69,10 @@ finally:
 # Launcher: Esc closes it, but only when it is the focused window
 q = subprocess.Popen([str(EXE)], cwd=EXE.parent, env=dict(os.environ, APPDATA=tempfile.mkdtemp()), creationflags=0x08000000)
 try:
-    time.sleep(2.5); wins = d.find_windows_for_pid(q.pid); assert wins, "no launcher window"
+    end = time.time() + 15
+    while not (wins := d.find_windows_for_pid(q.pid)) and time.time() < end: time.sleep(.2)
+    assert wins, "no launcher window"
+    time.sleep(.5)
     d.focus_window(wins[0]); pump(.3); assert front_cover()
     d.move_to(CX, CY, steps=1); key(0x1B, 1); pump(.2); d.move_to(CX + 5, CY, steps=1); pump(.2); key(0x1B, 0); pump(.3)
     check("Esc in another program leaves the launcher open", q.poll() is None)

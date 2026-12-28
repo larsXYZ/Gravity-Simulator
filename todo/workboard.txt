@@ -6,7 +6,6 @@ Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-
 
 === v1.5, ROUND 1 ===============================================================
 [IN_PROGRESS] space-split   Split up space.cpp -> space-split.md
-[IN_PROGRESS] trailer-dir   One top-level trailer folder; moved, only its window test is left to run -> trailer-folder.md
 
 === v1.5, ROUND 2 (after the split) =============================================
 [PLANNED]     scenarios     Scenario menu from a bottom-right icon, incl. a recreation of the solar system -> scenario-menu.md
@@ -26,6 +25,7 @@ Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-
 [DESIGN]      temp-model    Holistic layered temperature model (core/surface/climate, no floor; companion to remnant-hz) -> temperature-model.md
 
 === DONE ========================================================================
+[DONE]        trailer-dir   One top-level trailer folder -> trailer-folder.md
 [DONE]        ui-control    UDP MOUSE/KEYDOWN/UI commands and interface tests -> ui-control.md
 [DONE]        tests         Unit, physics, scenario and repeatability tests, run.py -> v1.5-tests.md
 [DONE]        fast-builds   Parallel builds, shared game library, precompiled headers -> v1.5-fast-builds.md

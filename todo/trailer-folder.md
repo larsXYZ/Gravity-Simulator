@@ -1,6 +1,6 @@
 # One trailer folder
 
-Status: **IN_PROGRESS** (2026-12-28): moved. The first round of trailer work is whole in `trailer/archive/`, nothing was deleted.
+Status: **DONE** (2026-12-28). The first round of trailer work is whole in `trailer/archive/`, nothing was deleted.
 
 User request: "i also want in the repository, one top level trailer folder instead of multiple trailer folders"
 
@@ -13,4 +13,4 @@ User request: "i also want in the repository, one top level trailer folder inste
 ## Done when
 
 - [x] `trailer2/` is gone and nothing refers to it
-- [ ] `tests/manual/camera.py` passes from its new place (opens a window, so run it when the user is away)
+- [x] `tests/manual/camera.py` passes from its new place
