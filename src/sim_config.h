@@ -23,7 +23,7 @@ struct SimConfig
     bool show_gui{ true };
     bool system_insight{ false }; // "System Insight" body table window (F9)
     bool bloom_enabled{ true };
-    bool autobound{ true };
+    bool autobound{ false };
     // Visualization layer toggles (see visualization.h). Defaults preserve the
     // previous startup look: life and Roche rings on, field overlays off.
     bool layer_gravity{ false };

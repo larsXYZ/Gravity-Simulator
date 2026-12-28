@@ -263,6 +263,10 @@ class Sim:
         with self.hold_key(key):
             pass
 
+    def tap_key(self, key):
+        """Press and let go within one frame, like a quick press in a slow game."""
+        self.cmd(f"KEYTAP {key}")
+
     def release_all(self):
         while self.held:
             self.cmd(self.held.popitem()[1])

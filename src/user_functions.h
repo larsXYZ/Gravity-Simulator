@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -8,6 +9,8 @@
 
 #include <TGUI/TGUI.hpp>
 #include <TGUI/Backend/SFML-Graphics.hpp>
+
+#include "sim_objects/celestial_body.h"
 
 enum class FunctionType
 {
@@ -54,7 +57,7 @@ FunctionType getSelectedFunction(tgui::ListBox::Ptr listbox);
 
 void fillFunctionGUIDropdown(tgui::ListBox::Ptr listbox);
 
-void setFunctionGUIFromHotkeys(tgui::ListBox::Ptr listbox);
+void setFunctionGUIFromHotkeys(tgui::ListBox::Ptr listbox, const sf::Event& event);
 
 class Space;
 class SpaceShip;
@@ -95,6 +98,16 @@ struct PredictionResult {
 PredictionResult predict_trajectory(const std::vector<class CelestialBody>& planets_orig, const class CelestialBody& subject, int steps = 200, int maxBodies = 30, double massRatio = 0.05, double corridorFactor = 3.0);
 
 void executeFunction(FunctionContext& context);
+
+// A body that is about to be added, and the one it is compared with.
+struct Placement
+{
+	Planet body;
+	int other_id;
+	bool is_pair{ false }; // either may tear the other, else only the new one is torn
+};
+// Of the chosen tool; nothing when it does not add a body or there is no other body.
+std::optional<Placement> currentPlacement(const FunctionContext& context);
 // Drops an unfinished drag without applying it.
 void cancelFunction();
 void giveFunctionEvent(FunctionContext& context, sf::Event event);

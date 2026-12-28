@@ -33,14 +33,14 @@ void fillFunctionGUIDropdown(tgui::ListBox::Ptr listbox)
 	listbox->setSelectedItemByIndex(0);
 }
 
-void setFunctionGUIFromHotkeys(tgui::ListBox::Ptr listbox)
+void setFunctionGUIFromHotkeys(tgui::ListBox::Ptr listbox, const sf::Event& event)
 {
-	if (input::isKeyDown(sf::Keyboard::LControl) || input::isKeyDown(sf::Keyboard::RControl))
+	if (event.type != sf::Event::KeyPressed)
 		return;
 
 	for (const auto& function : function_info)
 	{
-		if (input::isKeyDown(function.hotkey))
+		if (event.key.code == function.hotkey)
 			listbox->setSelectedItem(function.label);
 	}
 }
@@ -321,9 +321,29 @@ void updateGuiSize(tgui::TextArea::Ptr textbox, int = 0)
         textbox->setSize(textbox->getSize().x, newHeight);
 }
 
+// A body as the tools make it.
+Planet newBody(const FunctionContext& context, sf::Vector2f position)
+{
+	Planet body(context.mass_slider->getValue(), position.x, position.y);
+	body.giveID(-1); // not that of another body
+	return body;
+}
+
+// The body that pulls hardest at a new one, like the partner in Object Info.
+std::optional<Placement> placeAt(const FunctionContext& context, sf::Vector2f position, const std::vector<Planet>& around)
+{
+	const Planet body = newBody(context, position);
+	const int heavy = context.space.config.gravity_enabled ? findStrongestAttractor(around, body) : -1;
+	if (heavy == -1)
+		return std::nullopt;
+	return Placement{ body, heavy };
+}
+
 class IUserFunction
 {
 public:
+	// The body being placed, and the one whose tides matter to it.
+	virtual std::optional<Placement> placement(const FunctionContext& context) const { return std::nullopt; }
 	virtual void reset() {}
 	virtual ~IUserFunction() = default;
 	virtual void on_selection(FunctionContext& context)
@@ -361,6 +381,14 @@ public:
 		context.new_object_info->setVisible(true);
         context.new_object_info->setText("Select type/mass, then click and drag to launch.");
         updateGuiSize(context.new_object_info, 1);
+	}
+
+	std::optional<Placement> placement(const FunctionContext& context) const override
+	{
+		const Planet* selected = context.space.findPlanetPtr(context.space.object_info.get_target_id());
+		if (!selected || !context.space.config.gravity_enabled)
+			return std::nullopt;
+		return Placement{ newBody(context, mouseToggle ? start_pos : context.mouse_pos_world), selected->getId(), true };
 	}
 
 	void execute(FunctionContext& context) override
@@ -491,6 +519,13 @@ public:
         updateGuiSize(context.new_object_info, 1);
 	}
 
+	std::optional<Placement> placement(const FunctionContext& context) const override
+	{
+		if (state == InOrbitFunctionState::PARENT_FOUND)
+			return Placement{ newBody(context, context.mouse_pos_world), target_planet_id };
+		return placeAt(context, context.mouse_pos_world, context.space.planets);
+	}
+
 	void execute(FunctionContext& context) override
 	{
 		fillTextBox(context.new_object_info, context.mass_slider->getValue());
@@ -552,8 +587,9 @@ public:
 				center_point.setPosition(target->getx() + dist * cos(angleb), target->gety() + dist * sin(angleb));
 				context.window.draw(center_point);
 
-				//DRAWING ROCHE LIMIT
-				drawTidalRings(context.window, temp_planet, *target, 255);
+				//DRAWING ROCHE LIMIT, unless its layer shows it
+				if (!context.space.config.layer_roche)
+					drawTidalRings(context.window, temp_planet, *target, 255);
 
 				//DRAWING PLANET
 				sf::CircleShape bump(temp_planet.getRadius());
@@ -1106,6 +1142,15 @@ public:
 		}
 	}
 
+	std::optional<Placement> placement(const FunctionContext& context) const override
+	{
+		std::vector<Planet> chosen;
+		for (const auto id : object_ids)
+			if (const Planet* planet = context.space.findPlanetPtr(id))
+				chosen.push_back(*planet);
+		return placeAt(context, context.mouse_pos_world, chosen.empty() ? context.space.planets : chosen);
+	}
+
 	void execute(FunctionContext& context) override
 	{
 		fillTextBox(context.new_object_info, context.mass_slider->getValue());
@@ -1293,6 +1338,12 @@ public:
 		prev_type = context.type;
 	}
 
+	std::optional<Placement> placement(const FunctionContext& context) const
+	{
+		const auto match = executioners.find(context.type);
+		return match == executioners.end() ? std::nullopt : match->second->placement(context);
+	}
+
 	void cancel()
 	{
 		if (auto current = prev_function.lock())
@@ -1315,6 +1366,11 @@ ExecutionerContainer executioners;
 void executeFunction(FunctionContext& context)
 {
 	executioners.execute(context);
+}
+
+std::optional<Placement> currentPlacement(const FunctionContext& context)
+{
+	return executioners.placement(context);
 }
 
 void cancelFunction()

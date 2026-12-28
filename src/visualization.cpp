@@ -1124,7 +1124,7 @@ namespace
 		inline static const sf::Color kColor{ 190, 215, 240 };
 	};
 
-	// --- layer: Roche limit of the pair in Object Info ----------------------
+	// --- layer: Roche limit of the pair in Object Info, and of a body being placed ---
 
 	sf::Color dangerColor(const CelestialBody& heavy)
 	{
@@ -1144,20 +1144,40 @@ namespace
 		// Under the bodies.
 		void drawScene(const LayerContext& ctx) override
 		{
+			const bool placing = ctx.placedBody && ctx.placedNear;
+			if (placing && ctx.placedPair && drawPair(ctx.scene, *ctx.placedBody, *ctx.placedNear))
+				return;
 			const Planet* target = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().get_target_id());
 			const Planet* partner = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().getPartnerId());
-			if (!target || !partner) return;
-			// Whichever was selected. At most one of the two can tear the other.
-			drawDangerArea(ctx.scene, *target, *partner);
-			drawDangerArea(ctx.scene, *partner, *target);
+			if (target && partner)
+				drawPair(ctx.scene, *target, *partner);
+			if (!placing || ctx.placedPair) return;
+			// Not twice when the pair already shows the same one.
+			for (const auto& [victim, heavy] : { std::pair{ target, partner }, { partner, target } })
+				if (victim && heavy == ctx.placedNear && sameArea(*victim, *ctx.placedBody, *heavy, ctx.zoom))
+					return;
+			drawDangerArea(ctx.scene, *ctx.placedBody, *ctx.placedNear);
 		}
 
 	private:
+		// Whichever is torn. At most one of the two can tear the other. False when neither can.
+		static bool drawPair(sf::RenderTarget& target, const Planet& a, const Planet& b)
+		{
+			return drawDangerArea(target, a, b) || drawDangerArea(target, b, a);
+		}
+
+		// To within a pixel.
+		static bool sameArea(const Planet& a, const Planet& b, const Planet& heavy, float pixel)
+		{
+			const auto first = RocheLimit::zonesFor(a, heavy), second = RocheLimit::zonesFor(b, heavy);
+			return std::abs(first.shedding - second.shedding) < pixel && std::abs(first.breakup - second.breakup) < pixel;
+		}
+
 		// Around the heavy body: where the victim would shed mass, and stronger where it would be torn apart.
-		static void drawDangerArea(sf::RenderTarget& target, const Planet& victim, const Planet& heavy)
+		static bool drawDangerArea(sf::RenderTarget& target, const Planet& victim, const Planet& heavy)
 		{
 			const auto zones = RocheLimit::zonesFor(victim, heavy);
-			if (zones.breakup <= 0.0) return;
+			if (zones.breakup <= 0.0) return false;
 			const PixelView toPixels(target);
 			const Vec2d center = toPixels(Vec2d(heavy.getPosition()));
 			const double breakup = zones.breakup * toPixels.pixelsPerUnit, shedding = zones.shedding * toPixels.pixelsPerUnit;
@@ -1170,6 +1190,7 @@ namespace
 			appendHatching(shapes, center, shedding, toPixels.screen, 1, color);
 			appendHatching(shapes, center, breakup, toPixels.screen, -1, color);
 			drawPixels(target, shapes);
+			return true;
 		}
 
 		// The edge fades over one pixel, so that it is smooth.

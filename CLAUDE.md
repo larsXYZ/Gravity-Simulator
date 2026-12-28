@@ -64,7 +64,7 @@ Using the interface (window pixels, no real mouse involved):
     with sim.hold_key("UP"): sim.step(100)   # steer the ship
 ```
 
-Also: `sim.select(id)` (click a body with the Info tool), `sim.move`, `sim.click`, `sim.press`/`release`, `sim.wheel`, `sim.press_key`.
+Also: `sim.select(id)` (click a body with the Info tool), `sim.move`, `sim.click`, `sim.press`/`release`, `sim.wheel`, `sim.press_key`, `sim.tap_key` (pressed and let go within one frame).
 
 `--test`: hidden window, temporary settings folder, starts paused, free port (written to `--port-file PATH`), no error dialogs, closes when its script ends (`--owner PID`) or after `--idle-timeout` seconds (600) without a command.
 
@@ -125,6 +125,7 @@ To show the user a running game instead: `Gravity-Simulator.exe --skip-launcher 
 | GET | `GET <key>` | `<value>` |
 | MOUSE | `MOUSE MOVE <x> <y>`, `MOUSE DOWN\|UP <LEFT\|RIGHT\|MIDDLE>`, `MOUSE CLICK [button]`, `MOUSE WHEEL <delta>` | `OK` — `--test` only, see below |
 | KEYDOWN, KEYUP | `KEYDOWN <key>` | `OK` — holds a key until `KEYUP`; `--test` only |
+| KEYTAP | `KEYTAP <key>` | `OK` — pressed and let go within one frame, like a quick press in a slow game; `--test` only |
 | UI | `UI LIST`, `UI GET\|CLICK\|CLOSE <name>`, `UI SET <name> <value>` | `--test` only, see below |
 
 Several commands can go in one packet, one per line; the replies come back in one packet, one per line. `SHOT` must be the last. A reply too long for one packet arrives as `FILE <bytes> <path>`. `STEP` does not draw, so trails need many small steps (`sim.play`).
@@ -208,10 +209,10 @@ The Options menu also has a `Max particles` slider (left column, under Temperatu
 - Trails (`layer_trails`, F8): long orbital trails for all bodies.
 - Habitability (`layer_habitability`, F10): spatial habitability heatmap for a hypothetical TERRESTRIAL planet showing the union/max envelope across all attainable atmospheres A in [0, maxAtmo] (0..600 kPa). Ambient equilibrium temperature T_eq from heat-emitting bodies is heated with the game's greenhouse formula T_body(A) = T_eq * (1 + greenHouseEffectMult*A); the supported-biomass formula (with both temperature and atmosphere comfort terms) is maximized analytically over A at each point (denominator is a convex quadratic in A, best A clamped to [0, maxAtmo], O(1) per sample) and log-compressed for visibility; inhospitable areas are transparent, fading into a translucent orange/yellow fringe and brighter green where strongly habitable.
 - Orbit (`layer_orbit`, F12): path of the body in Object Info around the common centre with its partner, as if only the two existed (ellipse, or open when it escapes). Only that body's own path, nothing when it is too small to see. Drawn under the bodies. Maths in `src/orbit_path.h/.cpp`.
-- Roche limit (`layer_roche`, no hotkey, on by default): danger area around the heavier body of that pair: where the other one would shed mass, and stronger where it would be torn apart; purple for magnetars (tearing only). Drawn under the bodies. Nothing when it would not be torn. Zones from `RocheLimit::zonesFor`.
+- Roche limit (`layer_roche`, no hotkey, on by default): danger area around the heavier body of that pair: where the other one would shed mass, and stronger where it would be torn apart; purple for magnetars (tearing only). Drawn under the bodies. Nothing when it would not be torn. Zones from `RocheLimit::zonesFor`. With the mouse in the window it also shows the area for the body about to be added (`currentPlacement` in `src/user_functions.cpp`). N: the new body and the one in Object Info as a pair, around whichever tears the other, instead of the usual pair (which stays when neither is torn); nothing without a selection. O and A: around the parent (O), the chosen bodies (A) or, before one is chosen, the body that pulls hardest at the mouse. The rings of O (`drawTidalRings`) are only drawn with the layer off.
 - Lagrange points (`layer_lagrange`, F11): L1 to L5 of the body in Object Info and its partner; nothing without a selection. Red crosses, one arm towards the centre of the pair and one along the orbit. They fade when the orbit is not circular or other bodies disturb. Maths in `src/lagrange.h/.cpp`.
 
-The partner (`ObjectInfo::getPartnerId()`) is the body that pulls hardest, also for moons; a new one must stay stronger for half a second. The line and distance in Object Info and the orbit, Roche limit and Lagrange layers use the same partner, and these layers show nothing without a selection. `attractor` in `OBJECT` is the same without the wait, and -1 before the first update.
+The partner (`ObjectInfo::getPartnerId()`) is the body that pulls hardest, also for moons; a new one must stay stronger for half a second. The line and distance in Object Info and the orbit, Roche limit and Lagrange layers use the same partner, and these layers show nothing without a selection (except the Roche limit with O and A). `attractor` in `OBJECT` is the same without the wait, and -1 before the first update.
 
 ### KEY names
 
@@ -248,9 +249,13 @@ Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()
 - `BloomEffect`: the sum of scene and glow may be brighter than white; `bloom_combine.frag` compresses it and keeps the colour. Bodies have smooth edges from the shader, everything else from 4x antialiasing.
 - `Sim(shaders=False)` (`--test --no-shaders`) runs the game as on a PC without shaders: plain discs, no bloom.
 
+### Auto Bound
+
+Off by default. A reset (R, the clear button, `RESET`) removes the boundary and never turns Auto Bound on, also not when a scenario had turned off the player's own setting; it leaves it on when it is on.
+
 ### Input focus
 
-`src/input.h/.cpp`: use `input::isMouseDown` / `input::isKeyDown` / `input::mousePosition` instead of `sf::Mouse` / `sf::Keyboard`, which report the whole desktop and do not know the virtual mouse of `--test`. While the game is not focused everything reads as released, a drag in progress is cancelled, and the click that focuses the window is not a tool click. Scripts sending real clicks/keys must focus the game first. Test: `python tests/manual/focus.py`.
+`src/input.h/.cpp`: use `input::isMouseDown` / `input::isKeyDown` / `input::mousePosition` instead of `sf::Mouse` / `sf::Keyboard`, which report the whole desktop and do not know the virtual mouse of `--test`. While the game is not focused everything reads as released, a drag in progress is cancelled, and the click that focuses the window is not a tool click. Scripts sending real clicks/keys must focus the game first. Hotkeys use the key events and `input::wasKeyDown`, never `isKeyDown`: in a slow frame a quick press is over before it would be seen. Only text boxes hold hotkeys back, in the object editor until Enter. A button or list clicked with the mouse lets go of the keyboard (`releaseKeyboard` in `runsim.cpp`), else the keys of the ship would work on it. Test: `python tests/manual/focus.py`.
 
 ## Tips
 

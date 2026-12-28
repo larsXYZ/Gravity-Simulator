@@ -390,7 +390,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         window.close();
         return "OK";
     }
-    else if (cmd == "MOUSE" || cmd == "KEYDOWN" || cmd == "KEYUP" || cmd == "UI")
+    else if (cmd == "MOUSE" || cmd == "KEYDOWN" || cmd == "KEYUP" || cmd == "KEYTAP" || cmd == "UI")
     {
         // Never in a normal game: nothing may take over the user's session.
         if (!testmode::isEnabled())

@@ -108,18 +108,19 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 		return;
 	}
 
-	if (input::isKeyDown(sf::Keyboard::LControl) || input::isKeyDown(sf::Keyboard::RControl))
+	const bool is_key = event.type == sf::Event::KeyPressed || event.type == sf::Event::KeyReleased;
+	if (is_key ? event.key.control : input::wasKeyDown(sf::Keyboard::LControl) || input::wasKeyDown(sf::Keyboard::RControl))
 	{
 		return;
 	}
 
-	if (input::isKeyDown(sf::Keyboard::Comma) && timeStepSlider->getValue() > timeStepSlider->getMinimum())
+	if (input::wasKeyDown(sf::Keyboard::Comma) && timeStepSlider->getValue() > timeStepSlider->getMinimum())
 		timeStepSlider->setValue(std::max(timeStepSlider->getValue() - 1, timeStepSlider->getMinimum()));
 
-	if (input::isKeyDown(sf::Keyboard::Period) && timeStepSlider->getValue() < timeStepSlider->getMaximum())
+	if (input::wasKeyDown(sf::Keyboard::Period) && timeStepSlider->getValue() < timeStepSlider->getMaximum())
 		timeStepSlider->setValue(std::min(timeStepSlider->getValue() + 1, timeStepSlider->getMaximum()));
 
-	setFunctionGUIFromHotkeys(functions);
+	setFunctionGUIFromHotkeys(functions, event);
 
 	if (event.type == sf::Event::KeyReleased)
 	{

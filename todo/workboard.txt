@@ -18,6 +18,7 @@ One step at a time: the user plays and checks each step before the next one star
 ("take your time, well do one step at a time and ill check your work gradually").
 [PLANNED]     moving-systems Hold Ctrl while dragging H or G to give the system a speed (after play-fixes) -> moving-systems.md
 [IN_PROGRESS] composition   Worlds and atmospheres made of ingredients: water, ice, gold and diamond worlds; collisions mix them -> planet-composition.md
+[PLANNED]     irregular     Asteroids and other small bodies are lumpy instead of round (with the looks of composition) -> irregular-shapes.md
 [PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped -> heat-effects.md
 [PLANNED]     life-types    Kinds of life by kind of world, with rarities; after composition -> life-and-planets.md
 [PLANNED]     civ-tech      From single cells to interplanetary weapons: tech, government, population, living standard -> civ-tech-tree.md

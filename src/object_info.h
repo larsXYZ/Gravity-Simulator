@@ -106,4 +106,6 @@ public:
 	void update_ui_values(Space& space, sf::RenderWindow& window);
 	
 	bool is_focused(sf::RenderWindow& window) const;
+	// A text box of the editor has the keyboard.
+	bool is_typing() const;
 };

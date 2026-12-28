@@ -16,6 +16,19 @@
 #define GL_MULTISAMPLE 0x809D // missing in the gl.h of Windows
 #endif
 
+// A clicked button or list would go on using the keys that steer the ship.
+static void releaseKeyboard(tgui::Gui& gui)
+{
+	const tgui::Widget::Ptr widget = gui.getFocusedLeaf();
+	if (!widget)
+		return;
+	const bool is_button = std::dynamic_pointer_cast<tgui::ButtonBase>(widget) || std::dynamic_pointer_cast<tgui::RadioButton>(widget);
+	const bool is_list = std::dynamic_pointer_cast<tgui::ListBox>(widget)
+		&& widget->getWidgetName() != "#TGUI_INTERNAL$ComboBoxListBox#"; // an open dropdown
+	if (is_button || is_list)
+		widget->setFocused(false);
+}
+
 bool is_mouse_on_widgets(const sf::RenderWindow & window, const tgui::Gui & gui)
 {
     static bool started_on_gui = false;
@@ -328,7 +341,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 				if (event.type == sf::Event::KeyReleased && event.key.code == sf::Keyboard::Escape)
 					saveScenarioDialog->setVisible(false);
 			}
-			else if (!object_info.is_focused(window) && !system_insight.is_focused())
+			else if (!object_info.is_typing() && !system_insight.is_focused())
 				hotkeys(event, mainView, window);
 
 			if (event.type == sf::Event::MouseWheelScrolled)
@@ -343,6 +356,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			}
 
 			gui.handleEvent(event);
+			if (event.type == sf::Event::MouseButtonReleased)
+				releaseKeyboard(gui);
 
 			const bool is_mouse_button = event.type == sf::Event::MouseButtonPressed
 				|| event.type == sf::Event::MouseButtonReleased;
@@ -434,6 +449,13 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 				static_cast<float>(window.getSize().y));
 			layerCtx.layerIndicatorRightInset = winSize.x - (leftmostIconX - 8.0f);
 			layerCtx.layerIndicatorBottomInset = winSize.y - iconBottom;
+		}
+		const auto placement = mouse_in_window ? currentPlacement(context) : std::nullopt;
+		if (placement)
+		{
+			layerCtx.placedBody = &placement->body;
+			layerCtx.placedNear = findPlanetPtr(placement->other_id);
+			layerCtx.placedPair = placement->is_pair;
 		}
 		visualizations.update(layerCtx);
 

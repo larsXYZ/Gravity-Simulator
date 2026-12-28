@@ -147,7 +147,14 @@ void Space::full_reset(sf::View& view, const sf::RenderWindow& window)
 	++sim_epoch;
 	click_and_drag_handler.reset();
 	camera_director.reset();
+	// The player's options come back after a scenario, but a reset never turns Auto Bound on.
+	const bool auto_bound = config.autobound;
 	endScenario();
+	if (config.autobound && !auto_bound)
+	{
+		config.autobound = false;
+		syncConfigToWidgets();
+	}
 }
 
 // The ship, and everything that points at a body.

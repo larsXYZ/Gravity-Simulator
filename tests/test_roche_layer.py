@@ -53,7 +53,7 @@ def profile(added, x, y):
     pixels = added.load()
     angles = [math.radians(d / 2) for d in range(720)]
     return [[sum(c) / 720 for c in zip(*(pixels[round(x + p * math.sin(a)), round(y - p * math.cos(a))] for a in angles))]
-            for p in range(min(y, added.height - y) - 1)]
+            for p in range(min(x, y, added.width - x, added.height - y) - 1)]
 
 
 def edges(sim, tmp_path, heavy):
@@ -239,3 +239,163 @@ def test_options_menu_fits_a_small_window():
             for b in inside[i + 1:]:
                 assert (a["x"] + a["width"] <= b["x"] + 1 or b["x"] + b["width"] <= a["x"] + 1
                         or a["y"] + a["height"] <= b["y"] + 2 or b["y"] + b["height"] <= a["y"] + 2), (a["name"], b["name"])
+
+
+# --- while placing a body -----------------------------------------------------
+
+@pytest.fixture
+def placing(scene):
+    """A star in the middle and a lighter one on the right, seen 1280 wide."""
+    star = scene.add(0, 0, 0, 0, 1000, "STAR")
+    other = scene.add(450, 0, 0, 0, 700, "STAR")
+    scene.batch(["SET layer_roche 1", "CAM TO 0 0 1280 0"])
+    scene.flush()
+    scene.ui_set("tools", "New Object (N)")
+    scene.ui_set("object_type", "Terrestrial")
+    scene.ui_set("mass", 40)
+    yield star, other
+    scene.release_all()
+    scene.ui_set("tools", "New Object (N)")
+    scene.ui_set("object_type", "Rocky")
+    scene.move(-1, -1)
+
+
+def limits(sim, heavy):
+    """Radii of breakup and shedding of a world with the usual density, from src/roche_limit.h."""
+    size = 2 * sim.object(heavy)["mass"] ** (1 / 3)
+    return pytest.approx([3.5 * size, 4.5 * size], abs=2)
+
+
+def has_area(sim, tmp_path, heavy):
+    """Like edges() but only whether there is one, which is much faster."""
+    x, y, _ = middle(sim, heavy)
+    around = what_the_layer_adds(sim, tmp_path).crop((x - 100, y - 100, x + 100, y + 100))
+    return max(high for _, high in around.getextrema()) > 20
+
+
+def cancel(sim):
+    """Let go without adding the body."""
+    sim.press_key("I")
+    sim.release()
+
+
+def test_new_object_shows_the_area_of_the_selected_body(scene, tmp_path, placing):
+    star, other = placing
+    scene.move(*scene.world_to_window(0, 200))
+    assert not has_area(scene, tmp_path, star), "nothing selected"
+    scene.select(other)
+    scene.press_key("N")
+    scene.move(*scene.world_to_window(0, 200))
+    assert edges(scene, tmp_path, other) == limits(scene, other), "before the click"
+    assert not has_area(scene, tmp_path, star), "not the one that pulls hardest"
+    scene.press()
+    scene.move(*scene.world_to_window(200, 250))
+    assert edges(scene, tmp_path, other) == limits(scene, other), "while throwing"
+    assert not has_area(scene, tmp_path, star)
+    cancel(scene)
+    assert scene.metrics()["bodies"] == 2
+
+
+def test_a_heavy_new_object_has_the_area_around_itself(scene, tmp_path, placing):
+    """It would tear the selected body, whose usual pair is not shown at the same time."""
+    star, _ = placing
+    planet = scene.add(0, 170, 0, 0, 40)
+    scene.select(planet)
+    assert has_area(scene, tmp_path, star)
+    scene.press_key("N")
+    scene.ui_set("object_type", "Star")
+    scene.ui_set("mass", 900)
+
+    def around(x, y):
+        added = what_the_layer_adds(scene, tmp_path)
+        x, y = scene.world_to_window(x, y)
+        colors = profile(added, x, y)
+        size = 2 * 900 ** (1 / 3)
+        assert max(colors[round(4 * size)]) > 8, "inside"
+        assert max(max(c) for c in colors[round(4.5 * size) + 3:round(4.5 * size) + 20]) < 2, "outside"
+    scene.move(*scene.world_to_window(-250, -100))
+    around(-250, -100)
+    assert not has_area(scene, tmp_path, star), "one pair at a time"
+    scene.press()
+    scene.move(*scene.world_to_window(-150, 0))
+    around(-250, -100)
+    cancel(scene)
+
+    scene.press_key("N")
+    scene.ui_set("object_type", "Rocky")
+    scene.ui_set("mass", 3)  # no area with the planet
+    scene.move(*scene.world_to_window(-250, -100))
+    assert edges(scene, tmp_path, star) == limits(scene, star), "the usual one"
+
+
+def test_new_object_in_orbit_shows_the_area_instead_of_the_rings(scene, tmp_path, placing):
+    star, other = placing
+    scene.press_key("O")
+    scene.move(*scene.world_to_window(0, 0))
+    scene.press()
+    scene.move(*scene.world_to_window(400, 0))  # close to the other one, but in orbit around the first
+    assert edges(scene, tmp_path, star) == limits(scene, star)
+    assert not has_area(scene, tmp_path, other)
+
+    def line_at(radius):
+        """How bright a circle around the star is, averaged over all directions."""
+        image = picture(scene, tmp_path)
+        x, y, unit = middle(scene, star)
+        angles = [math.radians(d) for d in range(0, 360, 2)]
+        return sum(max(image.getpixel((round(x + r * math.cos(a)), round(y + r * math.sin(a))))[0]
+                       for r in (radius / unit - 1, radius / unit, radius / unit + 1)) for a in angles) / len(angles)
+    hatched = line_at(70)
+    scene.cmd("SET layer_roche 0")
+    assert line_at(70) > hatched + 50, "the rings are only there without the layer"
+    cancel(scene)
+
+
+def test_advanced_orbit_shows_the_area(scene, tmp_path, placing):
+    star, other = placing
+    scene.press_key("A")
+    scene.move(*scene.world_to_window(0, 200))
+    assert edges(scene, tmp_path, star) == limits(scene, star), "nothing chosen yet: the one that pulls hardest"
+    scene.click(*scene.world_to_window(450, 0))
+    scene.move(*scene.world_to_window(0, 200))
+    # Only the outer edge: the mark around a chosen body covers the inner one.
+    assert edges(scene, tmp_path, other)[-1] == pytest.approx(9 * 700 ** (1 / 3), abs=2), "the chosen one"
+    assert not has_area(scene, tmp_path, star)
+    scene.click(*scene.world_to_window(0, 0))
+    with scene.hold_key("LCTRL"):
+        scene.move(*scene.world_to_window(0, 200))
+        scene.press()
+        assert edges(scene, tmp_path, star)[-1] == pytest.approx(90, abs=2), "both chosen: the one that pulls hardest"
+        assert not has_area(scene, tmp_path, other)
+        cancel(scene)
+
+
+def test_the_area_follows_the_mass_and_the_tool(scene, tmp_path, placing):
+    star, _ = placing
+    scene.press_key("O")
+
+    def shown():
+        scene.move(*scene.world_to_window(0, 200))
+        return has_area(scene, tmp_path, star)
+    assert shown()
+    for kind, mass, seen in (("Rocky", 3, False), ("Rocky", 10, True), ("Star", 900, False)):  # too small, torn, merges
+        scene.ui_set("object_type", kind)
+        scene.ui_set("mass", mass)
+        assert shown() == seen, (kind, mass)
+    scene.ui_set("object_type", "Terrestrial")
+    for key, seen in dict(D=False, I=False, S=False, G=False, H=False, N=False, O=True, A=True).items():
+        scene.press_key(key)
+        assert shown() == seen, key
+    scene.move(-1, -1)
+    assert not has_area(scene, tmp_path, star), "the mouse is outside the window"
+
+
+def test_the_same_area_is_not_drawn_twice(scene, tmp_path, placing):
+    star, _ = placing
+    planet = scene.add(0, 170, 0, 0, 40)
+    show(scene, star, planet, 1280)
+    alone = what_the_layer_adds(scene, tmp_path)
+    scene.press_key("O")
+    scene.move(*scene.world_to_window(-150, 100))
+    assert edges(scene, tmp_path, star) == limits(scene, star)
+    box = (560, 260, 700, 440)
+    assert max(high for _, high in ImageChops.difference(alone.crop(box), what_the_layer_adds(scene, tmp_path).crop(box)).getextrema()) < 3

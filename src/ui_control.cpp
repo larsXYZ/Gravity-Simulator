@@ -305,7 +305,10 @@ std::string uicontrol::inputCommand(const std::string& command, std::istringstre
 		const auto key = input::keyFromName(word);
 		if (key == sf::Keyboard::Unknown || args >> extra)
 			return "ERR unknown key";
-		input::queueKey(key, command == "KEYDOWN");
+		if (command == "KEYTAP")
+			input::queueKeyTap(key);
+		else
+			input::queueKey(key, command == "KEYDOWN");
 		return "OK";
 	}
 

@@ -260,6 +260,8 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 			box->setTextSize(12);
 			if (numeric)
 				box->setInputValidator(tgui::EditBox::Validator::Float);
+			// Hotkeys work again after Enter.
+			box->onReturnKeyPress([edited = box.get()] { edited->setFocused(false); });
 			panel->add(box, name);
 			y += rowHeight;
 		};
@@ -409,12 +411,9 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 	panel->setSize(200, y + 25);
 }
 
-bool ObjectInfo::is_focused(sf::RenderWindow& window) const
+bool ObjectInfo::is_typing() const
 {
 	if (!panel || !panel->isVisible()) return false;
-
-	if (input::isMouseDown(sf::Mouse::Left))
-		m_lastInteractionClock.restart();
 
 	if (nameBox && nameBox->isFocused()) return true;
 	if (massBox && massBox->isFocused()) return true;
@@ -425,7 +424,18 @@ bool ObjectInfo::is_focused(sf::RenderWindow& window) const
 	if (vyBox && vyBox->isFocused()) return true;
 	if (atmoBox && atmoBox->isFocused()) return true;
 	if (atmoPotBox && atmoPotBox->isFocused()) return true;
-	
+	return false;
+}
+
+bool ObjectInfo::is_focused(sf::RenderWindow& window) const
+{
+	if (!panel || !panel->isVisible()) return false;
+
+	if (input::isMouseDown(sf::Mouse::Left))
+		m_lastInteractionClock.restart();
+
+	if (is_typing()) return true;
+
 	if (lifeLevelSelector) {
 		if (lifeLevelSelector->isFocused()) return true;
 		

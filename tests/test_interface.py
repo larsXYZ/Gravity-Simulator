@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from sim import G, SimError
+from sim import G, Sim, SimError
 
 
 @pytest.fixture
@@ -204,6 +204,165 @@ def test_keys_choose_a_tool(ui):
         assert ui.ui_get("tools") == tool
 
 
+TOOL_KEYS = dict(N="New Object (N)", O="New Object in orbit (O)", A="Adv Object in orbit (A)", D="Remove object (D)",
+                 C="Explode object (C)", G="Proto-system (G)", H="Generate system (H)", S="Spawn ship (S)",
+                 Q="Rings (Q)", I="Info (I)", F="Follow object (F)", B="Bound (B)")
+TOGGLE_KEYS = dict(P="paused", F1="gui", F2="layer_gravity", F3="layer_temp", F4="layer_life", F6="layer_gravity_vectors",
+                   F8="layer_trails", F9="system_insight", F10="layer_habitability", F11="layer_lagrange", F12="layer_orbit")
+
+
+def check_hotkeys(ui, press):
+    for key, tool in TOOL_KEYS.items():
+        press(key)
+        assert ui.ui_get("tools") == tool, key
+    for key, setting in TOGGLE_KEYS.items():
+        before = ui.cmd(f"GET {setting}")
+        press(key)
+        assert ui.cmd(f"GET {setting}") != before, key
+        press(key)
+        assert ui.cmd(f"GET {setting}") == before, key
+    ui.ui_set("timestep", 20)
+    press("PERIOD")
+    assert ui.ui_get("timestep") == "21"
+    press("COMMA")
+    assert ui.ui_get("timestep") == "20"
+
+
+@pytest.mark.parametrize("quick", [False, True])
+def test_every_hotkey_works_with_one_press(ui, quick):
+    """Also when the key is let go again before the next frame, which happens when the game is slow."""
+    press = ui.tap_key if quick else ui.press_key
+    check_hotkeys(ui, press)
+    body = ui.add(0, 0, 0, 0, 30)
+    press("F5")
+    press("R")
+    assert ui.metrics()["bodies"] == 0
+    press("F7")
+    assert [o["mass"] for o in ui.objects()] == [30], body
+
+
+def test_a_hotkey_works_while_another_is_still_held(ui):
+    """Fast typing: the next key goes down before the last one is up."""
+    for held, key in ("NO", "ON", "IN", "NI", "BA", "AB", "DC", "CD"):
+        with ui.hold_key(held):
+            ui.cmd(f"KEYDOWN {key}")
+            assert ui.ui_get("tools") == TOOL_KEYS[key], (held, key)
+            ui.cmd(f"KEYUP {key}")
+        assert ui.ui_get("tools") == TOOL_KEYS[key], (held, key)
+
+
+def test_hotkeys_with_ctrl_do_nothing(ui):
+    with ui.hold_key("LCTRL"):
+        for press in (ui.press_key, ui.tap_key):
+            press("I")
+            press("F2")
+            press("PERIOD")
+    assert (ui.ui_get("tools"), ui.cmd("GET layer_gravity"), ui.cmd("GET timestep")) == ("New Object (N)", "0", "1")
+
+
+def test_hotkeys_work_after_using_the_panels(ui):
+    body = ui.add(0, 0, 0, 0, 30, "TERRESTRIAL")
+    ui.ui_click("options_button")
+    for name in ("viz_density", "max_particles"):
+        ui.ui_set(name, 60)
+        check_hotkeys(ui, ui.press_key)
+    ui.ui_close("options")
+    use(ui, "New Object (N)")
+    ui.ui_set("object_type", "Terrestrial")
+    ui.ui_set("mass", 40)
+    check_hotkeys(ui, ui.press_key)
+
+    ui.select(body)
+    ui.ui_click("edit_button")
+    ui.ui_click("edit_life")  # opens the list
+    ui.ui_click("edit_life")
+    check_hotkeys(ui, ui.press_key)  # the list was used last, and the mouse is still on it
+    ui.move(5, 5)
+    check_hotkeys(ui, ui.press_key)
+    ui.ui_click("edit_button")
+
+
+def test_typing_does_not_use_hotkeys(ui):
+    body = ui.add(0, 0, 0, 0, 30)
+    ui.select(body)
+    before = ui.cmd("STATE")
+    for box, button in dict(edit_name="edit_button", edit_mass=None, insight_search="insight_button").items():
+        if button:
+            ui.ui_click(button)
+        ui.ui_click(box)
+        for press in (ui.press_key, ui.tap_key):
+            for key in ("N", "P", "F2", "PERIOD", "R"):
+                press(key)
+        assert ui.ui_get("tools") == "Info (I)", box
+        assert (ui.cmd("STATE"), ui.cmd("GET layer_gravity")) == (before, "0"), box
+    ui.click(640, 650)  # clicking space ends the typing
+    ui.tap_key("O")
+    assert ui.ui_get("tools") == TOOL_KEYS["O"]
+    ui.ui_close("system_insight")
+    ui.ui_click("edit_button")
+
+
+def test_enter_ends_typing_in_the_editor(ui):
+    body = ui.add(0, 0, 0, 0, 30)
+    ui.select(body)
+    ui.ui_click("edit_button")
+    boxes = [name for name, w in ui.ui().items() if name.startswith("edit_") and w["kind"] == "EditBox"]
+    assert len(boxes) == 9
+    for box in boxes:
+        ui.press_key("I")
+        ui.ui_click(box)
+        ui.press_key("O")
+        assert ui.ui_get("tools") == TOOL_KEYS["I"], box
+        ui.press_key("ENTER")
+        ui.press_key("O")
+        assert ui.ui_get("tools") == TOOL_KEYS["O"], box
+    ui.ui_set("edit_mass", 40)
+    assert ui.object(body)["mass"] == 40, "Enter still applies the value"
+    ui.ui_click("edit_button")
+
+
+def test_a_clicked_button_or_list_does_not_use_the_keys_of_the_ship(ui):
+    def press_all():
+        for key in ("UP", "DOWN", "DOWN", "LEFT", "RIGHT", "SPACE", "ENTER"):
+            ui.press_key(key)
+
+    ui.ui_click("tools", TOOL_KEYS["S"])
+    press_all()
+    assert ui.ui_get("tools") == TOOL_KEYS["S"]
+
+    ui.ui_click("clear_button")
+    ui.add(0, 0, 0, 0, 30)
+    press_all()
+    assert ui.metrics()["bodies"] == 1
+
+    for button, panel in dict(insight_button="system_insight", scenario_button="scenario_menu", options_button="options").items():
+        ui.ui_click(button)
+        shown = set(ui.ui())
+        press_all()
+        assert set(ui.ui()) == shown, button
+        if button != "options_button":
+            ui.ui_click(button)
+    for name in ("layer_gravity", "fuel_burn", "temperature_unit"):  # a check box, a slider and tabs
+        ui.ui_click(name)
+        value = ui.ui_get(name)
+        press_all()
+        assert ui.ui_get(name) == value, name
+    ui.ui_close("options")
+
+    ui.press_key("N")
+    ui.ui_click("timestep")
+    value = ui.ui_get("timestep")
+    press_all()
+    assert ui.ui_get("timestep") == value
+    ui.ui_set("object_type", "Rocky")
+    ui.ui_click("object_type")  # an open dropdown keeps its keys
+    ui.press_key("DOWN")
+    ui.ui_click("object_type")
+    assert ui.ui_get("object_type") == "Terrestrial"
+    press_all()
+    assert ui.ui_get("object_type") == "Terrestrial"
+
+
 # --- mouse --------------------------------------------------------------------
 
 def test_right_drag_moves_the_view(ui):
@@ -384,3 +543,56 @@ def test_replies_come_in_order_after_the_action(ui):
     x, y = ui.world_to_window(0, 0)
     replies = ui.batch([f"MOUSE MOVE {x} {y}", "COUNT", "MOUSE CLICK", "COUNT", "MOUSE CLICK", "COUNT"])
     assert replies == ["OK", "0", "OK", "1", "OK", "2"]
+
+
+# --- Auto Bound ---------------------------------------------------------------
+
+FAR = 9000  # outside the automatic boundary, which has a radius of 8000
+
+
+def far_body_stays(ui):
+    """A boundary that is on removes what is outside; also one left over from before."""
+    ui.add(0, 0, 0, 0, 1000, "STAR")  # the automatic one is around the centre of mass
+    body = ui.add(FAR, 0, 0, 0, 5)
+    ui.step(30)
+    return body in [o["id"] for o in ui.objects()]
+
+
+def test_auto_bound_is_off_for_new_users():
+    with Sim() as fresh:
+        assert fresh.cmd("GET autobound") == "0"
+        assert far_body_stays(fresh), "no boundary at the start"
+        fresh.ui_click("options_button")
+        assert fresh.ui_get("autobound") == "0"
+        fresh.ui_set("autobound", 1)  # can still be turned on
+        assert not far_body_stays(fresh)
+
+
+def test_reset_never_turns_the_bound_on(ui):
+    for press in (lambda: ui.press_key("R"), lambda: ui.ui_click("clear_button")):
+        press()
+        assert ui.cmd("GET autobound") == "0"
+        assert far_body_stays(ui)
+
+    draw_bound(ui)
+    ui.press_key("R")
+    assert far_body_stays(ui), "a drawn boundary is gone too"
+
+
+def test_reset_after_a_scenario_leaves_auto_bound_off(ui):
+    """The player's own option was on, the scenario turned it off."""
+    ui.cmd("SET autobound 1")
+    ui.cmd("SCENARIO Figure eight")
+    assert ui.cmd("GET autobound") == "0"
+    ui.press_key("R")
+    assert ui.cmd("GET autobound") == "0"
+    ui.ui_click("options_button")
+    assert ui.ui_get("autobound") == "0"
+    assert far_body_stays(ui)
+
+
+def test_reset_leaves_auto_bound_on_when_it_is(ui):
+    ui.cmd("SET autobound 1")
+    ui.press_key("R")
+    assert ui.cmd("GET autobound") == "1"
+    assert not far_body_stays(ui)

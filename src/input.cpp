@@ -16,6 +16,7 @@ namespace
 	sf::Vector2i virtual_mouse{ -1, -1 }; // outside the window until the first move
 	std::set<sf::Mouse::Button> virtual_buttons;
 	std::set<sf::Keyboard::Key> virtual_keys;
+	std::set<sf::Keyboard::Key> held_keys; // as of the event being handled
 	std::deque<std::vector<sf::Event>> actions;
 	std::deque<sf::Event> virtual_events; // of the action being done in this frame
 	bool action_undrawn = false;
@@ -88,6 +89,12 @@ void input::handleEvent(const sf::Event& event)
 {
 	if (event.type == sf::Event::GainedFocus)
 		focus_click = true;
+	else if (event.type == sf::Event::LostFocus)
+		held_keys.clear(); // their release goes to another window
+	else if (event.type == sf::Event::KeyPressed)
+		held_keys.insert(event.key.code);
+	else if (event.type == sf::Event::KeyReleased)
+		held_keys.erase(event.key.code);
 }
 
 void input::endEvents()
@@ -120,6 +127,11 @@ bool input::isKeyDown(sf::Keyboard::Key key)
 	if (is_virtual)
 		return virtual_keys.count(key) > 0;
 	return focused && sf::Keyboard::isKeyPressed(key);
+}
+
+bool input::wasKeyDown(sf::Keyboard::Key key)
+{
+	return held_keys.count(key) > 0;
 }
 
 sf::Vector2i input::mousePosition(const sf::Window& window)
@@ -168,12 +180,25 @@ void input::queueMouseWheel(float delta)
 	actions.push_back({ event });
 }
 
+namespace
+{
+	sf::Event keyEvent(sf::Keyboard::Key key, bool down)
+	{
+		sf::Event event{};
+		event.type = down ? sf::Event::KeyPressed : sf::Event::KeyReleased;
+		event.key.code = key;
+		return event;
+	}
+}
+
 void input::queueKey(sf::Keyboard::Key key, bool down)
 {
-	sf::Event event{};
-	event.type = down ? sf::Event::KeyPressed : sf::Event::KeyReleased;
-	event.key.code = key;
-	actions.push_back({ event });
+	actions.push_back({ keyEvent(key, down) });
+}
+
+void input::queueKeyTap(sf::Keyboard::Key key)
+{
+	actions.push_back({ keyEvent(key, true), keyEvent(key, false) });
 }
 
 void input::queueText(const sf::String& text)

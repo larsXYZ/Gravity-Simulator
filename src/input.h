@@ -22,7 +22,10 @@ namespace input
 	bool isFocusClick();
 
 	bool isMouseDown(sf::Mouse::Button button);
+	// Now. In a slow frame a quick press is over before it is seen here: for hotkeys use the
+	// events, or wasKeyDown, which tells how it was when the event being handled happened.
 	bool isKeyDown(sf::Keyboard::Key key);
+	bool wasKeyDown(sf::Keyboard::Key key);
 	// Relative to the window.
 	sf::Vector2i mousePosition(const sf::Window& window);
 
@@ -37,6 +40,8 @@ namespace input
 	void queueMouseButton(sf::Mouse::Button button, bool down);
 	void queueMouseWheel(float delta);
 	void queueKey(sf::Keyboard::Key key, bool down);
+	// Pressed and let go again before the next frame, as in a slow game.
+	void queueKeyTap(sf::Keyboard::Key key);
 	void queueText(const sf::String& text);
 	// True until every queued action has been seen by a fully drawn frame.
 	bool isBusy();
