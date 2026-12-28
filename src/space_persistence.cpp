@@ -467,7 +467,6 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 	pending_planets.clear();
 	explosions.clear();
 	starshine_fades.clear();
-	trail.clear();
 	missiles.clear();
 	if (newParticles) particles = std::move(newParticles);
 	else particles->clear();

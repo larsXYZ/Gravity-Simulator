@@ -19,12 +19,7 @@ Space::Space()
 
 void Space::addExplosion(sf::Vector2f p, double s, sf::Vector2f v, int l)
 {
-	explosions.push_back(Explosion(p, s, 0, v, l));
-}
-
-void Space::addStarshineFade(sf::Vector2f p, sf::Vector2f v, sf::Color col, double lr_lum, double sr_lum, int l)
-{
-	starshine_fades.push_back(StarshineFade(p, v, col, lr_lum, sr_lum, l));
+	explosions.push_back({ { p, v, l }, s });
 }
 
 void Space::addParticle(sf::Vector2f p,  sf::Vector2f v, double s, double lifespan, double initial_temp)
@@ -64,6 +59,7 @@ void Space::update()
 	const simrng::StreamScope random(simrng::Stream::Simulation);
 	flushPlanets();
 	curr_time += timestep;
+	updateEffects();
 
 	//SETUP & OTHER
 	total_mass = 0;
@@ -768,11 +764,6 @@ void Space::updateMissiles()
 bool Space::auto_bound_active() const
 {
 	return config.autobound;
-}
-
-void Space::addTrail(sf::Vector2f p, int l)
-{
-	trail.push_back(Trail(p, l));
 }
 
 void Space::update_spaceship()

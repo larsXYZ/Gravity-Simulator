@@ -67,7 +67,14 @@ class Sim:
                 if time.monotonic() > deadline:
                     raise SimError("game did not start within 30 s")
                 time.sleep(0.02)
-            self.port = int(port_file.read_text())
+            while True:
+                try:
+                    self.port = int(port_file.read_text())
+                    break
+                except PermissionError:  # Windows can still hold on to a file that was just renamed
+                    if time.monotonic() > deadline:
+                        raise
+                    time.sleep(0.02)
             self.address = ("127.0.0.1", self.port)  # replies come from another port, so do not connect()
         except BaseException:
             self.close()

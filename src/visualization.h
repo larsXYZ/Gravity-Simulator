@@ -33,7 +33,7 @@ VizGridSize vizGridSize(unsigned int screenWidth, unsigned int screenHeight, int
 struct LayerContext
 {
 	Space& space;
-	sf::RenderTarget& scene;   // Pre-bloom scene target (world view); underlay goes here.
+	sf::RenderTarget* scene;   // Pre-bloom scene target (world view); underlay goes here.
 	sf::RenderWindow& window;  // Final window; overlays and screen-space legends go here.
 	const sf::View& worldView; // Camera view in world coordinates.
 	float zoom{ 1.0f };        // World units per screen pixel (click_and_drag_handler zoom).
@@ -51,6 +51,9 @@ struct LayerContext
 	// icon (and shares its bottom edge) whether or not the edit pencil is shown.
 	float layerIndicatorRightInset{ 109.0f };
 	float layerIndicatorBottomInset{ 8.0f };
+
+	// How layers that show values are drawn into the scene, see VisualizationManager::drawExact.
+	sf::BlendMode exactBlend{ sf::BlendAlpha };
 
 	// Convenience grid dimensions for layers that sample a screen-space grid.
 	VizGridSize gridSize() const
@@ -84,12 +87,18 @@ public:
 	virtual bool isEnabled(const SimConfig& config) const = 0;
 	virtual void setEnabled(SimConfig& config, bool enabled) const = 0;
 
+	// Whether there is something to draw. A layer may show the selected body while it is off.
+	virtual bool isVisible(const LayerContext& ctx) const;
+
 	// Called once per frame, before any drawing (also while disabled, so layers
 	// can release cached state; check isEnabled before sampling). Recompute
 	// caches here.
 	virtual void update(const LayerContext& ctx) = 0;
 	// World-space underlay drawn into the pre-bloom scene target before the planets.
 	virtual void drawScene(const LayerContext& ctx) {}
+	// Whether drawScene shows values or places now, which black holes must not bend.
+	// Such a layer draws with ctx.exactBlend.
+	virtual bool isExact(const LayerContext& ctx) const { return false; }
 	// World-space overlay drawn onto the window after bloom/black-hole discs
 	// (crisp, on top of planets, in world view).
 	virtual void drawOverlay(const LayerContext& ctx) {}
@@ -108,6 +117,11 @@ public:
 	// always dispatched so layers can clear state when toggled off).
 	void update(const LayerContext& ctx);
 	void drawScene(const LayerContext& ctx);    // scene target, world view, before planets
+	// Draws the layers that black holes must not bend into a target of their own as well,
+	// which BloomEffect uses to put them right. Sets ctx.exactBlend so that the alpha of
+	// the scene becomes how much of them is covered.
+	[[nodiscard]] bool hasExact(const LayerContext& ctx) const;
+	void drawExact(LayerContext& ctx, sf::RenderTexture& exact);
 	void drawOverlay(const LayerContext& ctx);  // window, world view, after bloom/discs
 	// Window, default view, screen-space UI: draws one compact panel at the
 	// bottom right (left of the icon cluster) listing every active layer's
@@ -128,6 +142,7 @@ class HeatmapFieldLayer : public IVisualizationLayer
 public:
 	void update(const LayerContext& ctx) override;
 	void drawScene(const LayerContext& ctx) override;
+	bool isExact(const LayerContext& ctx) const override { return isVisible(ctx); }
 
 protected:
 	// Fill one raw sample per grid corner, row-major, (cols+1)*(rows+1) values.

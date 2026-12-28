@@ -60,7 +60,6 @@ void ObjectInfo::deactivate()
 {
 	target_id = -1;
 	m_partner.clear();
-	if (m_space) m_space->trail.clear();
 	if (panel)
 		panel->setVisible(false);
 	if (m_infoWindow)
@@ -72,8 +71,7 @@ void ObjectInfo::activate(int new_target_id)
 	if (target_id != new_target_id)
 		m_partner.clear();
 	target_id = new_target_id;
-	// Switching focus starts a fresh trail for the new object.
-	if (m_space) m_space->trail.clear();
+	++selection_number;
 }
 
 int findStrongestAttractor(const std::vector<Planet>& planets, const Planet& target)
@@ -684,9 +682,6 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 	};
 	window.draw(v, 2, sf::Lines);
 	
-	if (space.get_iteration() % TRAILFREQ == 0)
-		space.addTrail(pos, TRAILLIFE);
-
 	// When the Life Drawing layer is active it already draws all life visuals;
 	// otherwise show them for the selected body only.
 	if (!space.config.layer_life)

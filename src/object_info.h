@@ -44,6 +44,7 @@ struct LagrangePair
 class ObjectInfo
 {
 	int target_id{ -1 };
+	int selection_number{ 0 };
 	sf::Font font;
 	sf::Text text;
 	
@@ -92,6 +93,8 @@ public:
 
 	bool is_active() const;
 	int get_target_id() const { return target_id; }
+	// Another number for every new selection, also of the same body.
+	int getSelectionNumber() const { return selection_number; }
 	// The other body of the pair: its line, distance, orbit, Roche limit and Lagrange points.
 	int getPartnerId() const { return m_partner.get(); }
 	void updatePartner(Space& space);

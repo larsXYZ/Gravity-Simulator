@@ -124,7 +124,6 @@ const int DUST_MIN_PHYSICS_SIZE = 15;
 
 //COLLISIONS
 const int COLLISION_HEAT_MULTIPLIER = 450000;
-const float FLASH_SIZE = 1.8f;
 
 //UI
 const int UI_SEPERATION_DISTANCE = 3; //SEPERATION OF UI ELEMENTS
@@ -132,19 +131,6 @@ const int UI_SEPERATION_DISTANCE = 3; //SEPERATION OF UI ELEMENTS
 //PHYSICS DELTA TIME
 const float TIMESTEP_VALUE_START = 10.0;
 const float MAX_TIMESTEP = 50.0;
-
-//TRAIL
-const double TRAILRAD = 1.2;
-// Minimum on-screen trail dot radius in pixels (~4px diameter), scaled by
-// zoom in Trail::render so dots stay visible when zoomed out. The world-unit
-// radius is still never smaller than TRAILRAD (see Effect.h).
-const float TRAIL_MIN_SCREEN_RADIUS = 2.0f;
-// Trail age advances by 1 per frame in Space::drawEffects (the same `inc`
-// explosions/starshine use, 0 while paused), not by timestep. 1200 frames
-// is ~20s at 60fps, i.e. ~120 dots at TRAILFREQ=10 spawns. The old 10000
-// would have lasted ~167s with ~1000 live dots under this aging.
-const int TRAILLIFE = 1200;
-const int TRAILFREQ = 10;
 
 //ADV IN ORBIT ADDER
 const double ADV_ORBIT_ADDER_SELECTED_MARKER_RAD_MULT = 1.4;
@@ -174,10 +160,6 @@ const int goldi_strength = 25;
 
 //LIGHT
 const int LIGHT_NUMBER_OF_VERTECES = 50;
-
-//EXPLOSIONLIGHT
-const int EXPLOSION_LIGHT_START_STRENGTH = 50;
-const double EXPLOSION_FLASH_SIZE = 10;
 
 //RNDM SYSTEM GENERATOR
 const double MASS_MULTIPLIER = 130;

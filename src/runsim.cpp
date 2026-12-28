@@ -206,7 +206,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 
 	bloom.init(window_size.x, window_size.y);
-	body_renderer.init();
+	shapes.init();
 
 	// Visualization layers (gravity potential, steady-state temperature, gravity vectors, life drawing, trails, habitability, orbit, Roche limit, Lagrange points)
 	VisualizationManager visualizations;
@@ -419,14 +419,15 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		const sf::Clock drawClock;
 
 		// Draw scene to bloom render target or directly to window
-		bool useBloom = bloom.isAvailable() && config.bloom_enabled;
-		sf::RenderTarget& target = useBloom ?
+		const auto lenses = body_renderer.findLenses(planets, mainView, window.getSize());
+		const bool useScene = bloom.isAvailable() && (config.bloom_enabled || !lenses.empty());
+		sf::RenderTarget& target = useScene ?
 			static_cast<sf::RenderTarget&>(bloom.getSceneTarget()) :
 			static_cast<sf::RenderTarget&>(window);
 
 		LayerContext layerCtx{
 			*this,
-			target,
+			&target,
 			window,
 			mainView,
 			click_and_drag_handler.get_zoom(),
@@ -455,7 +456,12 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			layerCtx.placedBody = &*placed;
 		visualizations.update(layerCtx);
 
-		target.clear(sf::Color::Black);
+		// Black holes bend the scene, but not the layers that show values.
+		const bool keepExact = useScene && !lenses.empty() && visualizations.hasExact(layerCtx);
+		if (keepExact)
+			visualizations.drawExact(layerCtx, bloom.getExactTarget());
+
+		target.clear(keepExact ? sf::Color::Transparent : sf::Color::Black);
 		target.setView(mainView);
 
 		// Layer underlays (field heatmaps) go behind the planets in the scene target.
@@ -470,16 +476,14 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		if (bound.isActive())
 			bound.render(target, click_and_drag_handler.get_zoom());
 
-		// Apply bloom post-processing
-		if (useBloom)
+		if (useScene)
 		{
 			window.clear(sf::Color::Black);
-			bloom.apply(window);
+			bloom.apply(window, lenses, config.bloom_enabled);
 		}
 
-		// Draw black hole discs on top of bloom so they stay dark
 		window.setView(mainView);
-		body_renderer.drawBlackHoleDiscs(window, planets);
+		body_renderer.drawBlackHoles(window, planets, [this](const Planet& hole) { return matterFallingInto(hole); });
 
 		// Layer overlays (life rings / civ connections) go on the window, crisp and unbloomed.
 		visualizations.drawOverlay(layerCtx);

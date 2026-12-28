@@ -1,10 +1,11 @@
 """SHOT, and that the main things are drawn. Broad checks: looks are judged by eye."""
 import colorsys
 import json
+import math
 
 import pytest
 
-from sim import Sim
+from sim import G, Sim
 
 Image = pytest.importorskip("PIL.Image")
 
@@ -179,6 +180,185 @@ def test_edges_are_smooth(sim, tmp_path, bloom):
     values = [brightness(image.getpixel((x, y))) for x in range(440, 840, 7) for y in range(110, 610)]
     between = [v for v in values if 0.15 * inside < v < 0.85 * inside]
     assert len(between) > 40, "every edge pixel is either planet or space"
+
+
+def test_trails_are_as_wide_at_every_zoom(sim, tmp_path):
+    sim.batch(["SET gui 0", "SET gravity 0", "SET layer_trails 1"])
+    body = sim.add(0, 0, 0, 1, 20)  # moves straight down the picture
+    sim.play(300)
+    y = sim.object(body)["y"]
+    widths = []
+    for width in 100, 1000, 10000:
+        sim.cmd(f"CAM TO 0 {y - width * 0.01 - 8} {width} 0")
+        image = picture(sim, tmp_path)
+        row = [brightness(image.getpixel((640 + x, 360))) for x in range(-12, 13)]
+        widths.append(sum(row) / 185)  # in pixels, for a line as bright as the end of a trail
+    assert 1 < min(widths) and max(widths) < 1.4 * min(widths), widths
+
+
+def cyan_pixels(sim, folder):
+    """The trail of the selected body. Its other lines are darker or of another colour."""
+    image = picture(sim, folder)
+    return sum(g > 110 and b > 110 and g > 1.6 * r for r, g, b in image.crop((330, 60, 1200, 660)).getdata())
+
+
+@pytest.mark.parametrize("trails", [0, 1])
+def test_the_selected_body_has_one_trail(sim, tmp_path, trails):
+    sim.cmd(f"SET layer_trails {trails}")
+    first, second = sim.add(0, -150, 0.2, 0, 20), sim.add(0, 150, 0.2, 0, 20)
+    sim.batch(["SET gravity 0", "SET layer_roche 0", "CAM TO 0 0 1000 0"])
+    sim.flush()
+    sim.select(first)
+    assert cyan_pixels(sim, tmp_path) < 30
+    sim.play(1000)
+    drawn = cyan_pixels(sim, tmp_path)
+    assert drawn > 200
+    x, y = sim.world_to_window(150, -150)
+    column = [picture(sim, tmp_path).getpixel((x, y + d)) for d in range(-10, 11)]
+    assert 2 <= sum(brightness(p) > 40 for p in column) <= 5, "one line, not two beside each other"
+    x, y = sim.world_to_window(150, 150)
+    other = brightness(picture(sim, tmp_path).getpixel((x, y)))
+    assert other > 60 if trails else other < 5, "other bodies have a trail only with the layer on"
+
+    sim.select(second)
+    assert cyan_pixels(sim, tmp_path) < 30, "a new selection starts a new trail"
+
+
+def test_the_trail_of_the_selected_body_is_1200_updates_long(sim, tmp_path):
+    body = sim.add(0, 0, 0.2, 0, 20)
+    sim.batch(["SET gravity 0", "SET layer_roche 0"])
+    sim.flush()
+    sim.select(body)
+    sim.play(2400)
+    sim.cmd(f"CAM TO {sim.object(body)['x'] - 120} 0 1000 0")
+    image = picture(sim, tmp_path)
+    greens = [image.getpixel(sim.world_to_window(sim.object(body)["x"] - 0.2 * age, 0))[1] for age in (150, 600, 1050, 1300)]
+    assert greens[0] > 150 and greens[0] > greens[1] + 40 > greens[2] + 80 and greens[3] < 5, greens
+
+
+@pytest.mark.parametrize("end", ["RESET", "REMOVE", "LOAD", "close"])
+def test_the_trail_goes_with_the_selection(sim, tmp_path, end):
+    body = sim.add(0, 0, 0.2, 0, 20)
+    sim.batch(["SET gravity 0", "SET layer_roche 0", "CAM TO 0 0 1000 0"])
+    sim.flush()
+    sim.cmd(f"DUMP {(tmp_path / 'start.json').as_posix()}")
+    sim.select(body)
+    sim.play(1000)
+    assert cyan_pixels(sim, tmp_path) > 200
+    if end == "close":
+        sim.ui_close("object_info")
+    elif end == "LOAD":
+        sim.load(tmp_path / "start.json")
+    else:
+        sim.cmd(end if end == "RESET" else f"REMOVE {body}")
+    sim.step(1)
+    sim.cmd("CAM TO 0 0 1000 0")
+    assert cyan_pixels(sim, tmp_path) < 30
+
+
+def test_black_hole_bends_what_is_behind_it(sim, tmp_path):
+    hole = (0, 0, 4000, "BLACKHOLE", 0)
+    alone = show(sim, tmp_path, [hole], 200)
+    radius = 640 * 17.8 / 100
+    assert alone.getpixel((640, 360)) == (20, 20, 20)
+    assert brightness(alone.getpixel((640 + round(radius * 1.02), 360))) > 200, "bright ring"
+    assert brightness(alone.getpixel((640 + round(radius * 2.6), 360))) < 5, "nothing falls in: no disc"
+
+    def middle(bodies):
+        image = show(sim, tmp_path, bodies, 800)
+        lit = [x for x in range(700, 1240) if brightness(image.getpixel((x, 360))) > 40]
+        return sum(lit) / len(lit)
+    for bloom in 0, 1:
+        sim.cmd(f"SET bloom {bloom}")
+        # A world beside the hole looks pushed outwards, one far away does not.
+        near, far = (middle([hole, (x, 0, 20, "TERRESTRIAL", 250)]) - middle([(x, 0, 20, "TERRESTRIAL", 250)]) for x in (55, 250))
+        assert near > 6 and abs(far) < 1, (near, far)
+
+
+@pytest.mark.parametrize("layer", ["gravity", "temp", "habitability", "orbit", "roche"])
+def test_black_hole_does_not_bend_measurements(tmp_path, layer):
+    """They come out as without shaders, where nothing is bent; the world in front of them is still bent."""
+    path = tmp_path / "hole.json"
+    path.write_text(json.dumps({"particles": [], "bodies": [
+        {"id": 1, "x": 0, "y": 0, "xv": 0, "yv": 0, "mass": 4000, "type": "BLACKHOLE", "temp": 0},
+        {"id": 2, "x": -170, "y": 0, "xv": 0, "yv": 0.6 * math.sqrt(G * 4000 / 170), "mass": 10, "type": "ROCKY", "temp": 100},
+        {"id": 3, "x": 0, "y": 700, "xv": 0, "yv": 0, "mass": 300, "type": "STAR", "temp": 14000, "fuel": 1e5},
+        {"id": 4, "x": 55, "y": 0, "xv": 0, "yv": math.sqrt(G * 4000 / 55), "mass": 3, "type": "ROCKY", "temp": 100}]}))
+    values = []
+    for shaders in True, False:
+        with Sim(shaders=shaders) as sim:
+            sim.reset()
+            sim.load(path)
+            sim.batch(["SET bloom 0", "SET heat 0", "SET layer_roche 0", "CAM TO 0 0 500 0"])
+            sim.step(1)
+            sim.select(2)
+            sim.cmd("SET gui 0")
+            off = picture(sim, tmp_path, "off")
+            sim.cmd(f"SET layer_{layer} 1")
+            on = picture(sim, tmp_path, "on")
+        # Where there was nothing before, so that only the layer is compared.
+        values.append({p: on.getpixel(p) for x in range(440, 840) for y in range(160, 560)
+                       if math.hypot(x - 640, y - 360) > 55 and sum(off.getpixel(p := (x, y))) == 0})
+        world = [x for x in range(700, 840) if brightness(off.getpixel((x, 360))) > 25]
+        values.append(sum(world) / len(world))
+    bent, bent_world, straight, straight_world = values
+    places = bent.keys() & straight.keys()
+    assert len(places) > 50000 and bent_world > straight_world + 5
+    assert sum(sum(straight[p]) > 30 for p in places) > 100, "the layer shows nothing here"
+    # The edges of thin lines come out a little different without shaders.
+    wrong = [p for p in places if max(abs(a - b) for a, b in zip(bent[p], straight[p])) > 2]
+    assert len(wrong) < 0.005 * len(places), (len(wrong), wrong[:3])
+
+
+def test_black_hole_has_a_disc_only_while_matter_falls_in(sim, tmp_path):
+    speed = math.sqrt(G * 4000 / 60)
+
+    def beside_the_hole(part):
+        """Brightness there, with a ring of dust further out that has a part of the speed of a circle."""
+        dust = [{"x": 60 * math.cos(a / 10), "y": 60 * math.sin(a / 10), "xv": -part * speed * math.sin(a / 10),
+                 "yv": part * speed * math.cos(a / 10), "size": 2, "temp": 1500, "remove_at": 1e9, "ice": 0} for a in range(62)]
+        path = tmp_path / "hole.json"
+        path.write_text(json.dumps({"bodies": [{"id": 1, "x": 0, "y": 0, "xv": 0, "yv": 0, "mass": 4000, "type": "BLACKHOLE"}],
+                                    "particles": dust}))
+        sim.load(path)
+        sim.batch(["SET gui 0", "CAM TO 0 0 400 0"])
+        for _ in range(90):
+            sim.cmd("PING")  # one frame each: the disc comes slowly
+        return brightness(picture(sim, tmp_path).getpixel((640 + round(1.9 * 17.8 * 1280 / 400), 360)))
+    falling, circling = beside_the_hole(0.2), beside_the_hole(1.0)
+    assert falling > 40 and circling < 10, (falling, circling)
+
+
+def test_star_death_leaves_no_haze(sim, tmp_path):
+    path = tmp_path / "star.json"
+    path.write_text(json.dumps({"bodies": [{"id": 1, "x": 0, "y": 0, "xv": 0, "yv": 0, "mass": 1000, "type": "STAR",
+                                            "temp": 15000, "fuel": 1}], "particles": []}))
+    sim.load(path)
+    sim.batch(["SET gui 0", "SET fuel_burn 50", "SET max_particles 0", "CAM TO 0 0 2500 0"])
+    sim.step_until(lambda s: s.history("STAR_DEATH"), limit=500, chunk=1)
+    middle, corner = [], []
+    for _ in range(12):
+        image = picture(sim, tmp_path)
+        middle.append(max(brightness(image.getpixel((640 + x, 360))) for x in range(100, 600)))
+        corner.append(brightness(image.getpixel((3, 3))))
+        sim.step(15)
+    assert max(middle) > 100, "nothing to see"
+    assert max(corner[2:]) < 30, "a haze over the whole screen"
+
+
+def test_effects_end_without_being_drawn(sim):
+    """They must not pile up when STEP runs many updates between two pictures."""
+    places = [(i * 200, j * 200) for i in range(20) for j in range(20)]
+    sim.cmd("SET gravity 0")
+    sim.cmd("SET max_particles 0")
+    sim.batch([f"ADD {x + dx} {y} 0 0 {mass}" for x, y in places for dx, mass in ((0, 8), (3, 2))])
+    sim.batch(["SET gui 0", "CAM TO 2000 2000 6000 0"])
+    sim.step(1)
+    assert len(sim.history("COLLISION")) == 400
+    exploding = min(sim.metrics()["draw_ms"] for _ in range(9))
+    sim.step(300)
+    calm = min(sim.metrics()["draw_ms"] for _ in range(9))
+    assert calm < 0.7 * exploding, (calm, exploding)
 
 
 def test_without_shaders(tmp_path):

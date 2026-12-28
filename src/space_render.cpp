@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include "HeatSim.h"
+#include "physics_utils.h"
+#include "particles/particle_container.h"
 
 void Space::drawEventLink(sf::RenderWindow& window, const sf::View& worldView)
 {
@@ -141,60 +143,37 @@ void Space::drawCivConnections(sf::RenderTarget& window, const Planet& p, bool d
 	}
 }
 
+// Once for every update, so that effects do not pile up when many updates run between two pictures.
+void Space::updateEffects()
+{
+	for (auto& explosion : explosions)
+		explosion.update(timestep);
+	for (auto& fade : starshine_fades)
+		fade.update(timestep);
+	std::erase_if(explosions, [](const Explosion& e) { return e.isOver(); });
+	std::erase_if(starshine_fades, [](const StarshineFade& f) { return f.isOver(); });
+}
+
+// 0 to 1, for the disc around a black hole: dust and small bodies close to it on a
+// path that ends in it. What only circles it does not count.
+double Space::matterFallingInto(const Planet& hole) const
+{
+	const double reach = 4.5 * hole.getRadius();
+	double amount = particles->countFallingInto(hole, reach) / 20.0;
+	for (const auto& body : planets)
+		if (body.getId() != hole.getId() && body.getMass() < 0.3 * hole.getMass()
+			&& body.getDist(hole) < reach && willHit(body.getPosition() - hole.getPosition(), body.getVelocity() - hole.getVelocity(),
+				G * hole.getMass(), hole.getRadius() + body.getRadius()))
+			amount += 0.5;
+	return std::min(amount, 1.0);
+}
+
 void Space::drawEffects(sf::RenderTarget &window)
 {
-
-	//EXPLOSIONS
-	int inc = 1;
-	if (timestep == 0) inc = 0;
-
-	for(size_t i = 0; i < explosions.size(); )
-	{
-		explosions[i].move(timestep);
-
-		if (explosions[i].getAge(inc) < explosions[i].maxLifeTime()) 
-		{
-			explosions[i].render(window);
-			i++;
-		}
-		else
-		{
-			removeExplosion(i);
-		}
-	}
-
-	//STARSHINE FADES
-	for (size_t i = 0; i < starshine_fades.size(); )
-	{
-		starshine_fades[i].move(timestep);
-		if (starshine_fades[i].getAge(inc) < starshine_fades[i].maxLifeTime())
-		{
-			starshine_fades[i].render(window);
-			i++;
-		}
-		else
-		{
-			removeStarshineFade(i);
-		}
-	}
-	
-	//DUST (Moved to drawDust)
-	//particles->render_all(window);
-
-	//TRAILS
-	for(size_t i = 0; i < trail.size(); )
-	{
-		trail[i].move(timestep);
-		if (trail[i].getAge(inc) < trail[i].maxLifeTime() && !trail[i].killMe())
-		{
-			trail[i].render(window, click_and_drag_handler.get_zoom());
-			i++;
-		}
-		else
-		{
-			removeTrail(i);
-		}
-	}
+	shapes.begin(window);
+	drawStarshineFades(shapes, starshine_fades);
+	drawExplosions(shapes, explosions);
+	shapes.end(window);
 
 	drawMissiles(window);
 
@@ -232,32 +211,4 @@ void Space::drawMissiles(sf::RenderTarget& window)
 			// Need non-const access or just use addSmoke which is non-const
 		}
 	}
-}
-
-void Space::removeTrail(int ind)
-{
-	if (ind >= static_cast<int>(trail.size()) || ind < 0) return;
-
-	auto it = trail.begin() + ind;
-	*it = std::move(trail.back());
-	trail.pop_back();
-
-}
-
-void Space::removeExplosion(int ind)
-{
-	if (ind >= static_cast<int>(explosions.size()) || ind < 0) return;
-
-	auto it = explosions.begin() + ind;
-	*it = std::move(explosions.back());
-	explosions.pop_back();
-}
-
-void Space::removeStarshineFade(int ind)
-{
-	if (ind >= static_cast<int>(starshine_fades.size()) || ind < 0) return;
-
-	auto it = starshine_fades.begin() + ind;
-	*it = std::move(starshine_fades.back());
-	starshine_fades.pop_back();
 }

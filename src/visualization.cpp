@@ -3,6 +3,7 @@
 #include "diagnostics.h"
 #include "orbit_path.h"
 #include "roche_limit.h"
+#include "ribbon.h"
 
 #include <algorithm>
 #include <array>
@@ -781,8 +782,7 @@ namespace
 	// --- layer: all-body trails ---------------------------------------------
 	//
 	// Keeps a separate per-body world-space polyline for every body currently
-	// in the scene (the selected-object dotted trail in Space::trail is left
-	// untouched). Points are appended at a fixed angular step around each
+	// in the scene. Points are appended at a fixed angular step around each
 	// body's strongest attractor (~1 degree per segment), so long orbital
 	// histories stay smooth regardless of orbit size or timestep; nothing is
 	// appended while paused. Histories are seeded from the body's current
@@ -796,16 +796,14 @@ namespace
 		bool isEnabled(const SimConfig& c) const override { return c.layer_trails; }
 		void setEnabled(SimConfig& c, bool e) const override { c.layer_trails = e; }
 
+		// The body in Object Info has a cyan trail of its last updates, whether the layer is on or not.
+		bool isVisible(const LayerContext& ctx) const override
+		{
+			return isEnabled(ctx.space.config) || ctx.space.getObjectInfo().is_active();
+		}
+
 		void update(const LayerContext& ctx) override
 		{
-			if (!isEnabled(ctx.space.config))
-			{
-				clearAll();
-				lastIteration_ = -1;
-				epoch_ = ctx.space.getSimEpoch();
-				return;
-			}
-
 			const int epoch = ctx.space.getSimEpoch();
 			if (epoch != epoch_)
 			{
@@ -818,6 +816,15 @@ namespace
 			{
 				clearAll();
 				lastIteration_ = -1;
+			}
+			updateSelected(ctx);
+
+			if (!isEnabled(ctx.space.config))
+			{
+				dirty_ = dirty_ || !trails_.empty();
+				trails_.clear();
+				lastIteration_ = -1;
+				return;
 			}
 
 			const auto& planets = ctx.space.getPlanets();
@@ -867,6 +874,7 @@ namespace
 			}
 			if (ctx.iteration == lastIteration_)
 				return; // Paused or no simulation advance this frame.
+			dirty_ = true; // the ribbons end at the bodies
 
 			// Adaptive point cap keeps total vertex work bounded for crowded scenes.
 			const int bodyCount = std::max(static_cast<int>(planets.size()), 1);
@@ -905,12 +913,11 @@ namespace
 			lastIteration_ = ctx.iteration;
 		}
 
-		void drawOverlay(const LayerContext& ctx) override
+		// Under the bodies, so that black holes bend the trails too.
+		void drawScene(const LayerContext& ctx) override
 		{
-			if (!isEnabled(ctx.space.config)) return;
-			if (dirty_) rebuildSegments();
-			if (segments_.getVertexCount() == 0) return;
-			ctx.window.draw(segments_);
+			if (dirty_ || zoom_ != ctx.zoom) rebuildRibbons(ctx);
+			ctx.scene->draw(ribbons_);
 		}
 
 
@@ -926,6 +933,12 @@ namespace
 		static constexpr size_t kTrailMinPoints = 128;
 		static constexpr size_t kTrailMaxPoints = 6000;
 		static constexpr float kTrailMinStep = 0.01f;
+		static constexpr float kTrailWidthPx = 1.6f; // on the screen, at any zoom
+		// The trail of the selected body: covers its line of the layer.
+		static constexpr float kSelectedWidthPx = 3.0f;
+		static constexpr int kSelectedLifetime = 1200; // in updates of the simulation
+		static constexpr int kSelectedInterval = 10;
+		inline static const sf::Color kSelectedColor{ 0, 255, 255, 200 };
 		// ~1 degree of orbit per trail segment (2*pi/360).
 		static constexpr float kTrailAngleStep = 0.0174533f;
 
@@ -954,54 +967,71 @@ namespace
 
 		void clearAll()
 		{
-			if (!trails_.empty() || segments_.getVertexCount() != 0)
+			if (!trails_.empty() || !selected_.empty() || ribbons_.getVertexCount() != 0)
 			{
 				trails_.clear();
-				segments_.clear();
+				selected_.clear();
+				ribbons_.clear();
 				dirty_ = false;
 			}
 		}
 
-		void rebuildSegments()
+		void updateSelected(const LayerContext& ctx)
 		{
-			std::size_t segmentCount = 0;
-			for (const auto& entry : trails_)
+			const ObjectInfo& info = ctx.space.getObjectInfo();
+			const Planet* body = ctx.space.findPlanetPtr(info.get_target_id());
+			if (!body || selection_ != info.getSelectionNumber())
 			{
-				const auto& pts = entry.second.points;
-				if (pts.size() >= 2) segmentCount += pts.size() - 1;
+				dirty_ = dirty_ || !selected_.empty();
+				selected_.clear();
+				selection_ = info.getSelectionNumber();
 			}
-			if (segmentCount == 0)
-			{
-				segments_.clear();
-				dirty_ = false;
+			if (!body || (!selected_.empty() && ctx.iteration == selectedIteration_))
 				return;
-			}
-			segments_.resize(segmentCount * 2);
-			std::size_t vi = 0;
-			for (const auto& entry : trails_)
+			selectedIteration_ = ctx.iteration;
+			if (selected_.empty() || ctx.iteration >= selected_.back().iteration + kSelectedInterval)
+				selected_.push_back({ body->getPosition(), ctx.iteration });
+			while (selected_.front().iteration + kSelectedLifetime < ctx.iteration)
+				selected_.pop_front();
+			dirty_ = true;
+		}
+
+		void rebuildRibbons(const LayerContext& ctx)
+		{
+			ribbons_.clear();
+			for (const auto& body : ctx.space.getPlanets())
 			{
-				const BodyTrail& t = entry.second;
-				const size_t n = t.points.size();
-				if (n < 2) continue;
-				const float denom = static_cast<float>(n - 1);
-				auto alphaAt = [denom](size_t i)
-				{
-					const float f = static_cast<float>(i) / denom;
-					return static_cast<sf::Uint8>(std::lround(200.0f * std::pow(f, 0.65f)));
-				};
-				for (size_t i = 0; i + 1 < n; ++i)
-				{
-					sf::Color c0 = t.color; c0.a = alphaAt(i);
-					sf::Color c1 = t.color; c1.a = alphaAt(i + 1);
-					segments_[vi++] = sf::Vertex(t.points[i], c0);
-					segments_[vi++] = sf::Vertex(t.points[i + 1], c1);
-				}
+				const auto found = trails_.find(body.getId());
+				if (found == trails_.end()) continue;
+				const BodyTrail& t = found->second;
+				const std::size_t n = t.points.size() + 1; // and where the body is now
+				appendRibbon(ribbons_, n, 0.5f * kTrailWidthPx * ctx.zoom,
+					[&](std::size_t i) { return i < t.points.size() ? t.points[i] : body.getPosition(); },
+					[&](std::size_t i) { return withAlpha(t.color, 200.0 * std::pow(static_cast<double>(i) / (n - 1), 0.65)); });
 			}
+			if (const Planet* body = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().get_target_id()))
+				appendRibbon(ribbons_, selected_.empty() ? 0 : selected_.size() + 1, 0.5f * kSelectedWidthPx * ctx.zoom,
+					[&](std::size_t i) { return i < selected_.size() ? selected_[i].position : body->getPosition(); },
+					[&](std::size_t i)
+					{
+						const int age = i < selected_.size() ? ctx.iteration - selected_[i].iteration : 0;
+						return withAlpha(kSelectedColor, kSelectedColor.a * (1.0 - static_cast<double>(age) / kSelectedLifetime));
+					});
+			zoom_ = ctx.zoom;
 			dirty_ = false;
 		}
 
+		struct SelectedPoint
+		{
+			sf::Vector2f position;
+			int iteration;
+		};
+		std::deque<SelectedPoint> selected_;
+		int selection_{ 0 };
+		int selectedIteration_{ -1 };
 		std::unordered_map<int, BodyTrail> trails_;
-		sf::VertexArray segments_{ sf::PrimitiveType::Lines };
+		sf::VertexArray ribbons_{ sf::PrimitiveType::TriangleStrip };
+		float zoom_{ 0.0f };
 		int lastIteration_{ -1 };
 		int epoch_{ -1 };
 		bool dirty_{ false };
@@ -1031,11 +1061,11 @@ namespace
 		Vec2d operator()(Vec2d world) const { return (world - corner) * pixelsPerUnit; }
 	};
 
-	void drawPixels(sf::RenderTarget& target, const sf::Drawable& shapes)
+	void drawPixels(sf::RenderTarget& target, const sf::Drawable& shapes, const sf::BlendMode& blend = sf::BlendAlpha)
 	{
 		const sf::View previousView = target.getView();
 		target.setView(sf::View(sf::FloatRect(sf::Vector2f(), sf::Vector2f(target.getSize()))));
-		target.draw(shapes);
+		target.draw(shapes, blend);
 		target.setView(previousView);
 	}
 
@@ -1094,6 +1124,8 @@ namespace
 
 		void update(const LayerContext&) override {}
 
+		bool isExact(const LayerContext& ctx) const override { return ctx.space.getObjectInfo().getPartnerId() != -1; }
+
 		// Under the bodies, which hide it where they are.
 		void drawScene(const LayerContext& ctx) override
 		{
@@ -1106,7 +1138,7 @@ namespace
 			const double share = partner->getMass() / total; // of the distance, up to the common centre
 			const Vec2d center = at + (other - at) * share;
 
-			const PixelView toPixels(ctx.scene);
+			const PixelView toPixels(*ctx.scene);
 			const Vec2d fromCenter = toPixels(center) - toPixels.screen * 0.5;
 			const double reach = (std::hypot(fromCenter.x, fromCenter.y) + std::hypot(toPixels.screen.x, toPixels.screen.y))
 				/ toPixels.pixelsPerUnit / share;
@@ -1118,7 +1150,7 @@ namespace
 			sf::VertexArray lines(sf::PrimitiveType::Triangles);
 			appendCurve(lines, [&](double t) { return toPixels(center + path.at(t) * share); }, -path.end, path.end,
 				toPixels.screen, sf::Color(kColor.r, kColor.g, kColor.b, static_cast<sf::Uint8>(alpha)));
-			drawPixels(ctx.scene, lines);
+			drawPixels(*ctx.scene, lines, ctx.exactBlend);
 		}
 
 	private:
@@ -1142,24 +1174,28 @@ namespace
 
 		void update(const LayerContext&) override {}
 
+		bool isExact(const LayerContext& ctx) const override { return isPlacing(ctx) || ctx.space.getObjectInfo().getPartnerId() != -1; }
+
 		// Under the bodies.
 		void drawScene(const LayerContext& ctx) override
 		{
-			if (ctx.placedBody && ctx.space.config.gravity_enabled && drawPlacing(ctx, *ctx.placedBody))
+			if (isPlacing(ctx) && drawPlacing(ctx, *ctx.placedBody))
 				return;
 			const Planet* target = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().get_target_id());
 			const Planet* partner = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().getPartnerId());
 			if (!target || !partner) return;
 			// Whichever is torn. At most one of the two can tear the other.
-			const PixelView toPixels(ctx.scene);
+			const PixelView toPixels(*ctx.scene);
 			auto area = dangerArea(toPixels, *target, *partner);
 			if (!area)
 				area = dangerArea(toPixels, *partner, *target);
 			if (area)
-				draw(ctx.scene, { *area }, area->center);
+				draw(ctx, { *area }, area->center);
 		}
 
 	private:
+		static bool isPlacing(const LayerContext& ctx) { return ctx.placedBody && ctx.space.config.gravity_enabled; }
+
 		// In screen pixels.
 		struct Area
 		{
@@ -1172,7 +1208,7 @@ namespace
 		// the body in Object Info. False when there is none of either.
 		bool drawPlacing(const LayerContext& ctx, const CelestialBody& placed)
 		{
-			const PixelView toPixels(ctx.scene);
+			const PixelView toPixels(*ctx.scene);
 			std::vector<Area> areas;
 			bool any = false;
 			const auto add = [&](const CelestialBody& victim, const CelestialBody& heavy) {
@@ -1190,7 +1226,7 @@ namespace
 				add(placed, heavy);
 			if (const Planet* selected = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().get_target_id()))
 				add(*selected, placed);
-			draw(ctx.scene, areas, toPixels(Vec2d()));
+			draw(ctx, areas, toPixels(Vec2d()));
 			return any;
 		}
 
@@ -1206,8 +1242,9 @@ namespace
 		// Lightly tinted and hatched, crosswise where it is torn apart. Where areas overlap, each
 		// of the four sorts of shapes counts once, so that they do not add up; for that the lines
 		// of all of them have to lie on the same grid, through `anchor`.
-		void draw(sf::RenderTarget& target, const std::vector<Area>& areas, Vec2d anchor)
+		void draw(const LayerContext& ctx, const std::vector<Area>& areas, Vec2d anchor)
 		{
+			sf::RenderTarget& target = *ctx.scene;
 			const Vec2d screen(target.getSize());
 			for (sf::VertexArray& shapes : sorts_)
 			{
@@ -1232,13 +1269,13 @@ namespace
 				if (shapes.getVertexCount() == 0) continue;
 				if (!merge)
 				{
-					drawPixels(target, shapes);
+					drawPixels(target, shapes, ctx.exactBlend);
 					continue;
 				}
 				union_.clear(sf::Color::Transparent);
 				union_.draw(shapes, sf::BlendMode(sf::BlendMode::One, sf::BlendMode::One, sf::BlendMode::Max));
 				union_.display();
-				drawPixels(target, sf::Sprite(union_.getTexture()));
+				drawPixels(target, sf::Sprite(union_.getTexture()), ctx.exactBlend);
 			}
 		}
 
@@ -1547,10 +1584,15 @@ void HeatmapFieldLayer::drawScene(const LayerContext& ctx)
 {
 	if (!isEnabled(ctx.space.config) || !cacheValid_ || !hasData_ || mesh_.getVertexCount() == 0)
 		return;
-	ctx.scene.draw(mesh_);
+	ctx.scene->draw(mesh_, ctx.exactBlend);
 }
 
 // --- VisualizationManager ---------------------------------------------------
+
+bool IVisualizationLayer::isVisible(const LayerContext& ctx) const
+{
+	return isEnabled(ctx.space.config);
+}
 
 VisualizationManager::VisualizationManager()
 {
@@ -1584,16 +1626,40 @@ void VisualizationManager::drawScene(const LayerContext& ctx)
 {
 	for (auto& layer : layers_)
 	{
-		if (layer->isEnabled(ctx.space.config))
+		if (layer->isVisible(ctx))
 			layer->drawScene(ctx);
 	}
+}
+
+bool VisualizationManager::hasExact(const LayerContext& ctx) const
+{
+	return std::any_of(layers_.begin(), layers_.end(),
+		[&](const auto& layer) { return layer->isVisible(ctx) && layer->isExact(ctx); });
+}
+
+void VisualizationManager::drawExact(LayerContext& ctx, sf::RenderTexture& exact)
+{
+	exact.clear(sf::Color::Black);
+	exact.setView(ctx.worldView);
+	LayerContext exactCtx = ctx;
+	exactCtx.scene = &exact;
+	for (auto& layer : layers_)
+	{
+		if (layer->isVisible(ctx) && layer->isExact(ctx))
+			layer->drawScene(exactCtx);
+	}
+	exact.display();
+
+	// Colours as always. In alpha these layers count as background, over what is under them.
+	ctx.exactBlend = sf::BlendMode(sf::BlendMode::SrcAlpha, sf::BlendMode::OneMinusSrcAlpha, sf::BlendMode::Add,
+		sf::BlendMode::Zero, sf::BlendMode::OneMinusSrcAlpha, sf::BlendMode::Add);
 }
 
 void VisualizationManager::drawOverlay(const LayerContext& ctx)
 {
 	for (auto& layer : layers_)
 	{
-		if (layer->isEnabled(ctx.space.config))
+		if (layer->isVisible(ctx))
 			layer->drawOverlay(ctx);
 	}
 }

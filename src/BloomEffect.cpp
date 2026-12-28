@@ -66,57 +66,89 @@ void BloomEffect::resize(unsigned int w, unsigned int h)
 			std::to_string(w) + "x" + std::to_string(h));
 }
 
-void BloomEffect::apply(sf::RenderWindow& window, float threshold, float intensity, int passes)
+sf::RenderTexture& BloomEffect::getExactTarget()
 {
-	sceneTexture.display();
+	const sf::Vector2u size(width, height);
+	if (exactTexture.getSize() != size)
+	{
+		// As smooth as the scene, because the two are subtracted.
+		const unsigned int samples = std::min(ANTIALIASING, sf::RenderTexture::getMaximumAntialiasingLevel());
+		const bool exactOk = exactTexture.create(width, height, sf::ContextSettings(0, 0, samples));
+		exactTexture.setSmooth(true);
+		const bool glowOk = exactGlow.create(width / 2, height / 2);
+		exactGlow.setSmooth(true);
+		if (!exactOk || !glowOk)
+			diag::warn("Bloom", "Failed to create render textures for the layers",
+				std::to_string(width) + "x" + std::to_string(height));
+	}
+	exactUsed = true;
+	return exactTexture;
+}
 
-	unsigned int bw = width / 2;
-	unsigned int bh = height / 2;
+void BloomEffect::makeGlow(const sf::Texture& picture, sf::RenderTexture& result, float threshold, int passes)
+{
+	const unsigned int bw = width / 2;
+	const unsigned int bh = height / 2;
 
-	// Step 1: Extract bright pixels
-	brightExtract.setUniform("texture", sceneTexture.getTexture());
+	// Extract bright pixels
+	sf::RenderTexture& bright = passes > 0 ? brightTexture : result;
+	brightExtract.setUniform("texture", picture);
 	brightExtract.setUniform("threshold", threshold);
+	bright.clear(sf::Color::Black);
+	sf::Sprite sprite(picture);
+	sprite.setScale(static_cast<float>(bw) / width, static_cast<float>(bh) / height);
+	bright.draw(sprite, &brightExtract);
+	bright.display();
 
-	brightTexture.clear(sf::Color::Black);
-	sf::Sprite sceneSprite(sceneTexture.getTexture());
-	sceneSprite.setScale(
-		static_cast<float>(bw) / width,
-		static_cast<float>(bh) / height
-	);
-	brightTexture.draw(sceneSprite, &brightExtract);
-	brightTexture.display();
-
-	// Step 2: Ping-pong gaussian blur
-	sf::RenderTexture* src = &brightTexture;
-	sf::RenderTexture* dst = &blurTempA;
-
+	// Gaussian blur, across and down
+	const auto blurInto = [&](const sf::RenderTexture& from, sf::RenderTexture& to, sf::Glsl::Vec2 direction)
+	{
+		blur.setUniform("texture", from.getTexture());
+		blur.setUniform("direction", direction);
+		to.clear(sf::Color::Black);
+		to.draw(sf::Sprite(from.getTexture()), &blur);
+		to.display();
+	};
 	for (int i = 0; i < passes; i++)
 	{
-		// Horizontal blur
-		blur.setUniform("texture", src->getTexture());
-		blur.setUniform("direction", sf::Glsl::Vec2(1.0f / bw, 0.0f));
-		dst->clear(sf::Color::Black);
-		sf::Sprite s(src->getTexture());
-		dst->draw(s, &blur);
-		dst->display();
+		blurInto(i == 0 ? bright : result, blurTempA, sf::Glsl::Vec2(1.0f / bw, 0.0f));
+		blurInto(blurTempA, result, sf::Glsl::Vec2(0.0f, 1.0f / bh));
+	}
+}
 
-		// Vertical blur
-		sf::RenderTexture* next = (dst == &blurTempA) ? &blurTempB : &blurTempA;
-		blur.setUniform("texture", dst->getTexture());
-		blur.setUniform("direction", sf::Glsl::Vec2(0.0f, 1.0f / bh));
-		next->clear(sf::Color::Black);
-		sf::Sprite s2(dst->getTexture());
-		next->draw(s2, &blur);
-		next->display();
+void BloomEffect::apply(sf::RenderWindow& window, const std::vector<Lens>& lenses, bool glow, float threshold, float intensity, int passes)
+{
+	sceneTexture.display();
+	if (!glow)
+	{
+		intensity = 0.0f;
+		passes = 0;
+	}
+	makeGlow(sceneTexture.getTexture(), blurTempB, threshold, passes);
 
-		src = next;
-		dst = (src == &blurTempA) ? &blurTempB : &blurTempA;
+	combine.setUniform("hasExact", exactUsed);
+	if (exactUsed)
+	{
+		if (glow)
+			makeGlow(exactTexture.getTexture(), exactGlow, threshold, passes);
+		combine.setUniform("exact", exactTexture.getTexture());
+		combine.setUniform("exactGlow", exactGlow.getTexture());
+		exactUsed = false;
 	}
 
-	// Step 3: Combine scene + bloom and draw to window
+	// Combine scene + bloom and draw to window
 	combine.setUniform("scene", sceneTexture.getTexture());
-	combine.setUniform("bloom", src->getTexture());
+	combine.setUniform("bloom", blurTempB.getTexture());
 	combine.setUniform("bloomIntensity", intensity);
+	combine.setUniform("size", sf::Glsl::Vec2(static_cast<float>(width), static_cast<float>(height)));
+	combine.setUniform("lensCount", static_cast<int>(lenses.size()));
+	if (!lenses.empty())
+	{
+		std::vector<sf::Glsl::Vec3> places;
+		for (const Lens& lens : lenses)
+			places.emplace_back(lens.center.x, height - lens.center.y, lens.radius);
+		combine.setUniformArray("lenses", places.data(), places.size());
+	}
 
 	// Draw to window in default view (pixel coordinates)
 	sf::View origView = window.getView();

@@ -116,7 +116,6 @@ void Space::full_reset(sf::View& view, const sf::RenderWindow& window)
 	explosions.clear();
 	starshine_fades.clear();
 	particles->clear();
-	trail.clear();
 	missiles.clear();
 	life_events.clear();
 	sim_events.clear();
@@ -180,9 +179,7 @@ void Space::resetTools()
 
 void Space::fadeStarshine(const Planet& star)
 {
-	const auto long_range_luminosity = 30 * sqrt(star.fusionEnergy());
-	const auto short_range_luminosity = 1.5 * star.getRadius();
-	addStarshineFade(star.getPosition(), star.getVelocity(), star.getStarCol(), long_range_luminosity, short_range_luminosity, STARSHINE_FADE_LIFETIME);
+	starshine_fades.push_back({ { star.getPosition(), star.getVelocity(), static_cast<int>(STARSHINE_FADE_LIFETIME) }, star.getRadius(), star.getTemp() });
 }
 
 // Room for more dust, when it may fill this share of the user's max_particles option.

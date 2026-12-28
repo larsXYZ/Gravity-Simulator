@@ -436,3 +436,28 @@ def test_placing_without_an_area_shows_the_pair(scene, tmp_path, placing):
     scene.move(*scene.world_to_window(-150, 100))
     box = (560, 260, 700, 440)
     assert max(high for _, high in ImageChops.difference(alone.crop(box), what_the_layer_adds(scene, tmp_path).crop(box)).getextrema()) < 3
+
+
+@pytest.mark.parametrize("holes", [1, 2])
+def test_black_holes_do_not_bend_the_areas_while_placing(tmp_path, holes):
+    """With nothing selected. They come out as without shaders, where nothing is bent."""
+    pictures = []
+    for shaders in True, False:
+        with Sim(shaders=shaders) as sim:
+            sim.reset()
+            for x in (0, 90)[:holes]:
+                sim.add(x, 0, 0, 0, 4000, "BLACKHOLE")
+            sim.batch(["SET bloom 0", "SET layer_roche 1", "CAM TO 0 0 500 0"])
+            sim.flush()
+            sim.ui_set("tools", "New Object (N)")
+            sim.ui_set("object_type", "Terrestrial")
+            sim.ui_set("mass", 40)
+            sim.move(*sim.world_to_window(-220, 120))
+            sim.cmd("SET gui 0")
+            pictures.append(picture(sim, tmp_path))
+    bent, straight = pictures
+    places = [(x, y) for x in range(440, 840) for y in range(160, 560)
+              if min(math.hypot(x - 640, y - 360), math.hypot(x - 870, y - 360)) > 60]
+    assert sum(sum(straight.getpixel(p)) > 30 for p in places) > 0.9 * len(places), "no area here"
+    wrong = [p for p in places if max(abs(a - b) for a, b in zip(bent.getpixel(p), straight.getpixel(p))) > 6]
+    assert len(wrong) < 0.02 * len(places), (len(wrong), len(places), wrong[:3])

@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include "HeatSim.h"
-#include "diagnostics.h"
-#include "test_mode.h"
 
 namespace
 {
@@ -12,28 +10,10 @@ namespace
 	constexpr float DETAIL_RADIUS_PX = 2.0f;   // bands and cities appear from this size
 	constexpr float NIGHT_DARKNESS = 0.8f;
 
-	// How a kind is told to body.frag.
-	float kindOffset(int kind)
-	{
-		return 16.0f * static_cast<float>(kind);
-	}
-
-	float smoothstep(double from, double to, double value)
-	{
-		const double t = std::clamp((value - from) / (to - from), 0.0, 1.0);
-		return static_cast<float>(t * t * (3.0 - 2.0 * t));
-	}
-
 	sf::Color brighten(sf::Color color, double amount)
 	{
 		const auto channel = [amount](int v) { return static_cast<sf::Uint8>(std::clamp(v + amount, 0.0, 255.0)); };
 		return { channel(color.r), channel(color.g), channel(color.b), color.a };
-	}
-
-	sf::Color withAlpha(sf::Color color, double alpha)
-	{
-		color.a = static_cast<sf::Uint8>(std::clamp(std::lround(alpha), 0L, 255L));
-		return color;
 	}
 
 	double lifeDensity(const CelestialBody& body)
@@ -99,28 +79,6 @@ namespace
 		}
 	};
 
-	// A glow of triangles, for the batch without shaders.
-	template <typename ToWorld>
-	void appendGlow(sf::VertexArray& triangles, ToWorld toWorld, sf::Color color)
-	{
-		constexpr int RINGS = 8, CORNERS = 48;
-		const auto point = [&](int ring, int corner)
-		{
-			const float distance = static_cast<float>(ring) / RINGS;
-			const float angle = static_cast<float>(2 * PI * corner / CORNERS);
-			return sf::Vertex(toWorld(distance * sf::Vector2f(std::cos(angle), std::sin(angle))),
-				withAlpha(color, color.a * glow_strength(distance)));
-		};
-		for (int corner = 0; corner < CORNERS; ++corner)
-			for (int ring = 0; ring < RINGS; ++ring)
-			{
-				const sf::Vertex a = point(ring, corner), b = point(ring + 1, corner);
-				const sf::Vertex c = point(ring + 1, corner + 1), d = point(ring, corner + 1);
-				for (const sf::Vertex& v : { a, b, c, a, c, d })
-					triangles.append(v);
-			}
-	}
-
 	// Grows with the biomass, so that a civilization keeps gaining lights and industry.
 	double civilizationSize(const CelestialBody& body)
 	{
@@ -128,108 +86,20 @@ namespace
 	}
 }
 
-void BodyRenderer::init()
-{
-	if (!sf::Shader::isAvailable() || testmode::shadersDisabled())
-		return; // BloomEffect reports it
-	const std::string path = diag::resolveResourcePath("resources/shaders/body.frag");
-	shaded = shader.loadFromFile(path, sf::Shader::Fragment);
-	if (!shaded)
-		diag::warn("Graphics", "Planets are drawn without light: failed to load body.frag", path);
-}
-
-void BodyRenderer::begin(const sf::RenderTarget& target)
-{
-	const sf::View& view = target.getView();
-	visible = { view.getCenter() - view.getSize() / 2.0f, view.getSize() };
-	pixel = view.getSize().x / static_cast<float>(target.getSize().x);
-	vertices.clear();
-	vertices.setPrimitiveType(shaded ? sf::Quads : sf::Triangles);
-}
-
-void BodyRenderer::end(sf::RenderTarget& target)
-{
-	if (vertices.getVertexCount() > 0)
-		target.draw(vertices, shaded ? sf::RenderStates(&shader) : sf::RenderStates::Default);
-}
-
 double BodyRenderer::drawnRadius(const CelestialBody& body) const
 {
-	return std::max(body.getRadius(), MIN_RADIUS_PX * pixel);
+	return std::max(body.getRadius(), MIN_RADIUS_PX * shapes.pixelSize());
 }
 
-BodyRenderer::Place BodyRenderer::placeOf(const CelestialBody& body)
+ShapeBatch::Place BodyRenderer::placeOf(const CelestialBody& body)
 {
 	return { body.getPosition(), 0.0f, static_cast<float>(1.0 + body.getTidalStretch()), body.getTidalAngle() };
-}
-
-void BodyRenderer::add(Kind kind, const Place& place, double radius, sf::Color color)
-{
-	if (color.a == 0 || !(radius > 0.0) || !std::isfinite(radius))
-		return;
-	const auto r = static_cast<float>(radius);
-	const float reach = (r + 2.0f * pixel) * place.stretch;
-	if (!visible.intersects({ place.position - sf::Vector2f(reach, reach), { 2 * reach, 2 * reach } }))
-		return;
-
-	const float c = std::cos(place.stretchAngle), s = std::sin(place.stretchAngle);
-	const auto toWorld = [&](sf::Vector2f p)
-	{
-		p = { p.x * r * place.stretch, p.y * r / std::sqrt(place.stretch) };
-		return place.position + sf::Vector2f(c * p.x - s * p.y, s * p.x + c * p.y);
-	};
-
-	if (!shaded)
-	{
-		if (kind == GLOW)
-			appendGlow(vertices, toWorld, color);
-		else
-		{
-			const int corners = std::clamp(static_cast<int>(3.0f * std::sqrt(r / pixel)) * 4, 12, 160);
-			const auto corner = [&](int i)
-			{
-				const float angle = static_cast<float>(2 * PI * i / corners);
-				return sf::Vertex(toWorld({ std::cos(angle), std::sin(angle) }), color);
-			};
-			for (int i = 0; i < corners; ++i)
-			{
-				vertices.append(sf::Vertex(place.position, color));
-				vertices.append(corner(i));
-				vertices.append(corner(i + 1));
-			}
-		}
-		return;
-	}
-
-	// Discs need room for the smooth edge.
-	const float half = kind == GLOW ? 1.0f : 1.0f + 1.5f * pixel * place.stretch / r;
-	const float turn = place.stretchAngle - place.lightAngle;
-	const float tc = std::cos(turn), ts = std::sin(turn);
-	for (const sf::Vector2f corner : { sf::Vector2f(-half, -half), sf::Vector2f(half, -half), sf::Vector2f(half, half), sf::Vector2f(-half, half) })
-		vertices.append(sf::Vertex(toWorld(corner), color,
-			{ tc * corner.x - ts * corner.y + kindOffset(kind), ts * corner.x + tc * corner.y }));
-}
-
-void BodyRenderer::addPlain(const sf::Vector2f (&corners)[4], const sf::Color (&colors)[4])
-{
-	const auto append = [&](int i) { vertices.append(sf::Vertex(corners[i], colors[i], { kindOffset(PLAIN), 0.0f })); };
-	if (shaded)
-		for (int i : { 0, 1, 2, 3 }) append(i);
-	else
-		for (int i : { 0, 1, 2, 0, 2, 3 }) append(i);
-}
-
-void BodyRenderer::addSquare(sf::Vector2f center, float halfWidth, float halfHeight, float angle, sf::Color color)
-{
-	const sf::Vector2f x = halfWidth * sf::Vector2f(std::cos(angle), std::sin(angle));
-	const sf::Vector2f y = halfHeight * sf::Vector2f(-std::sin(angle), std::cos(angle));
-	addPlain({ center - x - y, center + x - y, center + x + y, center - x + y }, { color, color, color, color });
 }
 
 void BodyRenderer::findLights(const std::vector<CelestialBody>& bodies)
 {
 	lights.clear();
-	if (!shaded)
+	if (!shapes.isShaded())
 		return; // plain discs
 	for (const auto& body : bodies)
 	{
@@ -245,7 +115,7 @@ void BodyRenderer::findLights(const std::vector<CelestialBody>& bodies)
 // How dark the night side is, from 0 to 1.
 float BodyRenderer::nightStrength(const CelestialBody& body, float& lightAngle) const
 {
-	const float visibleSize = smoothstep(2.0, 8.0, body.getRadius() / pixel);
+	const float visibleSize = smoothstep(2.0, 8.0, body.getRadius() / shapes.pixelSize());
 	const float glow = smoothstep(800.0, 1500.0, body.getTemp());
 	if (visibleSize <= 0.0f || glow >= 1.0f)
 		return 0.0f;
@@ -276,48 +146,22 @@ float BodyRenderer::nightStrength(const CelestialBody& body, float& lightAngle) 
 		* smoothstep(std::log(2.0), std::log(20.0), std::log(std::max(total, 1.0)));
 }
 
-// Paler in the middle, like a bright light.
-void BodyRenderer::addHotDisc(const Place& place, double radius, sf::Color color, double coreBrightness)
-{
-	if (!shaded)
-		coreBrightness = 1.0; // a plain, opaque disc
-	add(HOT_DISC, place, radius, withAlpha(color, 255.0 * coreBrightness));
-}
-
-void BodyRenderer::addShine(const Place& place, double temperature, double radius, sf::Color color)
-{
-	if (!std::isfinite(temperature) || temperature < 700.0)
-		return;
-
-	// Seen from far away
-	if (temperature > 4000.0)
-		add(GLOW, place, std::cbrt(temperature / 1000.0) * std::sqrt(radius) * 11.0, withAlpha(color, 55.0 * smoothstep(4000.0, 5000.0, temperature)));
-	// Around the body
-	if (temperature > 2000.0)
-	{
-		const double strength = std::clamp((temperature - 2000.0) / 5000.0, 0.0, 1.0);
-		add(GLOW, place, radius * (2.2 + strength * 2.2), withAlpha(color, 200.0 * strength));
-	}
-	// Close to the surface
-	add(GLOW, place, radius * 1.4, withAlpha(color, 255.0 * std::clamp((temperature - 700.0) / 800.0, 0.0, 1.0)));
-}
-
 void BodyRenderer::addWorld(const CelestialBody& body)
 {
-	Place place = placeOf(body);
+	ShapeBatch::Place place = placeOf(body);
 	const double radius = drawnRadius(body);
 	const float night = nightStrength(body, place.lightAngle);
-	const float detail = static_cast<float>(radius) / pixel;
+	const float detail = static_cast<float>(radius) / shapes.pixelSize();
 	const sf::Color color = surfaceColor(body);
 
-	addShine(place, body.getTemp(), radius, heat_color(body.getTemp()));
+	shapes.addShine(place, body.getTemp(), radius, heat_color(body.getTemp()));
 
 	if (body.getType() == TERRESTRIAL && body.getCurrentAtmosphere() > 0.0)
 	{
 		const double outer = radius + std::sqrt(body.getCurrentAtmosphere()) * atmoThicknessMult;
 		const double alpha = body.getCurrentAtmosphere() * atmoAlphaMult;
-		add(DISC, place, outer, withAlpha(body.getAtmosphereColor(), alpha * (1.0f - night)));
-		add(DAY_DISC, place, outer, withAlpha(body.getAtmosphereColor(), alpha * night));
+		shapes.add(ShapeBatch::DISC, place, outer, withAlpha(body.getAtmosphereColor(), alpha * (1.0f - night)));
+		shapes.add(ShapeBatch::DAY_DISC, place, outer, withAlpha(body.getAtmosphereColor(), alpha * night));
 	}
 
 	if (body.getType() == GASGIANT && detail >= DETAIL_RADIUS_PX)
@@ -327,22 +171,22 @@ void BodyRenderer::addWorld(const CelestialBody& body)
 		for (int i = 0; i < body.getBandCount(); ++i)
 		{
 			const double bandRadius = radius * (1.0 - std::pow(i / last, 3.0));
-			if (drawn - bandRadius < pixel)
+			if (drawn - bandRadius < shapes.pixelSize())
 				continue; // the outermost bands are too close together to see
-			add(DISC, place, bandRadius, brighten(color, body.getBandBrightness(i)));
+			shapes.add(ShapeBatch::DISC, place, bandRadius, brighten(color, body.getBandBrightness(i)));
 			drawn = bandRadius;
 		}
 	}
 	else
-		add(DISC, place, radius, color);
+		shapes.add(ShapeBatch::DISC, place, radius, color);
 
 	const float nearby = 4.0f * static_cast<float>(radius); // reaches the stations
 	const bool civilized = body.getLife().getTypeEnum() >= INTELLIGENT_TRIBAL && body.getType() != GASGIANT
 		&& lifeDensity(body) > 0.0 && detail >= DETAIL_RADIUS_PX
-		&& visible.intersects({ place.position - sf::Vector2f(nearby, nearby), { 2 * nearby, 2 * nearby } });
+		&& shapes.visibleArea().intersects({ place.position - sf::Vector2f(nearby, nearby), { 2 * nearby, 2 * nearby } });
 	if (civilized)
 		addIndustry(body);
-	add(NIGHT, place, radius + 0.5 * pixel, withAlpha(sf::Color::Black, 255.0 * night)); // no light rim
+	shapes.add(ShapeBatch::NIGHT, place, radius + 0.5 * shapes.pixelSize(), withAlpha(sf::Color::Black, 255.0 * night)); // no light rim
 	if (civilized)
 	{
 		addCityLights(body);
@@ -352,27 +196,20 @@ void BodyRenderer::addWorld(const CelestialBody& body)
 
 void BodyRenderer::addStar(const CelestialBody& body)
 {
-	const Place place = placeOf(body);
+	const ShapeBatch::Place place = placeOf(body);
 	const double radius = drawnRadius(body);
 	const bool isStar = body.getType() == STAR;
 	if (!isStar)
-		add(DISC, place, radius, sf::Color(180, 80, 50));
-	addShine(place, body.getTemp(), radius, heat_color(std::max(body.getTemp(), 1600.0)));
+		shapes.add(ShapeBatch::DISC, place, radius, sf::Color(180, 80, 50));
+	shapes.addShine(place, body.getTemp(), radius, heat_color(std::max(body.getTemp(), 1600.0)));
 	if (isStar)
-		addHotDisc(place, radius, body.getStarCol(), 0.35 + 0.3 * smoothstep(3000.0, 9000.0, body.getTemp()));
+		shapes.addHotDisc(place, radius, body.getStarCol(), 0.35 + 0.3 * smoothstep(3000.0, 9000.0, body.getTemp()));
 }
 
 void BodyRenderer::addRemnant(const CelestialBody& body)
 {
-	const Place place = placeOf(body);
+	const ShapeBatch::Place place = placeOf(body);
 	const double radius = drawnRadius(body);
-
-	if (body.getType() == BLACKHOLE)
-	{
-		add(DISC, place, radius + std::max(2.0, 1.2 * pixel), sf::Color::White);
-		add(DISC, place, radius, sf::Color(20, 20, 20));
-		return;
-	}
 
 	sf::Color shine(200, 200, 220), color(160, 200, 255);
 	if (body.getType() == WHITEDWARF)
@@ -382,12 +219,12 @@ void BodyRenderer::addRemnant(const CelestialBody& body)
 	else if (body.getSubType() == MAGNETAR)
 		shine = color = sf::Color(200, 160, 255);
 
-	addShine(place, body.getTemp(), radius, shine);
+	shapes.addShine(place, body.getTemp(), radius, shine);
 	if (body.getType() == NEUTRONSTAR && body.getSubType() == PULSAR)
 		addPulsarBeams(body);
 	if (body.isMagnetar())
 		addMagnetarGlow(body);
-	addHotDisc(place, radius, color, 0.75);
+	shapes.addHotDisc(place, radius, color, 0.75);
 }
 
 void BodyRenderer::addPulsarBeams(const CelestialBody& body)
@@ -402,19 +239,19 @@ void BodyRenderer::addPulsarBeams(const CelestialBody& body)
 		{
 			return center + sf::Vector2f(static_cast<float>(std::cos(angle + side) * length), static_cast<float>(std::sin(angle + side) * length));
 		};
-		addPlain({ center, end(-PULSAR_BEAM_WIDTH), end(PULSAR_BEAM_WIDTH), center }, { bright, dark, dark, bright });
+		shapes.addPlain({ center, end(-PULSAR_BEAM_WIDTH), end(PULSAR_BEAM_WIDTH), center }, { bright, dark, dark, bright });
 	}
 }
 
 void BodyRenderer::addMagnetarGlow(const CelestialBody& body)
 {
-	const Place place = placeOf(body);
+	const ShapeBatch::Place place = placeOf(body);
 	const double pulse = 0.7 + 0.3 * std::sin(body.getAge() * MAGNETAR_PULSE_SPEED);
 	const double radius = drawnRadius(body);
-	add(GLOW, place, radius * 24.0 * MAGNETAR_GLOW_SIZE_MULT, sf::Color(120, 60, 255, static_cast<sf::Uint8>(45 * pulse)));
-	add(GLOW, place, radius * 11.0 * MAGNETAR_GLOW_SIZE_MULT, sf::Color(160, 80, 255, static_cast<sf::Uint8>(100 * pulse)));
-	add(GLOW, place, radius * 5.0, sf::Color(200, 140, 255, static_cast<sf::Uint8>(180 * pulse)));
-	add(GLOW, place, radius * 2.2, sf::Color(220, 180, 255, static_cast<sf::Uint8>(250 * pulse)));
+	shapes.add(ShapeBatch::GLOW, place, radius * 24.0 * MAGNETAR_GLOW_SIZE_MULT, sf::Color(120, 60, 255, static_cast<sf::Uint8>(45 * pulse)));
+	shapes.add(ShapeBatch::GLOW, place, radius * 11.0 * MAGNETAR_GLOW_SIZE_MULT, sf::Color(160, 80, 255, static_cast<sf::Uint8>(100 * pulse)));
+	shapes.add(ShapeBatch::GLOW, place, radius * 5.0, sf::Color(200, 140, 255, static_cast<sf::Uint8>(180 * pulse)));
+	shapes.add(ShapeBatch::GLOW, place, radius * 2.2, sf::Color(220, 180, 255, static_cast<sf::Uint8>(250 * pulse)));
 }
 
 void BodyRenderer::addIndustry(const CelestialBody& body)
@@ -429,7 +266,7 @@ void BodyRenderer::addIndustry(const CelestialBody& body)
 	for (int i = 0; i < count; ++i)
 	{
 		const uint64_t index = 555000ULL + i * 3ULL;
-		addSquare(spots.position(body, index, 0.85), half, half, 0.0f,
+		shapes.addSquare(spots.position(body, index, 0.85), half, half, 0.0f,
 			sf::Color(138, 140, 146, static_cast<sf::Uint8>(95 + spots.number(index + 2) * 45)));
 	}
 }
@@ -446,7 +283,7 @@ void BodyRenderer::addCityLights(const CelestialBody& body)
 	for (int i = 0; i < count; ++i)
 	{
 		const uint64_t index = i * 3ULL;
-		addSquare(spots.position(body, index, 0.82), half, half, 0.0f, tribal ? sf::Color(240, 220, 180, 150)
+		shapes.addSquare(spots.position(body, index, 0.82), half, half, 0.0f, tribal ? sf::Color(240, 220, 180, 150)
 			: sf::Color(255, 222, 168, static_cast<sf::Uint8>(200 + spots.number(index + 2) * 55)));
 	}
 }
@@ -469,14 +306,24 @@ void BodyRenderer::addStations(const CelestialBody& body)
 		const sf::Vector2f position = body.getPosition()
 			+ sf::Vector2f(static_cast<float>(std::cos(angle) * orbit), static_cast<float>(std::sin(angle) * orbit * 0.82));
 		const float half = std::max(static_cast<float>(body.getRadius() * 0.07 * (0.8 + 0.3 * size)), 0.8f);
-		addSquare(position, half * 3.5f, half * 0.65f, static_cast<float>(angle + PI / 2), sf::Color(95, 115, 155, 220)); // solar panels
-		add(DISC, { position }, half, sf::Color(178, 183, 192, 235));
+		shapes.addSquare(position, half * 3.5f, half * 0.65f, static_cast<float>(angle + PI / 2), sf::Color(95, 115, 155, 220)); // solar panels
+		shapes.add(ShapeBatch::DISC, { position }, half, sf::Color(178, 183, 192, 235));
 	}
+}
+
+// Matter that falls in is seen as a faint disc around the hole.
+void BodyRenderer::addInflow(const CelestialBody& hole, double amount)
+{
+	const auto known = inflow.find(hole.getId());
+	const double before = known == inflow.end() ? 0.0 : known->second;
+	const double shown = before + 0.04 * (std::clamp(amount, 0.0, 1.0) - before); // comes and goes in about a second
+	nextInflow[hole.getId()] = shown;
+	shapes.add(ShapeBatch::INFLOW, { hole.getPosition() }, 4.0 * drawnRadius(hole), withAlpha(heat_color(2400.0), 160.0 * shown));
 }
 
 void BodyRenderer::draw(sf::RenderTarget& target, const std::vector<CelestialBody>& bodies)
 {
-	begin(target);
+	shapes.begin(target);
 	findLights(bodies);
 	for (const auto& body : bodies)
 	{
@@ -491,18 +338,52 @@ void BodyRenderer::draw(sf::RenderTarget& target, const std::vector<CelestialBod
 		case STAR:
 			addStar(body);
 			break;
+		case BLACKHOLE:
+			break; // drawBlackHoles
 		default:
 			addRemnant(body);
 		}
 	}
-	end(target);
+	shapes.end(target);
 }
 
-void BodyRenderer::drawBlackHoleDiscs(sf::RenderTarget& target, const std::vector<CelestialBody>& bodies)
+void BodyRenderer::drawBlackHoles(sf::RenderTarget& target, const std::vector<CelestialBody>& bodies, const std::function<double(const CelestialBody&)>& fallingInto)
 {
-	begin(target);
+	shapes.begin(target);
 	for (const auto& body : bodies)
-		if (body.getType() == BLACKHOLE)
-			add(DISC, { body.getPosition() }, drawnRadius(body), sf::Color(20, 20, 20));
-	end(target);
+	{
+		if (body.getType() != BLACKHOLE)
+			continue;
+		const ShapeBatch::Place place{ body.getPosition() };
+		const double radius = drawnRadius(body);
+		const double ring = std::max(0.045 * radius, 1.2 * shapes.pixelSize());
+		addInflow(body, fallingInto(body));
+		shapes.add(ShapeBatch::DISC, place, radius + ring, sf::Color::White);
+		shapes.add(ShapeBatch::DISC, place, radius, sf::Color(20, 20, 20));
+	}
+	inflow = std::move(nextInflow);
+	nextInflow.clear();
+	shapes.end(target);
+}
+
+std::vector<BloomEffect::Lens> BodyRenderer::findLenses(const std::vector<CelestialBody>& bodies, const sf::View& view, sf::Vector2u windowSize) const
+{
+	std::vector<BloomEffect::Lens> lenses;
+	const float scale = windowSize.x / view.getSize().x;
+	const sf::Vector2f middle = sf::Vector2f(windowSize) / 2.0f;
+	for (const auto& body : bodies)
+	{
+		if (body.getType() != BLACKHOLE)
+			continue;
+		const float radius = static_cast<float>(body.getRadius()) * scale;
+		const sf::Vector2f offset = (body.getPosition() - view.getCenter()) * scale;
+		const float reach = BloomEffect::LENS_REACH * radius;
+		if (radius > 1.0f && std::abs(offset.x) < middle.x + reach && std::abs(offset.y) < middle.y + reach)
+			lenses.push_back({ middle + offset, radius });
+	}
+	// The largest ones matter most.
+	std::sort(lenses.begin(), lenses.end(), [](const auto& a, const auto& b) { return a.radius > b.radius; });
+	if (lenses.size() > BloomEffect::MAX_LENSES)
+		lenses.resize(BloomEffect::MAX_LENSES);
+	return lenses;
 }

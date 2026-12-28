@@ -91,7 +91,6 @@ private:
 	std::unique_ptr<IParticleContainer> particles;
 	std::vector<Explosion> explosions;
 	std::vector<StarshineFade> starshine_fades;
-	std::vector<Trail> trail;
 	std::vector<Missile> missiles;
 	Bound bound;
 	
@@ -219,7 +218,8 @@ private:
 	bool suppress_option_save{ false };
 
 	BloomEffect bloom;
-	BodyRenderer body_renderer;
+	ShapeBatch shapes;
+	BodyRenderer body_renderer{ shapes };
 
 	ClickAndDragHandler click_and_drag_handler;
 	ObjectTracker object_tracker;
@@ -254,9 +254,6 @@ public:
 	int addPlanet(Planet&& p);
 	void flushPlanets();
 	void removePlanet(const int id);
-	void removeExplosion(int ind);
-	void removeStarshineFade(int ind);
-	void removeTrail(int ind);
 	void full_reset(sf::View& view, const sf::RenderWindow & window);
 
 	std::vector<int> disintegratePlanet(Planet planet, const Planet* heavy = nullptr);	/* No reference due to addition of new planets possibly invalidating references */
@@ -281,10 +278,10 @@ public:
 	static StableSystemPlan planStableSystem(double starMassHint, int requestedPlanets, double systemRadius);
 	void generateStableSystem(double starMass, int numPlanets, double systemRadius, sf::Vector2f pos);
 	void addExplosion(sf::Vector2f p, double s, sf::Vector2f v, int l);
-	void addStarshineFade(sf::Vector2f p, sf::Vector2f v, sf::Color col, double lr_lum, double sr_lum, int l);
 	void fadeStarshine(const Planet& star);
 	void addParticle(sf::Vector2f p, sf::Vector2f v, double s, double lifespan, double initial_temp = 2000.0);
-	void addTrail(sf::Vector2f p, int l);
+	void updateEffects();
+	double matterFallingInto(const Planet& hole) const;
 	bool launchColonyShip(Planet& source);
 	void updateColonyShips();
 	void drawColonyShips(sf::RenderTarget& window);

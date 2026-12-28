@@ -2,6 +2,8 @@
 #include "src/CONSTANTS.h"
 #include "src/HeatSim.h"
 #include "src/roche_limit.h"
+#include "src/Effect.h"
+#include "src/ribbon.h"
 #include "src/physics_utils.h"
 #include "src/rng.h"
 #include "src/sim_objects/celestial_body.h"
@@ -418,6 +420,45 @@ static void partnerDoesNotFlicker()
 	check(partner.get() == -1, "nothing left");
 }
 
+static void onlyFallingMatterHits()
+{
+	const double gm = G * 4000, radius = 18, distance = 80;
+	const auto circling = static_cast<float>(std::sqrt(gm / distance)), escaping = 1.5f * circling;
+	const sf::Vector2f place(80, 0);
+	check(!willHit(place, { 0, circling }, gm, radius), "a circle never hits");
+	check(willHit(place, { 0, 0 }, gm, radius), "at rest it falls straight in");
+	check(willHit(place, { 0, 0.3f * circling }, gm, radius), "a narrow orbit hits");
+	check(!willHit(place, { escaping, 0 }, gm, radius), "leaving for good");
+	check(willHit(place, { -escaping, 0 }, gm, radius), "straight at it");
+	check(!willHit(place, { -escaping, escaping }, gm, radius), "passing by");
+	check(willHit({ 10, 0 }, { 9, 9 }, gm, radius), "already there");
+}
+
+static void effectsAgeWithTheSimulation()
+{
+	Explosion explosion{ { { 0, 0 }, { 2, 0 }, 3 }, 10.0 };
+	for (int i = 0; i < 3; ++i)
+	{
+		check(!explosion.isOver(), "an explosion lasts its lifetime");
+		explosion.update(0.5f);
+	}
+	check(explosion.isOver(), "and not longer");
+	near(explosion.position.x, 3.0, 1e-6, "it moves with what exploded");
+}
+
+static void ribbonsHaveEvenWidth()
+{
+	const std::vector<sf::Vector2f> line = { { 0, 0 }, { 10, 0 }, { 10, 0 }, { 20, 0 }, { 30, 0 } }; // one point twice
+	sf::VertexArray strip(sf::TriangleStrip);
+	const auto add = [&] { appendRibbon(strip, line.size(), 1.5f, [&](std::size_t i) { return line[i]; }, [](std::size_t) { return sf::Color::White; }); };
+	add();
+	check(strip.getVertexCount() == 2 * line.size(), "two corners for each point");
+	for (std::size_t i = 0; i < strip.getVertexCount(); i += 2)
+		near(std::hypot(strip[i].position.x - strip[i + 1].position.x, strip[i].position.y - strip[i + 1].position.y), 3.0, 1e-5, "width of a ribbon");
+	add();
+	check(strip.getVertexCount() == 4 * line.size() + 2, "a second ribbon in the same strip");
+}
+
 static void heatColorsAreBlackbodyColors()
 {
 	// The colours of stars since v1.4.
@@ -526,6 +567,9 @@ static void orbitPathGoesThroughTheBody()
 int main()
 {
 	heatColorsAreBlackbodyColors();
+	onlyFallingMatterHits();
+	effectsAgeWithTheSimulation();
+	ribbonsHaveEvenWidth();
 	typesFollowMass();
 	radiusGrowsWithMassWithinType();
 	rocheLimits();

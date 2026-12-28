@@ -105,3 +105,19 @@ inline bool segmentIntersectsCircle(sf::Vector2f start, sf::Vector2f end, sf::Ve
 }
 
 }
+
+// Whether something moving freely around a mass will come closer to it than reach.
+// position and velocity are relative to the mass; gm = G * mass.
+inline bool willHit(sf::Vector2f position, sf::Vector2f velocity, double gm, double reach)
+{
+	const double distance = std::hypot(position.x, position.y);
+	if (distance <= reach)
+		return true;
+	const double turning = static_cast<double>(position.x) * velocity.y - static_cast<double>(position.y) * velocity.x;
+	const double energy = 0.5 * (static_cast<double>(velocity.x) * velocity.x + static_cast<double>(velocity.y) * velocity.y) - gm / distance;
+	const bool inwards = position.x * velocity.x + position.y * velocity.y < 0.0f;
+	if (!inwards && energy >= 0.0)
+		return false; // leaves for good
+	const double eccentricity = std::sqrt(std::max(0.0, 1.0 + 2.0 * energy * turning * turning / (gm * gm)));
+	return turning * turning / (gm * (1.0 + eccentricity)) < reach;
+}

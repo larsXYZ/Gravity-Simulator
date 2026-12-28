@@ -41,8 +41,9 @@ def measure(sim, path, bodies, particles):
     metrics = sim.metrics()
     if metrics["bodies"] != bodies or metrics["particles"] < 0.8 * particles:
         raise SimError(f"scene changed: {metrics['bodies']} bodies, {metrics['particles']} particles left")
-    steps = min(2000, max(5, round(150 / max(metrics["update_ms"], 0.01))))  # about 0.15 s
-    sim.step(steps)
+    # The same number for every build, or they would be compared in different states.
+    # The first bodies collide after about 1,000.
+    sim.step(20 if bodies * particles > 1e6 else 300)
     update = sim.metrics()["update_ms"]
     draw = statistics.median(sim.metrics()["draw_ms"] for _ in range(9))
     sim.reset()

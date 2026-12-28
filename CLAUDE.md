@@ -245,6 +245,10 @@ Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()
 ### Drawing bodies
 
 - `src/body_renderer.h/.cpp` + `resources/shaders/body.frag` draw all bodies in one batch of squares and only read the simulation. `CelestialBody` holds no graphics. New per-body looks go there; `Place` carries the tidal stretch.
+- `ShapeBatch` (`src/shape_batch.h`) collects discs, glows and rings for one draw call; bodies and effects share it.
+- Explosions and fading stars (`src/Effect.h`) age once per `update()`, not per drawn frame. All flashes together are limited to a quarter of the screen brightness.
+- Black holes are drawn last. `bloom_combine.frag` bends the picture around them (up to 6 radii, also with bloom off); layers drawn on the window are not bent. Their disc shows only while dust or a small body is on a path into the hole (`Space::matterFallingInto`).
+- Trails (`TrailsLayer`) are ribbons of a fixed width in pixels (`src/ribbon.h`). The body in Object Info also has a cyan one of its last 1,200 updates, whether the layer is on or not; a new selection starts a new one.
 - Light comes from the strongest hot body (`nightStrength`); worlds change to their heat colour between 450 and 1,100 K (`heated_color` in `HeatSim`, shared with dust and stars).
 - `BloomEffect`: the sum of scene and glow may be brighter than white; `bloom_combine.frag` compresses it and keeps the colour. Bodies have smooth edges from the shader, everything else from 4x antialiasing.
 - `Sim(shaders=False)` (`--test --no-shaders`) runs the game as on a PC without shaders: plain discs, no bloom.

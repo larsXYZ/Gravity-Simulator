@@ -1,5 +1,5 @@
-// Everything BodyRenderer draws. gl_TexCoord is the place on the body (radius 1,
-// the light comes from +x), with 16 * kind added to x. Kinds: BodyRenderer::Kind.
+// Everything in a ShapeBatch. gl_TexCoord is the place on the shape (radius 1,
+// the light comes from +x), with 16 * kind added to x. Kinds: ShapeBatch::Kind.
 
 float noise()
 {
@@ -37,6 +37,19 @@ void main()
     {
         float inside = max(0.0, 1.0 - dist * dist);
         color = vec4(mix(color.rgb, vec3(1.0), color.a * inside), edge);
+    }
+    else if (kind == 5.0) // ring: sharp outside, soft inside
+    {
+        float inside = smoothstep(0.86, 1.0, dist);
+        color.a *= edge * inside * inside;
+    }
+    else if (kind == 6.0) // matter falling into a black hole: hot at the inner edge
+    {
+        float out_ = clamp((dist - 0.25) / 0.75, 0.0, 1.0);
+        float fade = 1.0 - out_;
+        color.rgb = mix(vec3(1.0, 0.93, 0.82), color.rgb, smoothstep(0.0, 0.5, out_));
+        color.a *= smoothstep(0.0, 0.08, out_) * fade * fade;
+        color.a += noise() / 255.0 * step(0.002, color.a);
     }
     // else a plain shape
 

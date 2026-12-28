@@ -16,6 +16,8 @@ public:
 	virtual void add_particle(const sf::Vector2f& position, const sf::Vector2f& velocity, double size, double removal_time, double initial_temp, bool ice = false) = 0;
 	virtual void clear() = 0;
 	virtual size_t size() const = 0;
+	// Dust within reach of a body on a path that ends in it.
+	virtual int countFallingInto(const Planet& body, double reach) const = 0;
 	virtual std::string dumpParticles() const = 0;
 	virtual bool loadParticles(const std::string& jsonArray, std::string& err) = 0;
 };
@@ -30,6 +32,7 @@ public:
 #include <numeric>
 
 #include "legacy_particle.h"
+#include "../physics_utils.h"
 
 class DecimatedLegacyParticleContainer : public IParticleContainer
 {
@@ -255,6 +258,20 @@ public:
 			return sum + vec.size();
 			});
 		return total_size;
+	}
+
+	int countFallingInto(const Planet& body, double reach) const override
+	{
+		int count = 0;
+		for (const auto& bucket : particles)
+			for (const auto& particle : bucket)
+			{
+				const sf::Vector2f offset = particle.get_position() - body.getPosition();
+				if (offset.x * offset.x + offset.y * offset.y < reach * reach
+					&& willHit(offset, particle.get_velocity() - body.getVelocity(), G * body.getMass(), body.getRadius()))
+					++count;
+			}
+		return count;
 	}
 
 	std::string dumpParticles() const override
