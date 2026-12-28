@@ -4,7 +4,7 @@ Clicks only ever land on the game or on a small cover window owned by this scrip
 """
 import ctypes, ctypes.wintypes as wt, math, os, subprocess, sys, tempfile, time, tkinter as tk
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "trailer"))
 import director as d
 
 EXE = d.ROOT / (sys.argv[1] if len(sys.argv) > 1 else "build_x64/bin/Release") / "Gravity-Simulator.exe"

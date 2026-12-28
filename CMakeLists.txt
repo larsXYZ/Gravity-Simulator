@@ -18,23 +18,15 @@ set(TGUI_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/TGUI/Include)
 set(SFML_DIR ${CMAKE_CURRENT_SOURCE_DIR}/SFML/)
 
 set(TGUI_BACKEND "SFML_GRAPHICS")
-file(GLOB_RECURSE SOURCE "src/*")
-list(FILTER SOURCE EXCLUDE REGEX "src/benchmark.cpp$")
-list(FILTER SOURCE EXCLUDE REGEX "src/debug_heat.cpp$")
+# Everything except main.cpp is compiled once into a library that the game and
+# the unit tests share.
+file(GLOB_RECURSE CORE_SOURCE CONFIGURE_DEPENDS "src/*.cpp" "src/*.h")
+list(FILTER CORE_SOURCE EXCLUDE REGEX "src/main\\.cpp$")
 
 find_package(OpenMP)
 
-# Define source for Benchmark
-file(GLOB_RECURSE BENCHMARK_SOURCE "src/*")
-list(FILTER BENCHMARK_SOURCE EXCLUDE REGEX "src/main.cpp$")
-list(FILTER BENCHMARK_SOURCE EXCLUDE REGEX "src/debug_heat.cpp$")
-
-# Define source for HeatDebug
-file(GLOB_RECURSE HEATDEBUG_SOURCE "src/*")
-list(FILTER HEATDEBUG_SOURCE EXCLUDE REGEX "src/main.cpp$")
-list(FILTER HEATDEBUG_SOURCE EXCLUDE REGEX "src/benchmark.cpp$")
-
 if(MSVC)
+    add_compile_options(/MP)      # Compile files in parallel (also SFML and TGUI)
     add_compile_options($<$<CONFIG:Debug>:/ZI>)
     add_link_options($<$<CONFIG:Debug>:/INCREMENTAL>)
 
@@ -69,75 +61,36 @@ add_subdirectory(TGUI)
 
 include_directories(${CMAKE_CURRENT_SOURCE_DIR} ${SFML_INCLUDE_DIR} ${TGUI_INCLUDE_DIR})
 
+add_library(GravityCore STATIC ${CORE_SOURCE})
+target_precompile_headers(GravityCore PRIVATE
+    <SFML/Graphics.hpp> <SFML/Network.hpp> <TGUI/TGUI.hpp> <TGUI/Backend/SFML-Graphics.hpp>
+    <algorithm> <cmath> <map> <memory> <random> <sstream> <string> <unordered_map> <vector>)
+target_link_libraries(GravityCore PUBLIC sfml-graphics
+					sfml-window
+					sfml-system
+					sfml-audio
+					sfml-network
+					tgui
+					${SFML_DEPENDENCIES})
+if(OpenMP_CXX_FOUND)
+    target_link_libraries(GravityCore PUBLIC OpenMP::OpenMP_CXX)
+endif()
+
 # Add executable with conditional subsystem
-add_executable(Gravity-Simulator ${SOURCE} ${CMAKE_SOURCE_DIR}/resources/resources.rc)
+add_executable(Gravity-Simulator src/main.cpp ${CMAKE_SOURCE_DIR}/resources/resources.rc)
+target_link_libraries(Gravity-Simulator GravityCore)
 
 set_target_properties(Gravity-Simulator PROPERTIES LINK_FLAGS_DEBUG "/DEBUG /SUBSYSTEM:CONSOLE")
 set_target_properties(Gravity-Simulator PROPERTIES LINK_FLAGS_RELEASE "/SUBSYSTEM:WINDOWS")
 set_target_properties(Gravity-Simulator PROPERTIES LINK_FLAGS_RELWITHDEBINFO "/DEBUG /SUBSYSTEM:WINDOWS")
 set_target_properties(Gravity-Simulator PROPERTIES LINK_FLAGS_MINSIZEREL "/SUBSYSTEM:WINDOWS")
 
-target_link_libraries(Gravity-Simulator sfml-graphics
-					sfml-window
-					sfml-system
-					sfml-audio
-					sfml-network
-					tgui
-					${SFML_DEPENDENCIES})
-
-if(OpenMP_CXX_FOUND)
-    target_link_libraries(Gravity-Simulator OpenMP::OpenMP_CXX)
-endif()
-
-# Benchmark executable
-add_executable(Benchmark ${BENCHMARK_SOURCE})
-target_link_libraries(Benchmark sfml-graphics
-					sfml-window
-					sfml-system
-					sfml-audio
-					sfml-network
-					tgui
-					${SFML_DEPENDENCIES})
-
-if(OpenMP_CXX_FOUND)
-    target_link_libraries(Benchmark OpenMP::OpenMP_CXX)
-endif()
-
-set_target_properties(Benchmark PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-
-# HeatDebug executable
-add_executable(HeatDebug ${HEATDEBUG_SOURCE})
-target_link_libraries(HeatDebug sfml-graphics
-					sfml-window
-					sfml-system
-					sfml-audio
-					sfml-network
-					tgui
-					${SFML_DEPENDENCIES})
-if(OpenMP_CXX_FOUND)
-    target_link_libraries(HeatDebug OpenMP::OpenMP_CXX)
-endif()
-set_target_properties(HeatDebug PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-
-add_custom_command(TARGET Benchmark POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-    ${CMAKE_BINARY_DIR}/SFML/lib/$<CONFIG> $<TARGET_FILE_DIR:Benchmark>
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-    ${CMAKE_BINARY_DIR}/TGUI/lib/$<CONFIG> $<TARGET_FILE_DIR:Benchmark>
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-    ${CMAKE_SOURCE_DIR}/resources $<TARGET_FILE_DIR:Benchmark>/resources
-    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/resources/sansation.ttf $<TARGET_FILE_DIR:Benchmark>/sansation.ttf
-)
-
-add_custom_command(TARGET HeatDebug POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-    ${CMAKE_BINARY_DIR}/SFML/lib/$<CONFIG> $<TARGET_FILE_DIR:HeatDebug>
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-    ${CMAKE_BINARY_DIR}/TGUI/lib/$<CONFIG> $<TARGET_FILE_DIR:HeatDebug>
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-    ${CMAKE_SOURCE_DIR}/resources $<TARGET_FILE_DIR:HeatDebug>/resources
-    COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_SOURCE_DIR}/resources/sansation.ttf $<TARGET_FILE_DIR:HeatDebug>/sansation.ttf
-)
+# Built on request only (--target UnitTests), so it does not slow down the game
+# build or the installers.
+add_executable(UnitTests EXCLUDE_FROM_ALL tests/unit/unit_tests.cpp)
+target_link_libraries(UnitTests GravityCore)
+set_target_properties(UnitTests PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+add_dependencies(UnitTests Gravity-Simulator) # its build copies the DLLs both need
 
 # Set the output directory for binaries
 set_target_properties(Gravity-Simulator  PROPERTIES

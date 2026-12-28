@@ -1,5 +1,6 @@
 #pragma once
 
+#include <deque>
 #include <vector>
 #include <random>
 #include <string>
@@ -58,6 +59,15 @@ private:
 	// Incremented whenever the whole simulation state is replaced (reset/load)
 	// so visualization layers can discard stale per-body history.
 	int sim_epoch{0};
+
+	// Simulation history for tests and tools (UDP HISTORY), oldest first.
+	struct SimEvent { int iteration; double time; const char* kind; int id; const char* type; double mass; int otherId; };
+	std::deque<SimEvent> sim_events;
+	void recordEvent(const char* kind, const Planet& body, int otherId = -1);
+
+	// Real time spent, for UDP METRICS.
+	double update_ms{ 0.0 };
+	double draw_ms{ 0.0 };
 
 	struct LifeEvent { std::string text; sf::Color color; int frames{0}; int target_id{-1}; };
 	struct LifeSnapshot { int level{0}; int maxLevel{0}; std::string planetName; std::string civName; };
@@ -240,6 +250,10 @@ public:
 	bool saveStateToFile(const std::string& path, const sf::View* view) const;
 	bool loadStateFromFile(const std::string& path, sf::View* view, std::string& err);
 	std::string lifeEventsText() const;
+	// Readouts for tests and tools, as JSON (inspect.cpp).
+	std::string metricsJson() const;
+	std::string objectJson(const Planet& p) const;
+	std::string historyJson(int sinceIteration) const;
 	void runSim(sf::Vector2i window_size, bool fullscreen, int udp_port = 0);
 	void drawPlanets(sf::RenderTarget &window);
 	void drawBlackHoleDiscs(sf::RenderTarget &window);

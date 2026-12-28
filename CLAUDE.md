@@ -2,60 +2,81 @@
 
 ## Workflow Preferences
 
-- Do NOT use subagents (Agent tool) — they are too slow. Use direct tool calls (Read, Grep, Glob, Bash) instead.
+- Use subagents (Agent tool) for feature work that splits into independent tasks from `todo/`, running side by side. How: `todo/README.md`. Give each its own build folder (`python tests/run.py --build --build-dir build_<task>`) and files that no other agent edits. The main agent reviews, runs the full tests and commits; subagents do not commit.
+- For searching, reading and small edits, direct tool calls are faster than a subagent.
+- Work is managed in `todo/`: one file per task, state on `todo/workboard.txt`. Update both when starting and finishing a task, and tick its "Done when" list only for things you have checked.
+
+## The loop
+
+```bash
+python tests/run.py --build              # build Debug and run all tests
+python tests/run.py --build physics udp  # only some test files
+```
+
+- Tests run on this PC only: do not add GitHub Actions.
+- Every bug fix gets a test that fails without the fix. Every feature gets a test, and a picture if it is visible.
+- Tests run in hidden games and never touch the user's own game, settings, mouse or screen. **Never `taskkill` by name**: that closes the user's game and those of other agents.
 
 ## Build
 
 ```bash
-cd D:/Projects/Gravity-Simulator && cmake --build build --config Debug --target Gravity-Simulator
+cmake --build build --config Debug --target Gravity-Simulator -- -m
 ```
 
-## Testing with UDP Server
+- A new build folder needs `cmake -S . -B build` first and about 2.5 minutes. Edits take 10-20 s. Do not configure two build folders at the same time (TGUI writes a file into its source folder).
+- `src/` is compiled once as the library `GravityCore`, used by the game and `UnitTests` (built only when named with `--target`).
+- Release: `--config Release` (the user's Visual Studio may have `build_x64` open). Installers: `make_installer.bat x64` and `Win32`.
 
-### Launch
+## Driving the game from a script
 
-```bash
-cd D:/Projects/Gravity-Simulator/build/bin/Debug && ./Gravity-Simulator.exe --skip-launcher --windowed --udp-server 5555
-```
-
-Run as a background task. Wait ~3 seconds before sending commands.
-
-### Send UDP commands (Python)
+`tests/sim.py` starts a hidden game (`--test`) and drives it over UDP. Write a short script and run it from the repository root:
 
 ```python
-import socket
+import sys; sys.path.insert(0, "tests")
+from sim import Sim
 
-def cmd(c, host="127.0.0.1", port=5555, timeout=2.0):
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    s.settimeout(timeout)
-    s.sendto(c.encode(), (host, port))
-    try:
-        r = s.recvfrom(4096)[0].decode()
-    except socket.timeout:
-        r = "TIMEOUT"
-    s.close()
-    return r
+with Sim() as sim:                       # paused; Sim(width=1920, height=1080, seed=7)
+    sim.reset()                          # empty space, timestep 1, no fuel burn
+    star = sim.add(0, 0, 0, 0, 1000, "STAR")
+    planet = sim.add_orbiting(star, 300, 5)
+    sim.cmd("CAM TO 0 0 900 0")
+    sim.step(5000)                       # or sim.play(5000) so trails are drawn
+    print(sim.metrics(), sim.object(planet), sim.history(), sim.errors())
+    sim.shot("shot.png", labels=True)    # one picture, with body ids
+    sim.sheet("sheet.png", steps=500)    # nine pictures over time in one image
 ```
 
-### Take a screenshot
+Then view the image with the Read tool. Also: `sim.load(path)`, `sim.step_until(condition, limit)`, `sim.batch([...])`, `sim.objects()`, `sim.dump()`.
 
-```bash
-python D:/Projects/Gravity-Simulator/.claude/screenshot.py
-```
+`--test`: hidden window, temporary settings folder, starts paused, free port (written to `--port-file PATH`), no error dialogs, closes when its script ends (`--owner PID`) or after `--idle-timeout` seconds (600) without a command.
 
-Then read the output path with the Read tool to view the image.
+To show the user a running game instead: `Gravity-Simulator.exe --skip-launcher --windowed --udp-server 5555` with a separate `APPDATA` if settings are changed.
 
-### Cleanup
+## Tests
 
-```bash
-taskkill //F //IM Gravity-Simulator.exe
-```
+| Where | What |
+|---|---|
+| `tests/unit/unit_tests.cpp` | Pure rules, no window |
+| `tests/test_physics.py` | Conservation laws, orbits, collisions, Roche limit |
+| `tests/test_scenarios.py` | Star deaths, magnetars, colony ships |
+| `tests/test_saved_scenes.py` | Every scene file loads and runs |
+| `tests/test_repeatable.py` | Same seed gives the same result, on any number of threads |
+| `tests/test_udp.py` | Commands, save files, leaving the user alone |
+| `tests/test_pictures.py` | `SHOT` and what is drawn |
+| `tests/benchmark.py` | Update and draw times on a Release build; `--compare OLD.exe` against another build. Run by hand after changes to the main loop, particles or drawing |
+| `tests/manual/` | `camera.py` (opens a window) and `focus.py` (takes over the mouse): run these only when the user is not using the PC |
 
 ## UDP Command Reference
 
 | Command | Syntax | Response |
 |---------|--------|----------|
 | PING | `PING` | `PONG` |
+| METRICS | `METRICS` | JSON: iteration, time, bodies, particles, mass, momentum, energy, invalid_bodies, fps, update_ms, draw_ms |
+| OBJECT | `OBJECT <id>` | JSON with everything about one body |
+| HISTORY | `HISTORY [since_iteration]` | JSON list of `COLLISION`, `BREAKUP`, `STAR_DEATH`, `WHITE_DWARF_COLLAPSE` since the last reset/load (max 5000) |
+| ERRORS | `ERRORS` | warnings and errors shown in Diagnostics, or `NONE` |
+| SHOT | `SHOT <path>` | saves the drawn window as an image, `OK <w> <h> <path>`; also works when hidden or covered |
+| QUIT | `QUIT` | `OK` — closes the game |
 | ADD | `ADD <x> <y> <xv> <yv> <mass> [TYPE]` | `OK <id>` |
 | REMOVE | `REMOVE <id>` | `OK` / `ERR not found` |
 | PAUSE | `PAUSE` | `OK` |
@@ -77,6 +98,8 @@ taskkill //F //IM Gravity-Simulator.exe
 | SET | `SET <key> <value>` | `OK` |
 | GET | `GET <key>` | `<value>` |
 
+Several commands can go in one packet, one per line; the replies come back in one packet, one per line. `SHOT` must be the last. A reply too long for one packet arrives as `FILE <bytes> <path>`. `STEP` does not draw, so trails need many small steps (`sim.play`).
+
 ### CAM smooth camera
 
 Implemented in `src/camera_director.h/.cpp`. Moves run on real time, so they are independent of the timestep and also work while paused. `width` is the visible width in world units (smaller = closer).
@@ -91,7 +114,7 @@ Implemented in `src/camera_director.h/.cpp`. Moves run on real time, so they are
 | `CAM ANCHOR <fx> <fy>` | screen position (0..1) where the target of later moves sits, e.g. `0.618 0.5`; default `0.5 0.5` |
 | `CAM STOP` | stop moving/following where it is |
 
-`seconds` defaults to 2, `0` cuts. `ease`: `SMOOTH` (default, soft start and stop), `LINEAR`, `IN`, `OUT`. A new move replaces the running one from the current view, but `ZOOM` during a pan/follow and `PAN` during a zoom run side by side. Dragging or wheel zooming, `RESET`, `LOAD` and the Follow tool cancel a move; `RESET` also resets the anchor. Poll `CAM` until it is no longer `moving` to chain moves. Test: `python trailer2/test_camera.py`.
+`seconds` defaults to 2, `0` cuts. `ease`: `SMOOTH` (default, soft start and stop), `LINEAR`, `IN`, `OUT`. A new move replaces the running one from the current view, but `ZOOM` during a pan/follow and `PAN` during a zoom run side by side. Dragging or wheel zooming, `RESET`, `LOAD` and the Follow tool cancel a move; `RESET` also resets the anchor. Poll `CAM` until it is no longer `moving` to chain moves. Test: `python tests/manual/camera.py`.
 
 ### ADD type override
 
@@ -161,10 +184,11 @@ Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()
 
 ### Input focus
 
-`src/input.h/.cpp`: use `input::isMouseDown` / `input::isKeyDown` instead of `sf::Mouse::isButtonPressed` / `sf::Keyboard::isKeyPressed`, which report the whole desktop. While the game is not focused everything reads as released, a drag in progress is cancelled, and the click that focuses the window is not a tool click. Scripts sending real clicks/keys must focus the game first. Test: `python trailer2/test_focus.py`.
+`src/input.h/.cpp`: use `input::isMouseDown` / `input::isKeyDown` instead of `sf::Mouse::isButtonPressed` / `sf::Keyboard::isKeyPressed`, which report the whole desktop. While the game is not focused everything reads as released, a drag in progress is cancelled, and the click that focuses the window is not a tool click. Scripts sending real clicks/keys must focus the game first. Test: `python tests/manual/focus.py`.
 
 ## Tips
 
-- Always `RESET` before spawning test objects to start clean
+- Always `RESET` before spawning test objects to start clean (`sim.reset()`)
+- New bodies appear in `LIST`/`OBJECT` from the next frame or step
 - After RESET, IDs continue incrementing (they don't reset to 0)
 - `SET fuel_burn 0` prevents stars from consuming fuel during tests

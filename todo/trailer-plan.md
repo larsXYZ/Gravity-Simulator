@@ -1,6 +1,6 @@
 # Gravity Simulator v1.4 — Release Trailer Plan
 
-Status: **B-ROLL CAPTURED — full raw 1920x1080@60 b-roll ready in `trailer/captures/broll/` (28 final takes, round-3 feedback applied); edit/export next** (2026-12-27, branch `feature/v1.4-release`).
+Status: **DONE** - v1.4.0 was published on 2026-12-27. Old `trailer/` files named here are now in `trailer/archive/`.
 Review deck (round 2): `trailer/storyboard/Gravity-Simulator-v1.4-storyboard-round2.pptx` (+ `.pdf`; built by
 `trailer/make_storyboard_r2.py`). B-roll manifest/status: `trailer/captures/broll/manifest.md` + `STATUS.md`.
 Round-3 user feedback applied during capture: slower timesteps/pace, new Options Menu layer-settings GUI take

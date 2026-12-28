@@ -1,5 +1,20 @@
 # Performance Optimizations
 
+Status: **PLANNED** ideas, not scheduled. Measure with `python tests/benchmark.py`, and with `--compare` before and after a change. File and class names below are from March 2026 and may have moved.
+
+Measured 2026-12-28 (Release, v1.5 foundation, 1280x720, everything in view), milliseconds. 60 fps leaves 16.7 for both together.
+
+| Bodies | Dust | Update | Draw |
+|---|---|---|---|
+| 100 | 0 | 0.4 | 10 |
+| 100 | 5000 | 5 | 11 |
+| 500 | 0 | 2.6 | 31 |
+| 500 | 5000 | 26 | 30 |
+| 1000 | 0 | 6.7 | 62 |
+| 1000 | 5000 | 52 | 59 |
+
+So drawing many bodies, and dust against many bodies, cost far more than gravity between bodies. The test bodies are gas giants, which are among the more expensive to draw.
+
 ## Completed
 
 ### Static RNG (thread_local static generators)
@@ -36,7 +51,7 @@ Particle-planet interactions (`particle_container.h`) check every particle again
 
 Prim's MST algorithm in `space.cpp` runs every frame when life rendering is enabled. Cache the result and only recalculate when the colony set changes.
 
-## Benchmark Results
+## Benchmark Results (March 2026, old Benchmark program)
 
 | Planets | Baseline | After Static RNG | Speedup |
 |---------|----------|-------------------|---------|
@@ -44,4 +59,3 @@ Prim's MST algorithm in `space.cpp` runs every frame when life rendering is enab
 | 500     | 28.7 ms  | 17.1 ms           | 1.68x   |
 | 1000    | 44.5 ms  | 32.2 ms           | 1.38x   |
 
-Full reports with graphs are in `benchmark_reports/`.

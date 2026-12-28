@@ -1,8 +1,8 @@
 """Fullscreen 1920x1080@60 capture of the golden scenes (takes over mouse and keyboard).
 
-    python trailer2/capture.py                 all takes
-    python trailer2/capture.py flower menu     selected takes
-Raw lossless takes go to trailer2/captures/raw; run encode.py afterwards.
+    python trailer/capture.py                 all takes
+    python trailer/capture.py flower menu     selected takes
+Raw lossless takes go to trailer/captures/raw; run encode.py afterwards.
 """
 import ctypes, json, sys, time, traceback
 from pathlib import Path
@@ -31,7 +31,7 @@ def prepare(scene, ts, wheel=0, seed=1618):
     fg(); c("SET system_insight 0"); c("RESET"); c("SET paused 1"); c(f"SEED {seed}"); time.sleep(.25)
     if wheel: notches(wheel)
     if scene:
-        r = d.load_scenario(f"trailer2/scenes/{scene}.json", PORT)
+        r = d.load_scenario(f"trailer/scenes/{scene}.json", PORT)
         if not r.startswith("OK"): raise RuntimeError(f"{scene}: {r}")
     c(f"SET timestep {ts}"); c("SET paused 1"); d.move_to(1919, 700, steps=1); time.sleep(.5)
 

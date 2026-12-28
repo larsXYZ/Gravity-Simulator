@@ -5,6 +5,7 @@
 #include "visualization.h"
 #include "diagnostics.h"
 #include "input.h"
+#include "test_mode.h"
 #include "diagnostics_ui.h"
 #include "console.h"
 #include <memory>
@@ -49,7 +50,9 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 {
 	sf::RenderWindow window;
 
-	window.create(sf::VideoMode(window_size.x, window_size.y), "Gravity Simulator",
+	if (testmode::isEnabled())
+		window.create(testmode::createHiddenWindow(window_size.x, window_size.y));
+	else window.create(sf::VideoMode(window_size.x, window_size.y), "Gravity Simulator",
 		fullscreen ? sf::Style::Fullscreen : sf::Style::Default);
 	if (!window.isOpen())
 	{
@@ -66,7 +69,10 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	console::apply(config.show_console);
 
 	sf::View mainView;
-	window.setFramerateLimit(FRAMERATE);
+	// Test mode paces itself at the end of the loop, so commands are answered at once.
+	window.setFramerateLimit(testmode::isEnabled() ? 0 : FRAMERATE);
+	if (testmode::isEnabled())
+		config.paused = true;
 	mainView.setSize(window_size.x, window_size.y);
 	mainView.setCenter(0, 0);
 	window.setView(mainView);
@@ -113,11 +119,13 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 	// UDP command server
 	std::unique_ptr<UdpCommandServer> udpServer;
-	if (udp_port > 0)
+	if (udp_port > 0 || testmode::isEnabled())
 	{
 		udpServer = std::make_unique<UdpCommandServer>(static_cast<unsigned short>(udp_port));
 		if (!udpServer->start())
 			udpServer.reset();
+		else
+			testmode::writePort(udpServer->getPort());
 	}
 
 	sf::Event event;
@@ -125,6 +133,14 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	bool editButtonWasVisible = false;
 	while (window.isOpen())
 	{
+		const sf::Clock frameClock;
+		if (testmode::isEnabled())
+		{
+			testmode::pumpMessages();
+			if (!udpServer || testmode::isAbandoned(udpServer->secondsSinceCommand()))
+				window.close();
+		}
+
 		// Focus lost mid-drag: cancel it instead of treating it as a release.
 		if (input::update(window))
 			cancelFunction();
@@ -281,6 +297,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		if (diagnostics_ui)
 			diagnostics_ui->update(*this);
 
+		const sf::Clock drawClock;
+
 		// Draw scene to bloom render target or directly to window
 		bool useBloom = bloom.isAvailable() && config.bloom_enabled;
 		sf::RenderTarget& target = useBloom ?
@@ -364,10 +382,28 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		else if (diagnostics_ui)
 			diagnostics_ui->drawFallback(window);
 
+		if (udpServer)
+			udpServer->saveShots(window);
+		draw_ms = drawClock.getElapsedTime().asMicroseconds() / 1000.0;
+
 		window.display();
 
-		if (timestep != 0.0) 
+		if (timestep != 0.0)
+		{
+			const sf::Clock updateClock;
 			update();
+			update_ms = updateClock.getElapsedTime().asMicroseconds() / 1000.0;
+		}
+
+		if (testmode::isEnabled() && udpServer)
+		{
+			// Same pace as the game; while paused a command ends the wait early.
+			const auto left = sf::microseconds(1000000 / FRAMERATE) - frameClock.getElapsedTime();
+			if (left > sf::Time::Zero && timestep != 0.0)
+				sf::sleep(left);
+			else if (left > sf::Time::Zero)
+				udpServer->waitForCommand(std::chrono::milliseconds(left.asMilliseconds() + 1));
+		}
 
 		sf::Time time = clock.getElapsedTime();
 

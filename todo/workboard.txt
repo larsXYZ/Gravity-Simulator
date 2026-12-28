@@ -1,27 +1,38 @@
 GRAVITY SIMULATOR - WORKBOARD (local Azure DevOps-style backlog)
-Branch: feature/v1.4        Last updated: 2026-12-27
+Branch: feature/v1.5        Last updated: 2026-12-28
 States: IN_PROGRESS | READY_NEXT | PLANNED | REQUESTED | DESIGN | DONE | BLOCKED
 Each line links to a detailed PBI file in this folder.
-Order: current v1.4 polish -> trailer -> split space.cpp -> backlog.
+Order: v1.5 foundation for AI agent work -> split space.cpp -> graphics polish and player features.
 
-=== CURRENT / ACTIVE ============================================================
-[IN_PROGRESS] trailer-v14 Release trailer v1.4: scene planning locked, first-pass 1920x1080@60 footage collection + scaffolding -> trailer-plan.md
-[IN_PROGRESS] v1.4-rel    1.4 release checklist (all v1.4 code polish done; trailer capture now, then PR/installers/notes) -> release-1.4.md
+=== CURRENT / ACTIVE: v1.5 FOUNDATION ===========================================
+[IN_PROGRESS] trailer-dir   One top-level trailer folder instead of trailer + trailer2 -> trailer-folder.md
 
 === NEXT ========================================================================
-[READY_NEXT]  (none — trailer capture running; branch feature/v1.4-release pushed for PR)
+[PLANNED]     space-split   Split up space.cpp (first extraction: colony.h / colony.cpp, then UI/persistence/generation/render) -> space-split.md
+[PLANNED]     ui-control    UDP MOUSE/UI commands and interface tests -> v1.5-autonomy.md
+[PLANNED]     scenarios     Scenario menu from a bottom-right icon, incl. a recreation of the solar system -> scenario-menu.md
+[PLANNED]     lagrange      v1.5 SCOPE: Lagrange point layer, L1-L5 of the selected body and what it orbits -> lagrange-points.md
+[PLANNED]     roche         v1.5 SCOPE: Roche limit rework, tidal shedding then breakup -> roche-rework.md
+[DESIGN]      graphics      Keep the minimal look, with more polish; includes the look of hot worlds -> v1.5-graphics.md
 
-=== AFTER TRAILER ===============================================================
-[PLANNED]     space-split Split up space.cpp (first extraction: colony.h / colony.cpp, then UI/persistence/generation/render) -> space-split.md
+=== PLANNED FOR v1.6 ============================================================
+[PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped (after roche) -> heat-effects.md
 
 === BACKLOG =====================================================================
-[DESIGN]      temp-model  Holistic layered temperature model (core/surface/climate, no floor; companion to remnant-hz) -> temperature-model.md
+[PLANNED]     performance   Drawing many bodies, dust against many bodies, faster gravity -> performance.md
+[DESIGN]      temp-model    Holistic layered temperature model (core/surface/climate, no floor; companion to remnant-hz) -> temperature-model.md
 
 === DONE ========================================================================
+[DONE]        tests         Unit, physics, scenario and repeatability tests, run.py -> v1.5-tests.md
+[DONE]        fast-builds   Parallel builds, shared game library, precompiled headers -> v1.5-fast-builds.md
+[DONE]        test-bench    Hidden test mode, UDP readouts, in-game screenshots, Python client -> v1.5-test-bench.md
+[DONE]        cleanup       Old benchmark and AI tooling replaced by tests/ -> cleanup.md
+[DONE]        trailer-v14   Release trailer v1.4 (published) -> trailer-plan.md
+[DONE]        v1.4-rel      1.4 release: tag v1.4.0, installers, notes (published 2026-12-27) -> release-1.4.md
 [DONE]        magnetar-roche Magnetar 10x magnetic Roche limit + purple ring (sim/predictor/preview/Object Info) -> magnetar-roche.md
-[DONE]        object-info Object Info rework: fixed width, aligned rows, educational descriptions (no type repetition) -> object-info.md
-[DONE]        remnant-hz  Slow remnant cooling + habitable zones for white dwarfs/neutron stars/pulsars -> remnant-habitable-zones.md
-[DONE]        diagnostics In-app error/warning reporting + console toggle (in-memory only, NO log file) -> error-reporting.md
-[DONE]        sysgen      Improved "Generate system" tool (habitable world, stability, moons, asteroid belt) -> system-generation.md
-[DONE]        viz-layers  Visualization layer system (6 layers + compact indicator) -> visualization-layers.md
-[DONE]        insight     System Visualizer implemented as System Insight panel -> system-visualizer.md
+[DONE]        object-info   Object Info rework: fixed width, aligned rows, educational descriptions (no type repetition) -> object-info.md
+[DONE]        remnant-hz    Slow remnant cooling + habitable zones for white dwarfs/neutron stars/pulsars -> remnant-habitable-zones.md
+[DONE]        diagnostics   In-app error/warning reporting + console toggle (in-memory only, NO log file) -> error-reporting.md
+[DONE]        sysgen        Improved "Generate system" tool (habitable world, stability, moons, asteroid belt) -> system-generation.md
+[DONE]        viz-layers    Visualization layer system (6 layers + compact indicator) -> visualization-layers.md
+[DONE]        insight       System Visualizer implemented as System Insight panel -> system-visualizer.md

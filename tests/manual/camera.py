@@ -2,7 +2,7 @@
 import math, os, socket, subprocess, sys, tempfile, time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 EXE = ROOT / (sys.argv[1] if len(sys.argv) > 1 else "build_x64/bin/Release") / "Gravity-Simulator.exe"
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 5790
 sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); sock.settimeout(5)

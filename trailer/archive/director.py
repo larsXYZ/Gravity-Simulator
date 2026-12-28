@@ -8,9 +8,9 @@ Reusable toolkit for deterministic 1920x1080@60 raw footage capture:
   * launch/stop helpers that only ever touch the process they started
 
 Usage as a script:
-    python trailer2/director.py probe <file.mkv>
-    python trailer2/director.py still <file.mkv> <time_seconds> <out.png>
-    python trailer2/director.py serve            # keep game + UDP event bridge alive (optional)
+    python trailer/director.py probe <file.mkv>
+    python trailer/director.py still <file.mkv> <time_seconds> <out.png>
+    python trailer/director.py serve            # keep game + UDP event bridge alive (optional)
 """
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RAW_DIR = ROOT / "trailer2" / "captures" / "raw"
-STILLS_DIR = ROOT / "trailer2" / "captures" / "stills"
+RAW_DIR = ROOT / "trailer" / "captures" / "raw"
+STILLS_DIR = ROOT / "trailer" / "captures" / "stills"
 SCENARIO_DIR = ROOT / "scenarios"
 GAME_DIR = ROOT / "build_x64" / "bin" / "Release"
 GAME_EXE = GAME_DIR / "Gravity-Simulator.exe"

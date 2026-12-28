@@ -7,6 +7,8 @@
 #include <fstream>
 #include <cmath>
 #include <optional>
+#include <algorithm>
+#include <filesystem>
 
 UdpCommandServer::UdpCommandServer(unsigned short port) : port(port) {}
 
@@ -24,6 +26,7 @@ bool UdpCommandServer::start()
         return false;
     }
 
+    port = recvSocket.getLocalPort(); // chosen by the system when 0 was asked for
     running = true;
     listenerThread = std::thread(&UdpCommandServer::listenerLoop, this);
     diag::info("UDP", "Listening on port " + std::to_string(port));
@@ -33,58 +36,72 @@ bool UdpCommandServer::start()
 void UdpCommandServer::stop()
 {
     running = false;
-    recvSocket.unbind();
     if (listenerThread.joinable())
         listenerThread.join();
+    recvSocket.unbind();
 }
 
 void UdpCommandServer::listenerLoop()
 {
-    recvSocket.setBlocking(true);
-    char buffer[4096];
+    std::vector<char> buffer(sf::UdpSocket::MaxDatagramSize);
     std::size_t received;
     sf::IpAddress sender;
     unsigned short senderPort;
+    sf::SocketSelector selector;
+    selector.add(recvSocket);
 
     while (running)
     {
-        // Use non-blocking with a short timeout approach:
-        // setBlocking(true) would block forever on shutdown, so use non-blocking + sleep
-        recvSocket.setBlocking(false);
-        auto status = recvSocket.receive(buffer, sizeof(buffer) - 1, received, sender, senderPort);
+        // Wakes at once for a command; the timeout only lets stop() end the loop.
+        if (!selector.wait(sf::milliseconds(50)))
+            continue;
 
+        const auto status = recvSocket.receive(buffer.data(), buffer.size(), received, sender, senderPort);
         if (status == sf::Socket::Done)
         {
-            buffer[received] = '\0';
-            std::string data(buffer, received);
+            std::string data(buffer.data(), received);
             // Trim trailing newline/whitespace
             while (!data.empty() && (data.back() == '\n' || data.back() == '\r' || data.back() == ' '))
                 data.pop_back();
 
             if (!data.empty())
             {
-                std::lock_guard<std::mutex> lock(queueMutex);
-                queue.push_back({std::move(data), sender, senderPort});
+                {
+                    std::lock_guard<std::mutex> lock(queueMutex);
+                    queue.push_back({std::move(data), sender, senderPort});
+                }
+                queueFilled.notify_one();
             }
         }
-        else if (status == sf::Socket::NotReady)
+        else if (status == sf::Socket::Error)
         {
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-        }
-        else
-        {
-            // Error or disconnected — exit loop. Only warn if this was not an
-            // intentional stop() (which sets running=false and unbinds).
-            if (running)
-                diag::warn("UDP", "UDP listener stopped", "Socket error");
+            diag::warn("UDP", "UDP listener stopped", "Socket error");
             break;
         }
+        // Disconnected: Windows reports that an earlier reply reached nobody. Keep listening.
     }
 }
 
 void UdpCommandServer::sendReply(const sf::IpAddress& addr, unsigned short port, const std::string& msg)
 {
-    sendSocket.send(msg.c_str(), msg.size(), addr, port);
+    if (msg.size() <= sf::UdpSocket::MaxDatagramSize)
+    {
+        if (sendSocket.send(msg.data(), msg.size(), addr, port) != sf::Socket::Done)
+            diag::warn("UDP", "Could not send reply");
+        return;
+    }
+
+    // Too long for one packet: hand it over in a file.
+    std::error_code ec;
+    const auto path = std::filesystem::temp_directory_path(ec)
+        / ("gravity-simulator-reply-" + std::to_string(this->port) + ".txt");
+    std::ofstream out(path, std::ios::trunc | std::ios::binary);
+    out << msg;
+    out.close();
+    const std::string reply = ec || !out
+        ? "ERR reply of " + std::to_string(msg.size()) + " bytes could not be written to a file"
+        : "FILE " + std::to_string(msg.size()) + " " + path.string();
+    sendSocket.send(reply.data(), reply.size(), addr, port);
 }
 
 bool UdpCommandServer::processCommands(Space& space, sf::View& view, sf::RenderWindow& window)
@@ -94,15 +111,105 @@ bool UdpCommandServer::processCommands(Space& space, sf::View& view, sf::RenderW
         std::lock_guard<std::mutex> lock(queueMutex);
         local.swap(queue);
     }
+    if (local.empty())
+        return false;
+    lastCommand = std::chrono::steady_clock::now();
 
-    for (auto& cmd : local)
+    for (auto& packet : local)
     {
-        std::string response = handleCommand(cmd.data, space, view, window);
-        if (!response.empty())
-            sendReply(cmd.sender, cmd.senderPort, response);
+        // One command per line; the answers come back in the same order.
+        std::vector<std::string> lines;
+        std::istringstream packetStream(packet.data);
+        for (std::string line; std::getline(packetStream, line); )
+        {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (!line.empty()) lines.push_back(line);
+        }
+
+        std::string response;
+        bool deferred = false;
+        for (size_t i = 0; i < lines.size(); ++i)
+        {
+            if (i > 0) response += '\n';
+
+            std::istringstream words(lines[i]);
+            std::string cmd, path;
+            words >> cmd;
+            if (cmd != "SHOT")
+            {
+                response += handleCommand(lines[i], space, view, window);
+                continue;
+            }
+
+            // The rest of the line is the path, so it may contain spaces.
+            std::getline(words >> std::ws, path);
+            if (path.empty())
+                response += "ERR missing path";
+            else if (i + 1 < lines.size())
+                response += "ERR SHOT must be the last command in a packet";
+            else
+            {
+                // Some layers redraw only every third frame.
+                shots.push_back({path, response, packet.sender, packet.senderPort, 4});
+                deferred = true;
+            }
+        }
+        if (!deferred && !response.empty())
+            sendReply(packet.sender, packet.senderPort, response);
     }
 
-    return !local.empty();
+    return true;
+}
+
+void UdpCommandServer::saveShots(sf::RenderWindow& window)
+{
+    if (shots.empty())
+        return;
+
+    for (auto& shot : shots)
+        --shot.framesLeft;
+    if (std::none_of(shots.begin(), shots.end(), [](const PendingShot& s) { return s.framesLeft <= 0; }))
+        return;
+
+    const sf::Vector2u size = window.getSize();
+    sf::Texture frame;
+    const bool copied = frame.create(size.x, size.y);
+    if (copied)
+        frame.update(window);
+    const sf::Image image = copied ? frame.copyToImage() : sf::Image();
+
+    for (const auto& shot : shots)
+    {
+        if (shot.framesLeft > 0)
+            continue;
+        const bool saved = copied && image.saveToFile(shot.path);
+        sendReply(shot.sender, shot.senderPort, shot.reply + (saved
+            ? "OK " + std::to_string(size.x) + " " + std::to_string(size.y) + " " + shot.path
+            : "ERR cannot write " + shot.path));
+    }
+    std::erase_if(shots, [](const PendingShot& s) { return s.framesLeft <= 0; });
+}
+
+void UdpCommandServer::waitForCommand(std::chrono::milliseconds limit)
+{
+    if (!shots.empty())
+        return; // draw on, so the picture is taken
+    std::unique_lock<std::mutex> lock(queueMutex);
+    queueFilled.wait_for(lock, limit, [this] { return !queue.empty(); });
+}
+
+double UdpCommandServer::secondsSinceCommand() const
+{
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - lastCommand).count();
+}
+
+static std::string diagnosticsText()
+{
+    std::string out;
+    for (const auto& entry : diag::snapshot().entries)
+        if (entry.level != diag::Level::Info)
+            out += (out.empty() ? "" : "\n") + diag::formatEntry(entry);
+    return out.empty() ? "NONE" : out;
 }
 
 static std::string bodyTypeToString(BodyType type)
@@ -291,6 +398,33 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
     if (cmd == "PING")
     {
         return "PONG";
+    }
+    else if (cmd == "QUIT")
+    {
+        window.close();
+        return "OK";
+    }
+    else if (cmd == "METRICS")
+    {
+        return space.metricsJson();
+    }
+    else if (cmd == "OBJECT")
+    {
+        int id;
+        if (!(iss >> id))
+            return "ERR invalid args";
+        const Planet* p = space.findPlanetPtr(id);
+        return p ? space.objectJson(*p) : "ERR not found";
+    }
+    else if (cmd == "HISTORY")
+    {
+        int since = 0;
+        iss >> since;
+        return space.historyJson(since);
+    }
+    else if (cmd == "ERRORS")
+    {
+        return diagnosticsText();
     }
     else if (cmd == "ADD")
     {

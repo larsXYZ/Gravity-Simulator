@@ -196,8 +196,11 @@ void Space::step(int n, float dt)
 {
 	const float saved = timestep;
 	timestep = dt;
+	const sf::Clock clock;
 	for (int i = 0; i < n; ++i)
 		update();
+	if (n > 0)
+		update_ms = clock.getElapsedTime().asMicroseconds() / 1000.0 / n;
 	timestep = saved;
 }
 
@@ -573,6 +576,7 @@ bool Space::loadState(const std::string& json, sf::View* view, std::string& err)
 	if (newParticles) particles = std::move(newParticles);
 	else particles->clear();
 	life_events.clear();
+	sim_events.clear();
 	life_snapshots.clear();
 	life_event_cooldown.clear();
 	colony_ships.clear();
@@ -970,8 +974,12 @@ void Space::update()
 	}
 
 	// --- PHASE 4: PROCESS EVENTS (Serial) ---
-	// Sort events by index to avoid duplicate processing if multiple things happened to same planet
-	// Though Roche and Collision both mark for removal, so findPlanetPtr check is enough.
+	// The threads above add events in whatever order they finish. Handling them in
+	// body order keeps runs repeatable: each event draws random numbers for its debris.
+	std::sort(roche_events.begin(), roche_events.end(),
+		[](const RocheEvent& a, const RocheEvent& b) { return a.planet_idx < b.planet_idx; });
+	std::sort(collision_events.begin(), collision_events.end(),
+		[](const CollisionEvent& a, const CollisionEvent& b) { return a.planetA_idx < b.planetA_idx; });
 
 	for (const auto& ev : roche_events) {
 		if (ev.planet_idx < (int)planets.size() && !planets[ev.planet_idx].isMarkedForRemoval()) {
@@ -980,7 +988,7 @@ void Space::update()
 	}
 
 	// Resolve collision chains: if A->B and B->C, then A should be absorbed by C
-	std::unordered_map<int, int> absorbed_by;
+	std::map<int, int> absorbed_by;
 	for (const auto& ev : collision_events) {
 		absorbed_by[ev.planetA_idx] = ev.planetB_idx;
 	}
@@ -1010,7 +1018,7 @@ void Space::update()
 	};
 
 	// Group by ultimate absorber to process all at once
-	std::unordered_map<int, std::vector<int>> absorption_groups;
+	std::map<int, std::vector<int>> absorption_groups;
 	for (const auto& [absorbed_idx, _] : absorbed_by) {
 		int ultimate = find_ultimate_absorber(absorbed_idx);
 		absorption_groups[ultimate].push_back(absorbed_idx);
@@ -1032,6 +1040,7 @@ void Space::update()
 			const auto collision_radius = static_cast<float>(pA.getRadius());
 			const auto collision_temp = pA.getTemp();
 
+			recordEvent("COLLISION", pA, pB.getId());
 			pA.becomeAbsorbedBy(pB);
 
 			addExplosion(collision_pos,
@@ -1114,6 +1123,7 @@ void Space::update()
 				remnant.setSubType(rollNeutronStarSubType());
 			}
 
+			recordEvent("STAR_DEATH", planet);
 			explodePlanet(ejecta, &remnant);
 			removePlanet(planet.getId());
 
@@ -1806,6 +1816,7 @@ void Space::full_reset(sf::View& view, const sf::RenderWindow& window)
 	trail.clear();
 	missiles.clear();
 	life_events.clear();
+	sim_events.clear();
 	life_snapshots.clear();
 	life_event_cooldown.clear();
 	colony_ships.clear();
@@ -1894,6 +1905,7 @@ std::vector<int> Space::disintegratePlanet(Planet planet)
 		addParticle(scatter_pos, scatter_vel, 2, lifespan, p_temp);
 	}
 
+	recordEvent("BREAKUP", planet);
 	const auto n_planets{ std::floor(planet.getMass() / RocheLimit::MINIMUM_BREAKUP_SIZE) };
 	const auto mass_per_planet = planet.getMass() / n_planets;
 
@@ -1939,6 +1951,7 @@ void Space::checkChandrasekharLimit()
 		const sf::Vector2f pos = planet.getPosition();
 		const sf::Vector2f vel = planet.getVelocity();
 
+		recordEvent("WHITE_DWARF_COLLAPSE", planet);
 		if (uniform_random(0, 100) < 90)
 		{
 			// Type Ia supernova — complete detonation, no remnant

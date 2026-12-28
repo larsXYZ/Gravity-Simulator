@@ -2,6 +2,7 @@
 #include "StringConstants.h"
 #include "rng.h"
 #include "diagnostics.h"
+#include "test_mode.h"
 #include <exception>
 #include <fstream>
 #include <filesystem>
@@ -360,7 +361,10 @@ void runDirect(int width, int height, bool fullscreen, int udp_port = 0, int see
     //
     // Initialize TGUI backend before Space construction (Space creates TGUI widgets in member initializers)
     sf::RenderWindow tempWin;
-    tempWin.create(sf::VideoMode(1, 1), "", sf::Style::None);
+    if (testmode::isEnabled())
+        tempWin.create(testmode::createHiddenWindow(1, 1));
+    else
+        tempWin.create(sf::VideoMode(1, 1), "", sf::Style::None);
     tgui::Gui tempGui{tempWin};
 
     Space space;
@@ -376,6 +380,7 @@ void runDirect(int width, int height, bool fullscreen, int udp_port = 0, int see
 void runWithArgs(int argc, char** argv)
 {
     // Usage: Gravity-Simulator [--skip-launcher] [--width W] [--height H] [--fullscreen|--windowed] [--udp-server PORT] [--seed N]
+    //        [--test [--port-file PATH] [--idle-timeout SECONDS] [--owner PID]]   (see test_mode.h)
     int width = 0, height = 0;
     bool fullscreen = false;
     bool fullscreenExplicit = false;
@@ -387,6 +392,10 @@ void runWithArgs(int argc, char** argv)
     {
         std::string arg = argv[i];
         if (arg == "--skip-launcher") skip = true;
+        else if (arg == "--test") { testmode::enable(); skip = true; fullscreenExplicit = true; }
+        else if (arg == "--port-file" && i + 1 < argc) testmode::setPortFile(argv[++i]);
+        else if (arg == "--owner" && i + 1 < argc) testmode::setOwner(std::strtoul(argv[++i], nullptr, 10));
+        else if (arg == "--idle-timeout" && i + 1 < argc) testmode::setIdleTimeout(std::atoi(argv[++i]));
         else if (arg == "--fullscreen") { fullscreen = true; fullscreenExplicit = true; }
         else if (arg == "--windowed") { fullscreen = false; fullscreenExplicit = true; }
         else if (arg == "--width" && i + 1 < argc) width = std::atoi(argv[++i]);
@@ -416,13 +425,13 @@ void runWithArgs(int argc, char** argv)
     }
 }
 
-#ifdef _DEBUG
-int main(int argc, char** argv)
+static int runProgram(int argc, char** argv)
 {
     diag::init();
     try
     {
         runWithArgs(argc, argv);
+        testmode::cleanup();
         return 0;
     }
     catch (const std::exception& e)
@@ -431,7 +440,6 @@ int main(int argc, char** argv)
         diag::flush();
         diag::fatalMessageBox("Gravity Simulator - Error",
             std::string("Gravity Simulator encountered a fatal error:\n\n") + e.what());
-        return 1;
     }
     catch (...)
     {
@@ -439,72 +447,21 @@ int main(int argc, char** argv)
         diag::flush();
         diag::fatalMessageBox("Gravity Simulator - Error",
             "Gravity Simulator encountered an unknown fatal error.");
-        return 1;
     }
+    testmode::cleanup();
+    return 1;
+}
+
+#ifdef _DEBUG
+int main(int argc, char** argv)
+{
+    return runProgram(argc, argv);
 }
 #else
 #include <windows.h>
 
-int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow)
+int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 {
-    diag::init();
-    try
-    {
-        std::string cmdLine(lpCmdLine ? lpCmdLine : "");
-        if (cmdLine.find("--skip-launcher") != std::string::npos)
-        {
-            int width = 0, height = 0;
-            bool fullscreen = false;
-            bool fullscreenExplicit = false;
-            int udp_port = 0;
-
-            if (cmdLine.find("--fullscreen") != std::string::npos) { fullscreen = true; fullscreenExplicit = true; }
-            else if (cmdLine.find("--windowed") != std::string::npos) { fullscreen = false; fullscreenExplicit = true; }
-
-            auto parseValue = [&](const std::string& key) -> int {
-                auto pos = cmdLine.find(key);
-                if (pos == std::string::npos) return 0;
-                pos += key.size();
-                while (pos < cmdLine.size() && cmdLine[pos] == ' ') pos++;
-                return std::atoi(cmdLine.c_str() + pos);
-            };
-            width = parseValue("--width");
-            height = parseValue("--height");
-            udp_port = parseValue("--udp-server");
-            int seed = (cmdLine.find("--seed") != std::string::npos) ? parseValue("--seed") : -1;
-
-            const SavedLauncherSettings saved = readSavedSettings();
-            if (saved.valid)
-            {
-                if (width <= 0) width = saved.width;
-                if (height <= 0) height = saved.height;
-                if (!fullscreenExplicit) fullscreen = saved.fullscreen;
-            }
-            if (width <= 0) width = 1366;
-            if (height <= 0) height = 768;
-            runDirect(width, height, fullscreen, udp_port, seed);
-        }
-        else
-        {
-            runLauncher();
-        }
-        return 0;
-    }
-    catch (const std::exception& e)
-    {
-        diag::error("Startup", "Fatal error", e.what());
-        diag::flush();
-        diag::fatalMessageBox("Gravity Simulator - Error",
-            std::string("Gravity Simulator encountered a fatal error:\n\n") + e.what());
-        return 1;
-    }
-    catch (...)
-    {
-        diag::error("Startup", "Fatal unknown error");
-        diag::flush();
-        diag::fatalMessageBox("Gravity Simulator - Error",
-            "Gravity Simulator encountered an unknown fatal error.");
-        return 1;
-    }
+    return runProgram(__argc, __argv);
 }
 #endif
