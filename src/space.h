@@ -100,6 +100,7 @@ private:
 		BodyType type;
 		double strongestAttractorMag;
 		int strongestAttractorId;
+		float mass_cbrt;
 		double accumulatedHeat;
 		double thermalEnergyOutput;
 		double g_mass;
@@ -115,7 +116,16 @@ private:
 
 	struct RocheEvent {
 		int planet_idx;
+		int heavy_idx;
 	};
+
+	// The strongest tidal force on each body, for shedding and for drawing it stretched.
+	struct TidalPull {
+		int heavy_idx{ -1 };
+		double stretch{ 0.0 };
+		double shedding_depth{ 0.0 };
+	};
+	std::vector<TidalPull> tidal_pulls;
 
 	tgui::TextArea::Ptr simInfo = std::make_shared<tgui::TextArea>();
 	tgui::Label::Ptr toolInfo = std::make_shared<tgui::Label>();
@@ -189,6 +199,9 @@ private:
 	void computeForcesAndContacts(std::vector<CollisionEvent>& collision_events, std::vector<RocheEvent>& roche_events);
 	void secondKick();
 	void applyContacts(std::vector<CollisionEvent>& collision_events, std::vector<RocheEvent>& roche_events);
+	void shedMass();
+	void addStream(const Planet& victim, const Planet& heavy, double lost_part);
+	size_t dustRoom(double share = 1.0) const;
 	void absorbCollidedPlanets(const std::vector<CollisionEvent>& collision_events);
 	void killBurntOutStars();
 	void launchColonyShips();
@@ -209,7 +222,7 @@ public:
 	void removeTrail(int ind);
 	void full_reset(sf::View& view, const sf::RenderWindow & window);
 
-	std::vector<int> disintegratePlanet(Planet planet);	/* No reference due to addition of new planets possibly invalidating references */
+	std::vector<int> disintegratePlanet(Planet planet, const Planet* heavy = nullptr);	/* No reference due to addition of new planets possibly invalidating references */
 	std::vector<int> explodePlanet(Planet planet, CelestialBody* remnant = nullptr);	/* No reference due to addition of new planets possibly invalidating references */
 	void checkChandrasekharLimit();
 
@@ -232,6 +245,7 @@ public:
 	void generateStableSystem(double starMass, int numPlanets, double systemRadius, sf::Vector2f pos);
 	void addExplosion(sf::Vector2f p, double s, sf::Vector2f v, int l);
 	void addStarshineFade(sf::Vector2f p, sf::Vector2f v, sf::Color col, double lr_lum, double sr_lum, int l);
+	void fadeStarshine(const Planet& star);
 	void addParticle(sf::Vector2f p, sf::Vector2f v, double s, double lifespan, double initial_temp = 2000.0);
 	void addTrail(sf::Vector2f p, int l);
 	bool launchColonyShip(Planet& source);

@@ -87,6 +87,7 @@ void Space::update()
 	computeForcesAndContacts(collision_events, roche_events);
 	secondKick();
 	applyContacts(collision_events, roche_events);
+	shedMass();
 
 	std::erase_if(planets, [](const Planet & planet) { return planet.isMarkedForRemoval(); });
 	
@@ -117,6 +118,7 @@ void Space::prepareHotPlanets()
 
 	if (hot_planets.size() < n_planets) hot_planets.resize(n_planets);
 	if (accelerations.size() < n_planets) accelerations.resize(n_planets);
+	tidal_pulls.assign(n_planets, {});
 
 	for (size_t i = 0; i < n_planets; ++i)
 	{
@@ -131,6 +133,7 @@ void Space::prepareHotPlanets()
 		hot_planets[i].thermalEnergyOutput = (config.heat_enabled && planets[i].emitsHeat()) ? planets[i].giveThermalEnergy(1) : 0.0;
 		hot_planets[i].strongestAttractorMag = 0;
 		hot_planets[i].strongestAttractorId = -1;
+		hot_planets[i].mass_cbrt = static_cast<float>(std::cbrt(hot_planets[i].mass));
 		hot_planets[i].accumulatedHeat = 0;
 		
 		accelerations[i] = planets[i].getAcceleration();
@@ -195,6 +198,9 @@ void Space::computeForcesAndContacts(std::vector<CollisionEvent>& collision_even
 			const int id_i = hot_planets[i].id;
 			const bool can_disintegrate_i = planets[i].canDisintegrate(curr_time);
 			const bool has_ignores_i = !planets[i].ignore_ids.empty();
+			const bool feels_tides_i = !planets[i].isCompactRemnant();
+			const double looseness_i = ri / hot_planets[i].mass_cbrt;
+			TidalPull tides;
 
 			for (size_t j = 0; j < n_planets; ++j)
 			{
@@ -230,15 +236,25 @@ void Space::computeForcesAndContacts(std::vector<CollisionEvent>& collision_even
 					total_heat += heat;
 				}
 
-				// Roche Limit
-				if (can_disintegrate_i &&
-					RocheLimit::isBreached(dist, rad_dist, mi, hot_planets[j].mass,
-						hot_planets[j].type == BLACKHOLE || hot_planets[j].type == NEUTRONSTAR || hot_planets[j].type == WHITEDWARF,
-						planets[j].isMagnetar()))
+				// Tides: stretching, shedding and breakup
+				if (feels_tides_i)
 				{
-					#pragma omp critical(events)
-					roche_events.push_back({i});
-					break; 
+					const BodyType type_j = hot_planets[j].type;
+					const auto zones = RocheLimit::zones(looseness_i, hot_planets[j].mass_cbrt, rad_dist,
+						type_j == NEUTRONSTAR && planets[j].isMagnetar());
+					if (dist < zones.stretching && RocheLimit::canDisrupt(mi, hot_planets[j].mass,
+						type_j == BLACKHOLE || type_j == NEUTRONSTAR || type_j == WHITEDWARF))
+					{
+						if (dist < zones.breakup && can_disintegrate_i)
+						{
+							#pragma omp critical(events)
+							roche_events.push_back({i, static_cast<int>(j)});
+							break;
+						}
+						const double stretch = zones.stretch(dist);
+						if (stretch > tides.stretch)
+							tides = { static_cast<int>(j), stretch, can_disintegrate_i ? zones.sheddingDepth(dist) : 0.0 };
+					}
 				}
 
 				// Collision
@@ -268,6 +284,7 @@ void Space::computeForcesAndContacts(std::vector<CollisionEvent>& collision_even
 			hot_planets[i].strongestAttractorMag = max_force;
 			hot_planets[i].strongestAttractorId = max_id;
 			hot_planets[i].accumulatedHeat = total_heat;
+			tidal_pulls[i] = tides;
 		}
 	}
 }
@@ -315,11 +332,93 @@ void Space::applyContacts(std::vector<CollisionEvent>& collision_events, std::ve
 
 	for (const auto& ev : roche_events) {
 		if (ev.planet_idx < (int)planets.size() && !planets[ev.planet_idx].isMarkedForRemoval()) {
-			disintegratePlanet(planets[ev.planet_idx]);
+			disintegratePlanet(planets[ev.planet_idx], &planets[ev.heavy_idx]);
 		}
 	}
 
 	absorbCollidedPlanets(collision_events);
+}
+
+// Bodies in the shedding zone lose their outer layers. Dust has no mass, so all of the
+// lost mass goes to the heavy body at once: mass and momentum are kept, and the stream
+// is only what it looks like.
+void Space::shedMass()
+{
+	for (size_t i = 0; i < tidal_pulls.size(); ++i)
+	{
+		Planet& victim = planets[i];
+		const TidalPull& tides = tidal_pulls[i];
+		if (tides.heavy_idx < 0)
+		{
+			victim.setTidalStretch(0.0, { 0, 0 });
+			victim.setSheddingTo(-1);
+			continue;
+		}
+
+		Planet& heavy = planets[tides.heavy_idx];
+		victim.setTidalStretch(tides.stretch, heavy.getPosition() - victim.getPosition());
+		if (victim.isMarkedForRemoval() || heavy.isMarkedForRemoval())
+			continue;
+
+		const double lost = RocheLimit::shedMass(victim.getMass(), tides.shedding_depth, timestep);
+		if (lost <= 0.0)
+			continue;
+
+		if (victim.getSheddingTo() != heavy.getId())
+		{
+			recordEvent("SHEDDING", victim, heavy.getId());
+			victim.setSheddingTo(heavy.getId());
+		}
+		addStream(victim, heavy, lost / victim.getMass());
+
+		const bool was_star = victim.isMainSequenceStar();
+		const Planet before(victim);
+		victim.splitOff(lost).becomeAbsorbedBy(heavy);
+		if (was_star && !victim.isMainSequenceStar())
+			fadeStarshine(before); // the light must not vanish in one frame
+	}
+}
+
+// Dust leaves the victim through the points where its pull ends: most of it towards the
+// heavy body, the rest on the far side. Gravity makes the stream out of it.
+void Space::addStream(const Planet& victim, const Planet& heavy, double lost_part)
+{
+	const double radius = victim.getRadius();
+	const double expected = STREAM_DUST * std::sqrt(radius) * lost_part;
+	const auto wanted = static_cast<size_t>(expected + uniform_random(0.0, 1.0));
+	const size_t count = std::min(wanted, dustRoom(STREAM_DUST_SHARE));
+	if (count == 0)
+		return;
+
+	const sf::Vector2f to_heavy = heavy.getPosition() - victim.getPosition();
+	const sf::Vector2f rel_vel = victim.getVelocity() - heavy.getVelocity();
+	const double dist = std::max(std::hypot(to_heavy.x, to_heavy.y), 0.1f);
+	const sf::Vector2f inward = to_heavy / static_cast<float>(dist);
+	const sf::Vector2f side(-inward.y, inward.x);
+	const double turn_rate = (to_heavy.y * rel_vel.x - to_heavy.x * rel_vel.y) / (dist * dist);
+
+	const double surface = 1.1 * radius * (1.0 + victim.getTidalStretch());
+	const double neck = std::max(RocheLimit::l1Distance(dist, victim.getMass(), heavy.getMass()), 1.1 * surface);
+	const double pull = victim.getMass() >= DUST_MIN_PHYSICS_SIZE ? G * victim.getMass() : 0.0; // lighter bodies do not hold dust
+	const double leaving_speed = STREAM_SPEED * std::sqrt(G * victim.getMass() / radius);
+	const double temp = std::max(victim.getTemp(), heavy.isCompactRemnant() ? STREAM_TEMP_COMPACT : STREAM_TEMP);
+
+	for (size_t i = 0; i < count; ++i)
+	{
+		const double direction = uniform_random(0.0, 1.0) < STREAM_FAR_SIDE ? -1.0 : 1.0;
+		const double out = uniform_random(surface, neck);
+		const double narrowing = 1.0 - 0.75 * (out - surface) / (neck - surface);
+		const double across = uniform_random(-0.45, 0.45) * radius * narrowing;
+		// Just fast enough to reach the neck against the pull of the victim.
+		const double speed = std::sqrt(leaving_speed * leaving_speed
+			+ 2.0 * pull * (1.0 / out + out * out / (2.0 * neck * neck * neck) - 1.5 / neck));
+
+		const auto offset = static_cast<float>(direction * out) * inward + static_cast<float>(across) * side;
+		const sf::Vector2f turning(static_cast<float>(-offset.y * turn_rate), static_cast<float>(offset.x * turn_rate));
+		addParticle(victim.getPosition() + offset,
+			victim.getVelocity() + turning + static_cast<float>(direction * speed) * inward,
+			2, uniform_random(DUST_LIFESPAN_MIN, DUST_LIFESPAN_MAX), temp * uniform_random(0.7, 1.3));
+	}
 }
 
 void Space::absorbCollidedPlanets(const std::vector<CollisionEvent>& collision_events)

@@ -43,6 +43,11 @@ private:
 	double disintegrate_grace_end_time = 0;
 	std::vector<int> ignore_ids;
 
+	//TIDES
+	double tidal_stretch = 0;   // extra length along tidal_angle (degrees), drawing only
+	float tidal_angle = 0;
+	int shedding_to = -1;       // body that receives the mass shed now, for one SHEDDING event per episode
+
 	//GRAPHICS
 	mutable sf::CircleShape circle;
 	int randBrightness;
@@ -115,6 +120,13 @@ public:
 	[[nodiscard]] bool disintegrationGraceTimeOver(double curr_time) const noexcept;
 	[[nodiscard]] bool isIgnoring(int id) const noexcept;
 
+	// Tides
+	[[nodiscard]] double getTidalStretch() const noexcept { return tidal_stretch; }
+	void setTidalStretch(double stretch, sf::Vector2f towards) noexcept;
+	[[nodiscard]] int getSheddingTo() const noexcept { return shedding_to; }
+	void setSheddingTo(int id) noexcept { shedding_to = id; }
+	CelestialBody splitOff(double m);
+
 	// State modifications
 	void setDisintegrationGraceTime(double grace_time, double curr_time) noexcept;
 	void registerIgnoredId(int id);
@@ -146,6 +158,7 @@ public:
 	void setColor() noexcept;
 
 private:
+	void applyTidalStretch(sf::CircleShape& shape) const;
 	void updateMainSequenceType() noexcept;
 	void updateVisualProperties() noexcept;
 	void updateRadius() noexcept;

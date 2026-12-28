@@ -1,6 +1,6 @@
 # Roche limit rework: tidal shedding and breakup
 
-Status: **PLANNED** (2026-12-28). **Committed for v1.5**, after the foundation.
+Status: **IN_PROGRESS** (2026-12-28), for v1.5. First version merged; the user's feedback below is being worked in.
 
 User decisions (2026-12-28):
 > "could a potential feature be a roche limit rework?"
@@ -81,10 +81,19 @@ Catches found in the existing code:
 
 ## Done when
 
-- [ ] Unit tests for both limits, and for magnetars
-- [ ] Mass is conserved through shedding and breakup (automatic test)
-- [ ] A grazing pass leaves a smaller survivor, a deep pass breaks the body up (automatic test)
-- [ ] Moons in generated systems keep their mass over a long run (automatic test)
-- [ ] Same seed still gives the same result
-- [ ] Update time with many bodies compared with today
+- [x] Unit tests for both limits, and for magnetars
+- [x] Mass is conserved through shedding and breakup (automatic test)
+- [x] A grazing pass leaves a smaller survivor, a deep pass breaks the body up (automatic test)
+- [x] Moons in generated systems keep their mass over a long run (automatic test)
+- [x] Same seed still gives the same result
+- [x] Update time with many bodies compared with today
 - [ ] Before/after picture series approved by the user: star, black hole, gas giant with moon
+
+## Feedback on the first version (user, 2026-12-28)
+
+> "1. It looks like the particles stem from outside the planet.. (maybe spawn them within the elliptical streched object, but outside the circular collision detection?) Just an idea.. 2. The color between the object and the particles are too different. Maybe stretching the object should spawn a lot of heat and the particles should inherit the the same heat / color? This might need a rework?"
+
+- [ ] The stream grows out of the body: no gap, no separate blobs
+- [ ] Stretching heats the body (a wanted change to the simulation), and it visibly glows before and while it sheds
+- [ ] Dust leaves with the temperature and colour of the body, so body and stream read as one thing
+- [ ] Pictures approved by the user

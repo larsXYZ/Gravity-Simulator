@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include "roche_limit.h"
 
 namespace {
 // Analytic mirror of the main-sequence star model in celestial_body.cpp, used to
@@ -16,6 +17,16 @@ struct GeneratedStarModel
 	double habitableOrbit;
 	double thermalCoeff;
 };
+
+// Generated worlds start at least this much outside the shedding zone.
+constexpr double ROCHE_MARGIN = 1.03;
+
+// Shedding limit around a body of this mass for the rocky and terrestrial worlds of generated systems.
+double worldSheddingLimit(double heavyMass)
+{
+	constexpr double worldDensity = 0.5; // see CelestialBody::updateVisualProperties
+	return RocheLimit::zones(1.0 / worldDensity, std::cbrt(heavyMass), 0.0, false).shedding;
+}
 
 GeneratedStarModel generatedStarModel(double mass)
 {
@@ -55,8 +66,13 @@ void Space::randomPlanets(int totmass,int antall, double radius, sf::Vector2f po
 	{
 		double mass = uniform_random(0.6*totmass /antall, 1.4*totmass /antall);
 
+		Planet probe(centerP); // a copy, because a new Planet would use up random numbers
+		probe.setMass(mass);
+		probe.updateRadiAndType();
+		const double innermost = std::max(2 * centerP.getRadius(), RocheLimit::zonesFor(probe, centerP).shedding * ROCHE_MARGIN);
+
 		radius = std::max(radius, 2 * centerP.getRadius());
-		double radius2 = uniform_random(2*centerP.getRadius() , radius);
+		double radius2 = uniform_random(innermost, std::max(radius, innermost));
 		double randomelement1 = uniform_random(-speedmultRandom*0.5, speedmultRandom*0.5);
 		double randomelement2 = uniform_random(-speedmultRandom*0.5, speedmultRandom*0.5);
 
@@ -102,7 +118,7 @@ Space::StableSystemPlan Space::planStableSystem(double starMassHint, int request
 
 	// Hill-radius based spacing: adjacent orbits stay at least ~4.2 mutual Hill radii
 	// apart even for the heaviest planets allowed by their mass ranges.
-	const double innerLimit = std::max(2.8 * star.radius, 1.0);
+	const double innerLimit = std::max(2.8 * star.radius, ROCHE_MARGIN * worldSheddingLimit(starMass));
 	const double outerLimit = std::max(safeRadius * 1.25, star.habitableOrbit * 1.05);
 	constexpr double hillSpacing = 4.2;
 	const double habPairCoeff = std::cbrt((plan.habitableMassMax + plan.otherMassMax) / (3.0 * starMass));
@@ -254,10 +270,10 @@ void Space::generateStableSystem(double starMass, int numPlanets, double systemR
 		const double parentHill = spec.orbit * std::cbrt(spec.mass / (3.0 * bestMass));
 		const double moonRadius = std::cbrt(moonMass) / 0.5;
 		double moonOrbit = parentHill * uniform_random(0.18, 0.28);
-		const double minClearance = 2.8 * (parentRadius + moonRadius);
+		const double minClearance = std::max(2.8 * (parentRadius + moonRadius), ROCHE_MARGIN * worldSheddingLimit(spec.mass));
 		if (moonOrbit < minClearance)
-			moonOrbit = minClearance * 1.05;
-		if (moonOrbit > 0.30 * parentHill)
+			moonOrbit = minClearance * 1.02;
+		if (moonOrbit > 0.33 * parentHill)
 			continue;
 
 		const double moonAngle = uniform_random(0.0, 2.0 * PI);

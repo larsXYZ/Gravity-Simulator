@@ -60,28 +60,6 @@ def test_collision_keeps_mass_and_momentum(sim):
     assert (event["id"], event["other"]) == (b, a), "the lighter body is absorbed"
 
 
-def test_roche_breakup_keeps_mass(sim):
-    star = sim.add(0, 0, 0, 0, 1000, "STAR")
-    planet = sim.add(70, 0, 0, 0.3, 40)  # radii 50 + 7, limit 1.5 x
-    sim.flush()
-    before = sim.metrics()
-    sim.step(1)
-    (event,) = sim.history("BREAKUP")
-    assert event["id"] == planet
-    after = sim.metrics()
-    assert after["bodies"] == 1 + 40 // 4
-    assert after["mass"] == pytest.approx(before["mass"])
-    assert sim.object(star)["type"] == "STAR"
-
-
-def test_body_outside_roche_limit_is_left_alone(sim):
-    sim.cmd("SET gravity 0")
-    sim.add(0, 0, 0, 0, 1000, "STAR")
-    sim.add(100, 0, 0, 0, 40)
-    sim.step(100)
-    assert sim.metrics()["bodies"] == 2 and not sim.history()
-
-
 def test_star_warms_near_planet_more(sim):
     sim.cmd("SET gravity 0")
     sim.add(0, 0, 0, 0, 1000, "STAR")

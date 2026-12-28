@@ -204,6 +204,7 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 		}
 
 		// CHECK COLLISIONS / ROCHE HERE (using new positions)
+		bool shedding = false;
 		bool absorbed = false;
 		bool disintegration = false;
 
@@ -216,13 +217,23 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 			const double dist = std::sqrt(dx * dx + dy * dy);
 			const double rad_dist = subj_radius + a.radius;
 
-			if (RocheLimit::hasMinimumBreakupSize(subj_mass) &&
-				RocheLimit::isBreached(dist, rad_dist, subj_mass, a.mass,
-					a.type == BLACKHOLE || a.type == NEUTRONSTAR || a.type == WHITEDWARF,
-					a.type == NEUTRONSTAR && a.subtype == MAGNETAR))
+			if (!subject.isCompactRemnant() && RocheLimit::hasMinimumBreakupSize(subj_mass) &&
+				RocheLimit::canDisrupt(subj_mass, a.mass, a.type == BLACKHOLE || a.type == NEUTRONSTAR || a.type == WHITEDWARF))
 			{
-				disintegration = true;
-				break;
+				const double looseness = RocheLimit::looseness(subj_radius, subj_mass);
+				const auto zones = RocheLimit::zones(looseness, std::cbrt(a.mass), rad_dist, a.type == NEUTRONSTAR && a.subtype == MAGNETAR);
+				if (dist < zones.breakup)
+				{
+					disintegration = true;
+					break;
+				}
+				if (const double lost = RocheLimit::shedMass(subj_mass, zones.sheddingDepth(dist), dt); lost > 0.0)
+				{
+					shedding = true;
+					subj_mass -= lost;
+					a.mass += lost;
+					subj_radius = looseness * std::cbrt(subj_mass);
+				}
 			}
 
 			if (dist < rad_dist)
@@ -248,7 +259,7 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 			}
 		}
 
-		result.path.emplace_back(pos, sf::Color::Red);
+		result.path.emplace_back(pos, shedding ? sf::Color(255, 140, 0) : sf::Color::Red);
 
 		if (absorbed) {
 			result.reason = PredictionEndReason::Collision;
@@ -532,20 +543,7 @@ public:
 				context.window.draw(center_point);
 
 				//DRAWING ROCHE LIMIT
-				if (RocheLimit::hasMinimumBreakupSize(context.mass_slider->getValue())
-					&& RocheLimit::checkMassRatio(context.mass_slider->getValue(), target->getMass(), target->canTidallyDisrupt()))
-				{
-					double rocheRad = RocheLimit::calculateLimitRadius(temp_planet.getRadius() + target->getRadius(), target->isCompactRemnant(), target->isMagnetar());
-
-					sf::CircleShape viz(rocheRad);
-					viz.setPosition(sf::Vector2f(target->getx(), target->gety()));
-					viz.setOrigin(rocheRad, rocheRad);
-					viz.setFillColor(sf::Color(0, 0, 0, 0));
-					viz.setOutlineColor(target->isMagnetar() ? sf::Color(190, 110, 255) : sf::Color(255, 140, 0));
-					viz.setOutlineThickness(context.zoom);
-					context.window.draw(viz);
-
-				}
+				drawTidalRings(context.window, temp_planet, *target, context.zoom, 255);
 
 				//DRAWING PLANET
 				sf::CircleShape bump(temp_planet.getRadius());

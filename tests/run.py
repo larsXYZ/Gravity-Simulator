@@ -74,6 +74,7 @@ def main():
             print(f"{'ok  ' if code == 0 else 'FAIL'} {name:12} {seconds:5.1f} s  {lines[-1].strip('= ') if lines else ''}")
             if code:
                 failed.append(name)
+                print(f"exit code {code}" + ("" if code in (1, 2) else ", the test program was stopped or crashed"))
                 print(output)
     print(f"{'FAILED: ' + ', '.join(failed) if failed else 'All passed'} in {time.monotonic() - start:.0f} s")
     sys.exit(1 if failed else 0)

@@ -579,6 +579,38 @@ void CelestialBody::incMass(double m) noexcept
 		initializeFuel();
 }
 
+// Takes mass out of the body, with its share of heat and fuel. Unlike incMass it never
+// refuels: a dying star that sheds down to a brown dwarf stays a dying star.
+CelestialBody CelestialBody::splitOff(double m)
+{
+	CelestialBody part(*this);
+	const double share = m / getMass();
+	part.setMass(m);
+	part.tEnergy *= share;
+	part.fuel *= share;
+
+	setMass(getMass() - m);
+	tEnergy -= part.tEnergy;
+	fuel -= part.fuel;
+	updateRadiAndType();
+	return part;
+}
+
+void CelestialBody::setTidalStretch(double stretch, sf::Vector2f towards) noexcept
+{
+	tidal_stretch = stretch;
+	if (stretch > 0.0)
+		tidal_angle = static_cast<float>(std::atan2(towards.y, towards.x) * 180.0 / PI);
+}
+
+// Egg shape of the same area, pointing at the heavy body.
+void CelestialBody::applyTidalStretch(sf::CircleShape& shape) const
+{
+	const auto length = static_cast<float>(1.0 + tidal_stretch);
+	shape.setScale(length, 1.0f / std::sqrt(length));
+	shape.setRotation(tidal_angle);
+}
+
 void CelestialBody::collision(const CelestialBody& p)
 {
 	// Conservation of momentum
@@ -654,6 +686,7 @@ void CelestialBody::draw_gas_planet_atmosphere(sf::RenderTarget& window) const
 		atmoLine.setOrigin(atmoLine.getRadius(), atmoLine.getRadius());
 		atmoLine.setPosition(circle.getPosition());
 		atmoLine.setOutlineThickness(0);
+		applyTidalStretch(atmoLine);
 
 		//FINDING COLOR
 		auto temp_effect = temperature_effect(getTemp());
@@ -846,6 +879,7 @@ void CelestialBody::drawLifeSurface(sf::RenderTarget& window) const
 void CelestialBody::render(sf::RenderTarget& window) const
 {
 	circle.setPosition(position);
+	applyTidalStretch(circle);
 
 	switch (getType())
 	{

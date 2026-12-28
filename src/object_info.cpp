@@ -39,6 +39,24 @@ namespace
 	}
 }
 
+void drawTidalRings(sf::RenderTarget& window, const CelestialBody& victim, const CelestialBody& heavy, float thickness, sf::Uint8 alpha)
+{
+	const auto zones = RocheLimit::zonesFor(victim, heavy);
+	const auto draw_ring = [&](double radius, sf::Uint8 ring_alpha) {
+		sf::CircleShape ring(static_cast<float>(radius), 90);
+		ring.setOrigin(ring.getRadius(), ring.getRadius());
+		ring.setPosition(heavy.getPosition());
+		ring.setFillColor(sf::Color::Transparent);
+		ring.setOutlineColor(heavy.isMagnetar() ? sf::Color(190, 110, 255, ring_alpha) : sf::Color(255, 140, 0, ring_alpha));
+		ring.setOutlineThickness(thickness);
+		window.draw(ring);
+	};
+	if (zones.breakup > 0.0)
+		draw_ring(zones.breakup, alpha);
+	if (zones.shedding > zones.breakup) // magnetars have no shedding zone
+		draw_ring(zones.shedding, static_cast<sf::Uint8>(alpha * 0.4));
+}
+
 // Helper for double to string with precision
 static std::string d2s(double d, int precision = 2) {
     std::stringstream ss;
@@ -650,13 +668,7 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 		};
 		window.draw(g, 2, sf::Lines);
 
-		double rocheRad = RocheLimit::calculateLimitRadius(target_parent->getRadius() + target->getRadius(), target_parent->isCompactRemnant(), target_parent->isMagnetar());
-		sf::CircleShape omr(rocheRad);
-		omr.setPosition(sf::Vector2f(target_parent->getx(), target_parent->gety()));
-		omr.setOrigin(rocheRad, rocheRad);
-		omr.setFillColor(sf::Color(0, 0, 0, 0));
-		omr.setOutlineColor(target_parent->isMagnetar() ? sf::Color(190, 110, 255, 100) : sf::Color(255, 140, 0, 80));
-		window.draw(omr);
+		drawTidalRings(window, *target, *target_parent, space.click_and_drag_handler.get_zoom(), 160);
 
 		//CENTER OF MASS
 		sf::CircleShape middle(2);

@@ -52,13 +52,56 @@ static void radiusGrowsWithMassWithinType()
 
 static void rocheLimits()
 {
-	const double radii = 10;
-	auto breached = [&](double dist, bool compact, bool magnetar) {
-		return RocheLimit::isBreached(dist, radii, 10.0, 1000.0, compact, magnetar);
-	};
-	check(breached(14.9, false, false) && !breached(15.1, false, false), "normal limit is 1.5x");
-	check(breached(29.9, true, false) && !breached(30.1, true, false), "compact remnant limit is 3x");
-	check(breached(99.9, true, true) && !breached(100.1, true, true), "magnetar limit is 10x");
+	const auto zones = [](const Planet& victim, const Planet& heavy) { return RocheLimit::zonesFor(victim, heavy); };
+	const Planet star(1000), world(40), moon(5), giant(300);
+	Planet hole(4000), magnetar(2000);
+	hole.setType(BLACKHOLE);
+	magnetar.setType(NEUTRONSTAR);
+	near(zones(world, star).breakup, 70, 0.01, "breakup limit of a world at a star");
+	near(zones(world, star).shedding, 90, 0.01, "shedding limit of a world at a star");
+	near(zones(giant, Planet(1200)).shedding, 4.5 * giant.getRadius() * std::cbrt(4.0), 1e-6, "limit formula");
+	near(zones(world, hole).breakup, 111, 0.01, "breakup limit at a black hole");
+	near(zones(moon, giant).shedding, 60, 0.01, "shedding limit of a moon at a gas giant");
+
+	magnetar.setSubType(MAGNETAR);
+	const double magnetic = 10 * (world.getRadius() + magnetar.getRadius());
+	near(zones(world, magnetar).breakup, magnetic, 1e-6, "magnetar limit is 10x the sum of the radii");
+	check(zones(world, magnetar).sheddingDepth(magnetic * 1.01) == 0 && zones(world, magnetar).sheddingDepth(magnetic * 0.99) == 1,
+		"magnetars have no shedding zone");
+
+	check(zones(star, world).shedding == 0 && zones(Planet(400), star).shedding == 0, "heavier and similar bodies are not torn");
+	check(zones(star, hole).shedding > 0 && zones(hole, star).shedding == 0, "black holes tear stars and are not torn");
+	check(zones(Planet(3.9), star).shedding == 0, "small bodies hold together");
+}
+
+static void sheddingFollowsDepthAndTime()
+{
+	const RocheLimit::Zones zones{ 120, 90, 70 };
+	check(zones.sheddingDepth(91) == 0 && zones.sheddingDepth(69) == 1, "depth is 0 outside, 1 inside");
+	near(zones.sheddingDepth(80), 0.5, 1e-9, "depth halfway");
+	check(zones.stretch(121) == 0 && zones.stretch(80) > zones.stretch(100), "stretching grows inwards");
+	near(zones.stretch(60), RocheLimit::MAX_STRETCH, 1e-9, "stretching has a limit");
+
+	double small_steps = 40;
+	for (int i = 0; i < 100; ++i)
+		small_steps -= RocheLimit::shedMass(small_steps, 0.5, 1);
+	near(small_steps, 40 - RocheLimit::shedMass(40, 0.5, 100), 1e-9, "the size of the timestep does not matter");
+	near(RocheLimit::shedMass(5, 1, 1e9), 1, 1e-9, "shedding stops at the minimum breakup mass");
+	check(RocheLimit::shedMass(40, 0, 100) == 0, "nothing is lost outside the zone");
+	for (const double mass : { 4.0, 7.9, 40.0, 300.0 })
+		check(mass / RocheLimit::pieceCount(mass) < RocheLimit::MINIMUM_BREAKUP_SIZE, "pieces do not break up again");
+}
+
+static void splittingOffNeverRefuels()
+{
+	Planet star(610);
+	star.setFuel(100);
+	const double temp = star.getTemp();
+	const Planet part = star.splitOff(20);
+	check(star.getType() == BROWNDWARF, "a star that sheds becomes a brown dwarf");
+	near(star.getFuel() + part.getFuel(), 100, 1e-9, "fuel is only divided");
+	near(star.getMass() + part.getMass(), 610, 1e-12, "mass is only divided");
+	near(star.getTemp(), temp, 1e-9, "temperature stays");
 }
 
 static void gravityPointsTowardsTheOtherBody()
@@ -88,7 +131,7 @@ static void plannedSystemsAreOrdered()
 		for (size_t i = 1; i < plan.orbits.size(); ++i)
 			check(plan.orbits[i] > plan.orbits[i - 1], "orbits increase outwards");
 		if (!plan.orbits.empty())
-			check(plan.orbits.front() > plan.starRadius * 1.5, "innermost orbit is outside the Roche limit");
+			check(plan.orbits.front() > RocheLimit::zonesFor(Planet(50), Planet(plan.starMass)).shedding, "innermost orbit is outside the shedding zone");
 	}
 }
 
@@ -264,6 +307,8 @@ int main()
 	typesFollowMass();
 	radiusGrowsWithMassWithinType();
 	rocheLimits();
+	sheddingFollowsDepthAndTime();
+	splittingOffNeverRefuels();
 	gravityPointsTowardsTheOtherBody();
 	segmentHitsCircle();
 	plannedSystemsAreOrdered();

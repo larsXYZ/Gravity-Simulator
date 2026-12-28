@@ -165,7 +165,24 @@ void Space::full_reset(sf::View& view, const sf::RenderWindow& window)
 	camera_director.reset();
 }
 
-std::vector<int> Space::disintegratePlanet(Planet planet)
+void Space::fadeStarshine(const Planet& star)
+{
+	const auto long_range_luminosity = 30 * sqrt(star.fusionEnergy());
+	const auto short_range_luminosity = 1.5 * star.getRadius();
+	addStarshineFade(star.getPosition(), star.getVelocity(), star.getStarCol(), long_range_luminosity, short_range_luminosity, STARSHINE_FADE_LIFETIME);
+}
+
+// Room for more dust, when it may fill this share of the user's max_particles option.
+size_t Space::dustRoom(double share) const
+{
+	const auto cap = static_cast<size_t>(share * std::clamp(config.max_particles, MAX_PARTICLES_MIN, MAX_PARTICLES_MAX));
+	return particles->size() < cap ? cap - particles->size() : 0;
+}
+
+// With a heavy body: torn by its tides into a line of pieces along the path. The first
+// pieces are faster and the last ones slower, so the line grows into an arc and a ring.
+// Without: pieces fill the disc of the body.
+std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 {
 	const auto match = std::find_if(planets.begin(), planets.end(),
 		[&planet](const auto& p) { return p.getId() == planet.getId(); });
@@ -174,43 +191,50 @@ std::vector<int> Space::disintegratePlanet(Planet planet)
 		return {};
 
 	if (planet.isMainSequenceStar())
-	{
-		sf::Color col = planet.getStarCol();
-		const auto long_range_luminosity = 30 * sqrt(planet.fusionEnergy());
-		const auto short_range_luminosity = 1.5 * planet.getRadius();
-		addStarshineFade(planet.getPosition(), planet.getVelocity(), col, long_range_luminosity, short_range_luminosity, STARSHINE_FADE_LIFETIME);
-	}
+		fadeStarshine(planet);
 
 	if (!RocheLimit::hasMinimumBreakupSize(match->getMass()))
 		return {};
 
-	const auto& particles_by_rad = [planet]()
+	const auto& particles_by_rad = [&]()
 	{
 		// Non-linear relationship: fewer particles for small bodies
 		// Base count scaled by radius^1.5 or similar
 		double rad = planet.getRadius();
+		if (heavy)
+			return static_cast<size_t>(BREAKUP_DUST * rad); // a line shows its dust better than a disc
 		return static_cast<size_t>(25 * rad * std::sqrt(rad));
 	};
 
-	const size_t particle_cap = static_cast<size_t>(std::clamp(config.max_particles, MAX_PARTICLES_MIN, MAX_PARTICLES_MAX));
-	const size_t particle_room = particles->size() < particle_cap ? particle_cap - particles->size() : 0;
-	const auto n_dust_particles = std::min(particle_room, particles_by_rad());
+	const double radius = planet.getRadius();
+	sf::Vector2f half_line, spread; // of the first piece compared with the middle; opposite for the last
+	if (heavy)
+	{
+		const sf::Vector2f along = planet.getVelocity() - heavy->getVelocity();
+		const float speed = std::hypot(along.x, along.y);
+		const sf::Vector2f path = speed > 0 ? along / speed : sf::Vector2f(1, 0);
+		half_line = static_cast<float>(BREAKUP_LINE_LENGTH * radius) * path;
+		spread = static_cast<float>(BREAKUP_SPREAD) * along;
+	}
+
+	const auto n_dust_particles = std::min(dustRoom(), particles_by_rad());
 	for (size_t i = 0; i < n_dust_particles; i++)
 	{
-		const auto scatter_pos = sf::Vector2f(planet.getPosition().x, planet.getPosition().y) + random_vector(planet.getRadius());
-		sf::Vector2f rnd_vel = random_vector(20.0);
+		const auto place = heavy ? static_cast<float>(uniform_random(-1.3, 1.3)) : 0.0f;
+		const auto scatter_pos = planet.getPosition() + place * half_line + random_vector(heavy ? 0.5 * radius * (1.4 - std::abs(place)) : radius); // the line is thinner at its ends
+		sf::Vector2f rnd_vel = random_vector(heavy ? 7.0 : 20.0);
 		rnd_vel *= static_cast<float>(CREATEDUSTSPEEDMULT);
-		const auto scatter_vel = sf::Vector2f(planet.getVelocity().x, planet.getVelocity().y) + rnd_vel;
+		const auto scatter_vel = planet.getVelocity() + place * spread + rnd_vel;
 		const auto lifespan = uniform_random(DUST_LIFESPAN_MIN, DUST_LIFESPAN_MAX);
 
-		double p_temp = planet.getTemp();
+		double p_temp = heavy ? std::max(planet.getTemp(), heavy->isCompactRemnant() ? STREAM_TEMP_COMPACT : STREAM_TEMP) : planet.getTemp();
 		if (uniform_random(0, 100) < 15) p_temp *= 2.5; // 15% of particles are much hotter/glowing
 
 		addParticle(scatter_pos, scatter_vel, 2, lifespan, p_temp);
 	}
 
-	recordEvent("BREAKUP", planet);
-	const auto n_planets{ std::floor(planet.getMass() / RocheLimit::MINIMUM_BREAKUP_SIZE) };
+	recordEvent("BREAKUP", planet, heavy ? heavy->getId() : -1);
+	const double n_planets = heavy ? RocheLimit::pieceCount(planet.getMass()) : std::floor(planet.getMass() / RocheLimit::MINIMUM_BREAKUP_SIZE);
 	const auto mass_per_planet = planet.getMass() / n_planets;
 
 	std::vector<int> generated_ids;
@@ -221,10 +245,12 @@ std::vector<int> Space::disintegratePlanet(Planet planet)
 
 		const float offset_dist = uniform_random(0.0, planet.getRadius() - p.getRadius());
 		const float angle_offset = uniform_random(0.0, 2.0 * PI);
+		const sf::Vector2f scatter(cos(angle_offset) * offset_dist, sin(angle_offset) * offset_dist);
 
-		p.setPosition({ p.getPosition().x + cos(angle_offset) * offset_dist, 
-						p.getPosition().y + sin(angle_offset) * offset_dist });
-		p.setTemp(uniform_random(3500.,6000.));
+		const auto place = heavy ? static_cast<float>((2.0 * n + 1.0) / n_planets - 1.0) : 0.0f; // evenly from -1 to 1 keeps the momentum
+		p.setPosition(planet.getPosition() + place * half_line + (heavy ? 0.4f * (1.1f - std::abs(place)) : 1.0f) * scatter);
+		p.setVelocity(planet.getVelocity() + place * spread);
+		p.setTemp(uniform_random(3500., 6000.) * (heavy && heavy->isCompactRemnant() ? 1.5 : 1.0));
 
 		generated_ids.push_back(addPlanet(std::move(p)));
 	}
@@ -358,12 +384,7 @@ std::vector<int> Space::explodePlanet(Planet planet, CelestialBody* remnant)
 	addExplosion(original_position, size, original_velocity, lifetime);
 
 	if (planet.isMainSequenceStar())
-	{
-		sf::Color col = planet.getStarCol();
-		const auto long_range_luminosity = 30 * sqrt(planet.fusionEnergy());
-		const auto short_range_luminosity = 1.5 * planet.getRadius();
-		addStarshineFade(planet.getPosition(), planet.getVelocity(), col, long_range_luminosity, short_range_luminosity, STARSHINE_FADE_LIFETIME);
-	}
+		fadeStarshine(planet);
 
 	//Fast fragments
 	const size_t particle_cap = static_cast<size_t>(std::clamp(config.max_particles, MAX_PARTICLES_MIN, MAX_PARTICLES_MAX));

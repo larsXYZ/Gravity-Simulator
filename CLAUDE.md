@@ -69,7 +69,8 @@ To show the user a running game instead: `Gravity-Simulator.exe --skip-launcher 
 | Where | What |
 |---|---|
 | `tests/unit/unit_tests.cpp` | Pure rules, no window |
-| `tests/test_physics.py` | Conservation laws, orbits, collisions, Roche limit |
+| `tests/test_physics.py` | Conservation laws, orbits, collisions |
+| `tests/test_roche.py` | Shedding, breakup, mass and momentum of torn bodies, generated moons |
 | `tests/test_scenarios.py` | Star deaths, magnetars, colony ships |
 | `tests/test_saved_scenes.py` | Every scene file loads and runs |
 | `tests/test_repeatable.py` | Same seed gives the same result, on any number of threads |
@@ -88,7 +89,7 @@ To show the user a running game instead: `Gravity-Simulator.exe --skip-launcher 
 | METRICS | `METRICS` | JSON: iteration, time, bodies, particles, mass, momentum, energy, invalid_bodies, fps, update_ms, draw_ms |
 | OBJECT | `OBJECT <id>` | JSON with everything about one body |
 | LAGRANGE | `LAGRANGE` | JSON: the pair in Object Info and its points L1..L5 (`x`, `y`, `stable`, `confidence` 0..1), or `NONE`; also with the layer off |
-| HISTORY | `HISTORY [since_iteration]` | JSON list of `COLLISION`, `BREAKUP`, `STAR_DEATH`, `WHITE_DWARF_COLLAPSE` since the last reset/load (max 5000) |
+| HISTORY | `HISTORY [since_iteration]` | JSON list of `COLLISION`, `SHEDDING` (once each time a body starts losing mass to `other`), `BREAKUP` (`other`: the body that tore it, -1 for an explosion), `STAR_DEATH`, `WHITE_DWARF_COLLAPSE` since the last reset/load (max 5000) |
 | ERRORS | `ERRORS` | warnings and errors shown in Diagnostics, or `NONE` |
 | SHOT | `SHOT <path>` | saves the drawn window as an image, `OK <w> <h> <path>`; also works when hidden or covered |
 | QUIT | `QUIT` | `OK` — closes the game |
@@ -208,7 +209,12 @@ Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()
 - **Colony ships**: use a Lambert orbital-transfer planner around the common central body (star, shared parent for moons, etc.) with a small N-body target predictor and receding-horizon guidance; timeout 80,000 time units; cadence/16-ship cap/retargeting/particle trail preserved.
 - **Player ship landing**: `SpaceShip` lands on `ROCKY`/`TERRESTRIAL` worlds below `TERRESTRIALLIMIT` when relative speed <= `maxCollisionSpeed` (0.5); it snaps to the surface and rides the planet, locks controls for ~60 frames, and `Up` takes off along the outward normal. Fast impacts/non-landable bodies keep the existing shield/explosion behavior.
 - **Remnant cooling**: `WHITEDWARF`/`NEUTRONSTAR` radiative cooling is divided by `REMNANT_COOLING_SLOWDOWN` (400; ~18-22 h time constant at 1x, no floor). Habitable distance is shown by the **Habitability** / **Temperature** layers — do NOT render goldilocks/HZ rings in Object Info or tool previews.
-- **Magnetar Roche limit**: `NEUTRONSTAR` + `MAGNETAR` subtype uses `RocheLimit::MAGNETAR_DIST_MULTIPLIER` (10× radiusSum) instead of normal 1.5× / compact remnant 3×; all Roche call sites (simulation, predictor, placement preview, Object Info parent ring) pass `isMagnetar()` and magnetar rings are purple.
+- **Roche limit** (`src/roche_limit.h`, the only place with the rule and its constants): limit = k × victim radius × cbrt(heavy mass / victim mass). `STRETCH_K` 6 (turns egg-shaped, drawing only), `SHEDDING_K` 4.5 (loses mass, faster when deeper: `SHEDDING_RATE` 1/1000 per time unit at the inner edge), `BREAKUP_K` 3.5 (bursts). Used by the simulation, predictor (path is orange while shedding), rings of the placement preview and Object Info (`drawTidalRings`: breakup, and fainter shedding) and the system generator, which keeps worlds and moons outside the shedding zone.
+  - Not torn: compact remnants, bodies below mass 4 (shedding stops there, a body on a circular orbit in the zone ends as a small survivor) and bodies above 30% of the heavy body's mass, which merge instead; the 30% rule does not apply to compact remnants.
+  - `Space::shedMass`: dust has no mass, so all shed mass, momentum, heat and fuel go to the heavy body at once (`splitOff` + `becomeAbsorbedBy`); the dust stream is only its look. Losing mass never refuels a star; a brown dwarf fed above 600 ignites with full fuel, as in a merger.
+  - `disintegratePlanet` with a heavy body lines the pieces up along the path (faster first, slower last: becomes an arc, then a ring). The pieces are lighter than 4, so they do not break up again. Without one (explosions) they fill a disc as before.
+  - Streams use at most `STREAM_DUST_SHARE` (70%) of `max_particles`. Their looks are `STREAM_*` and `BREAKUP_*` in `CONSTANTS.h`.
+- **Magnetar Roche limit**: `NEUTRONSTAR` + `MAGNETAR` subtype tears bodies with its magnetic field at `RocheLimit::MAGNETAR_DIST_MULTIPLIER` (10× radiusSum), without a shedding zone; its ring is purple.
 - **Warm worlds radiate**: `CelestialBody::emitsHeat()` is true for any world with positive temp/radius (luminosity `SBconst*r²*T`), so large warm gas giants/terrestrials contribute to the shared heat loop, particles, `thermalEnergyAtPosition`, and Temperature/Habitability layers (cold/small worlds negligible). Field sampling clamps emitter distance to `max(dist, bodyRadius, 1)` so a sample inside a body stays at its surface value (continuous, no transparent/hot blinking grid point).
 - **Runtime resources**: shaders/fonts are resolved via `diag::resolveResourcePath()` relative to the executable directory (plus cwd/install layouts), so launching from another working directory does not disable Bloom or break fonts.
 

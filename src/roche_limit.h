@@ -1,64 +1,106 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
+
+// Tidal forces: how close a body can come to a heavier one before it is stretched,
+// loses its outer layers, and breaks up. The only place that knows the rule; used by
+// the simulation, the trajectory predictor, the rings drawn by the tools and the
+// system generator.
+//
+//     limit = k x victim radius x cbrt(heavy mass / victim mass)
+//
+// A fluid body has k = 2.44 in reality. The larger values show more of it.
 namespace RocheLimit {
-    // Constants moved from CONSTANTS.h
-    inline constexpr double DIST_MULTIPLIER = 1.5;
-    inline constexpr double REMNANT_DIST_MULTIPLIER = 3.0; // compact remnants have stronger tidal forces
-    // Magnetars have an extreme magnetic field that tears bodies apart from afar.
+    inline constexpr double STRETCH_K = 6.0;   // starts to turn egg-shaped
+    inline constexpr double SHEDDING_K = 4.5;  // starts to lose its outer layers
+    inline constexpr double BREAKUP_K = 3.5;   // bursts
+
+    // Magnetars tear with their magnetic field, not with tides: a multiple of the
+    // sum of the radii, without a shedding zone.
     inline constexpr double MAGNETAR_DIST_MULTIPLIER = 10.0;
+    inline constexpr double MAGNETAR_STRETCH_MULTIPLIER = 13.0;
+
+    // Two bodies of similar mass merge instead of tearing each other apart.
+    // Compact remnants tear bodies of any mass.
     inline constexpr double SIZE_DIFFERENCE = 0.3;
+    // Lighter bodies hold together: they neither shed nor break up.
     inline constexpr double MINIMUM_BREAKUP_SIZE = 4.0;
+    // Pieces of a torn body are lighter than MINIMUM_BREAKUP_SIZE, so they do not break up again.
+    inline constexpr int MINIMUM_PIECES = 4;
 
-    /**
-     * @brief Checks if the mass ratio is sufficient for disintegration.
-     * 
-     * @param victimMass The mass of the body being checked.
-     * @param aggressorMass The mass of the other body.
-     * @param aggressorIsBlackHole Is the aggressor a black hole?
-     * @return true if the mass ratio allows for disintegration.
-     */
-    inline bool checkMassRatio(double victimMass, double aggressorMass, bool aggressorIsBlackHole) {
-        return (aggressorIsBlackHole ? true : victimMass / aggressorMass < SIZE_DIFFERENCE);
+    // Part of the mass lost per time unit at the inner edge of the shedding zone.
+    inline constexpr double SHEDDING_RATE = 1.0 / 1000.0;
+    // Extra length at the breakup limit.
+    inline constexpr double MAX_STRETCH = 0.4;
+
+    // Radius over cube root of mass: the part of the limit that belongs to the victim.
+    // Kept apart so that the main loop needs no cube root for each pair.
+    inline double looseness(double radius, double mass) {
+        return radius / std::cbrt(mass);
     }
 
-    /**
-     * @brief Calculates the Roche limit radius distance.
-     * 
-     * @param radiusSum The sum of the radii of the two bodies.
-     * @return The distance at which the Roche limit is considered breached.
-     */
-    inline double calculateLimitRadius(double radiusSum, bool aggressorIsRemnant = false, bool aggressorIsMagnetar = false) {
-        double mult = aggressorIsMagnetar ? MAGNETAR_DIST_MULTIPLIER
-                    : (aggressorIsRemnant ? REMNANT_DIST_MULTIPLIER : DIST_MULTIPLIER);
-        return mult * radiusSum;
+    inline bool canDisrupt(double victimMass, double heavyMass, bool heavyIsCompact) {
+        return heavyIsCompact || victimMass < SIZE_DIFFERENCE * heavyMass;
     }
 
-    /**
-     * @brief Checks if the Roche limit is breached.
-     * 
-     * @param distance The distance between the two bodies.
-     * @param radiusSum The sum of the radii of the two bodies.
-     * @param victimMass The mass of the body being checked for disintegration.
-     * @param aggressorMass The mass of the other body.
-     * @param aggressorIsRemnant Is the aggressor a compact remnant? (also passed
-     *        to checkMassRatio as its aggressorIsBlackHole flag to preserve
-     *        existing mass-ratio semantics.)
-     * @param aggressorIsMagnetar Is the aggressor a magnetar? Takes precedence for
-     *        the distance multiplier.
-     * @return true if the Roche limit is breached, false otherwise.
-     */
-    inline bool isBreached(double distance, double radiusSum, double victimMass, double aggressorMass, bool aggressorIsRemnant, bool aggressorIsMagnetar = false) {
-        return distance < calculateLimitRadius(radiusSum, aggressorIsRemnant, aggressorIsMagnetar) &&
-               checkMassRatio(victimMass, aggressorMass, aggressorIsRemnant);
-    }
-
-    /**
-     * @brief Checks if a mass is large enough to be subject to Roche limit disintegration.
-     * 
-     * @param mass The mass to check.
-     * @return true if it can disintegrate.
-     */
     inline bool hasMinimumBreakupSize(double mass) {
         return mass >= MINIMUM_BREAKUP_SIZE;
+    }
+
+    // Distances between the centres of a victim and a heavy body.
+    struct Zones {
+        double stretching;
+        double shedding;
+        double breakup;
+
+        // 0 at the outer edge of the shedding zone, 1 at the breakup limit.
+        double sheddingDepth(double distance) const {
+            if (distance >= shedding) return 0.0;
+            return distance <= breakup ? 1.0 : (shedding - distance) / (shedding - breakup);
+        }
+
+        // Extra length of the victim along the line to the heavy body, 0 to MAX_STRETCH.
+        double stretch(double distance) const {
+            const double t = std::clamp((stretching - distance) / (stretching - breakup), 0.0, 1.0);
+            return MAX_STRETCH * t * t;
+        }
+    };
+
+    inline Zones zones(double victimLooseness, double heavyMassCbrt, double radiusSum, bool heavyIsMagnetar) {
+        if (heavyIsMagnetar) {
+            const double limit = MAGNETAR_DIST_MULTIPLIER * radiusSum;
+            return { MAGNETAR_STRETCH_MULTIPLIER * radiusSum, limit, limit };
+        }
+        const double scale = victimLooseness * heavyMassCbrt;
+        return { STRETCH_K * scale, SHEDDING_K * scale, BREAKUP_K * scale };
+    }
+
+    // The same for two bodies (anything with the getters of CelestialBody).
+    // All zero when the heavy body cannot tear this victim.
+    template <typename Body>
+    Zones zonesFor(const Body& victim, const Body& heavy) {
+        if (victim.isCompactRemnant() || !hasMinimumBreakupSize(victim.getMass()) ||
+            !canDisrupt(victim.getMass(), heavy.getMass(), heavy.isCompactRemnant()))
+            return { 0.0, 0.0, 0.0 };
+        return zones(looseness(victim.getRadius(), victim.getMass()), std::cbrt(heavy.getMass()),
+            victim.getRadius() + heavy.getRadius(), heavy.isMagnetar());
+    }
+
+    // Mass lost during dt. Exponential, so that the size of the timestep does not matter.
+    inline double shedMass(double mass, double depth, double dt) {
+        if (depth <= 0.0 || mass <= MINIMUM_BREAKUP_SIZE) return 0.0;
+        return std::min(mass * (1.0 - std::exp(-SHEDDING_RATE * depth * dt)), mass - MINIMUM_BREAKUP_SIZE);
+    }
+
+    // Pieces of a torn body, each lighter than MINIMUM_BREAKUP_SIZE.
+    inline int pieceCount(double mass) {
+        return std::max(static_cast<int>(mass / MINIMUM_BREAKUP_SIZE) + 1, MINIMUM_PIECES);
+    }
+
+    // Distance from the victim to the point between the bodies where its own pull ends (L1).
+    // Approximation for a light victim.
+    inline double l1Distance(double distance, double victimMass, double heavyMass) {
+        return distance * std::min(std::cbrt(victimMass / (3.0 * heavyMass)), 0.5);
     }
 }

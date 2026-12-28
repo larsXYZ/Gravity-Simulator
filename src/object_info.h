@@ -11,6 +11,11 @@
 #include "orbit_partner.h"
 
 class Space;
+class CelestialBody;
+
+// The breakup limit, and fainter around it the start of the shedding zone.
+// Draws nothing when the heavy body cannot tear this victim.
+void drawTidalRings(sf::RenderTarget& window, const CelestialBody& victim, const CelestialBody& heavy, float thickness, sf::Uint8 alpha);
 
 struct LagrangePair
 {
