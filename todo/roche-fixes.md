@@ -41,3 +41,9 @@ Cause (from the code): `addStream` stops the moment the body bursts, and its dus
 - [ ] Only dust changes: pieces, mass and momentum as before
 - [ ] No gap in a picture series around the breakup: the user's scene, a small moon, a black hole, timestep 1 and 10
 - [ ] Approved by the user
+
+Pieces too (user, 2026-12-28), a wanted change to the simulation:
+> "in my mind it would be logical that the disintegrating pieces are torn apart the same direction as the particles.."
+
+- [ ] Pieces start in the stretched shape, from tip to tip, and move apart like the dust; mass and momentum kept
+- [ ] They still become an arc and a ring; share swallowed or escaping compared with before
