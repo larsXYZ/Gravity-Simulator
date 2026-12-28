@@ -12,7 +12,7 @@ User (2026-12-28):
 - [ ] Options: fuel burn goes to 10x instead of 25x
 - [ ] Scenario menu: clearer separation between the player's own and the ones that come with the game
 - [ ] Scenario menu with many scenarios: grows to 16 rows, then scrolls (check with 30 of your own, also at 800x600)
-- [ ] Deleting your own scenarios from the menu, never the ones of the game. The user asked whether there should be one: **needs a yes, with a picture**
+- [ ] Deleting your own scenarios from the menu, never the ones of the game. The user: "Yes, with a question" (asks first, file goes to the Recycle Bin)
 
 ## B. More light when a small star is torn apart
 
