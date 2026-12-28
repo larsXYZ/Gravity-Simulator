@@ -12,6 +12,8 @@ Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-
 [IN_PROGRESS] gfx-light     Smooth edges and light, lit planets, hot worlds -> graphics-light.md
 
 === v1.5, ROUND 3 ===============================================================
+[PLANNED]     roche-layer   Roche limit layer; the rings move there from Object Info -> roche-layer.md
+[PLANNED]     orbit-layer   Orbit of the selected body as a layer -> orbit-layer.md
 [PLANNED]     gfx-effects   Black holes, supernovae, trails -> graphics-effects.md
 
 === PLANNED FOR v1.6 ============================================================
