@@ -1,6 +1,6 @@
 # Split up `space.cpp` (starting with `colony.h` / `colony.cpp`)
 
-Status: **planned / requested** (2026-12-27). Priority: **after the current v1.4 feature work is verified/committed and after the trailer capture/plan**, before the rest of the backlog. Do not start while feature subagents are still editing `space.cpp` / `space.h`.
+Status: **IN_PROGRESS** (2026-12-28). Round 1 of v1.5: Phase 1 only (mechanical).
 
 User request:
 > "I want us to split space.cpp up. Lets do the most immediate wins first, I'd love splitting out into colony.h /.cpp as an example."

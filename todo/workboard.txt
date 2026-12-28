@@ -2,18 +2,22 @@ GRAVITY SIMULATOR - WORKBOARD (local Azure DevOps-style backlog)
 Branch: feature/v1.5        Last updated: 2026-12-28
 States: IN_PROGRESS | READY_NEXT | PLANNED | REQUESTED | DESIGN | DONE | BLOCKED
 Each line links to a detailed PBI file in this folder.
-Order: v1.5 foundation for AI agent work -> split space.cpp -> graphics polish and player features.
+Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-effects, ui-look -> release checks.
 
-=== CURRENT / ACTIVE: v1.5 FOUNDATION ===========================================
-[IN_PROGRESS] trailer-dir   One top-level trailer folder instead of trailer + trailer2 -> trailer-folder.md
+=== v1.5, ROUND 1 ===============================================================
+[IN_PROGRESS] space-split   Split up space.cpp -> space-split.md
+[IN_PROGRESS] ui-control    UDP MOUSE/KEYDOWN/UI commands and interface tests -> ui-control.md
+[IN_PROGRESS] trailer-dir   One top-level trailer folder; moved, only its window test is left to run -> trailer-folder.md
 
-=== NEXT ========================================================================
-[PLANNED]     space-split   Split up space.cpp (first extraction: colony.h / colony.cpp, then UI/persistence/generation/render) -> space-split.md
-[PLANNED]     ui-control    UDP MOUSE/UI commands and interface tests -> v1.5-autonomy.md
+=== v1.5, ROUND 2 (after the split) =============================================
 [PLANNED]     scenarios     Scenario menu from a bottom-right icon, incl. a recreation of the solar system -> scenario-menu.md
-[PLANNED]     lagrange      v1.5 SCOPE: Lagrange point layer, L1-L5 of the selected body and what it orbits -> lagrange-points.md
-[PLANNED]     roche         v1.5 SCOPE: Roche limit rework, tidal shedding then breakup -> roche-rework.md
-[DESIGN]      graphics      Keep the minimal look, with more polish; includes the look of hot worlds -> v1.5-graphics.md
+[PLANNED]     lagrange      Lagrange point layer, L1-L5 of the selected body and what it orbits -> lagrange-points.md
+[PLANNED]     roche         Roche limit rework, tidal shedding then breakup -> roche-rework.md
+[PLANNED]     gfx-light     Smooth edges and light, lit planets, hot worlds -> graphics-light.md
+
+=== v1.5, ROUND 3 ===============================================================
+[PLANNED]     gfx-effects   Black holes, supernovae, trails -> graphics-effects.md
+[PLANNED]     ui-look       Dark, flat, larger interface that scales with the window -> interface-look.md
 
 === PLANNED FOR v1.6 ============================================================
 [PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped (after roche) -> heat-effects.md
