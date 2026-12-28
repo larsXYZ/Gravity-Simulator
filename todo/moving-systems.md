@@ -1,6 +1,6 @@
 # Generated systems with a speed
 
-Status: **PLANNED** (2026-12-28), after v1.5.
+Status: **IN_PROGRESS** (2026-12-28), v1.5.
 
 **Decided** (user, 2026-12-28): "I like the ctrl holding solution, its a nice extra functionality. Dont worry about the other "issues"".
 Build only the speed with Ctrl for H and G, with the arrow, speed text and hint from question 1. Not: setting systems in orbit around a star, a new scenario, or anything about fuel burn, heat or orbit times.
