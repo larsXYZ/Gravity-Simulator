@@ -43,8 +43,6 @@ struct LayerContext
 	int vizDensity{ VIZ_DENSITY_DEFAULT };
 
 	const CelestialBody* placedBody{ nullptr };  // being placed with a tool
-	const CelestialBody* placedNear{ nullptr };
-	bool placedPair{ false };                    // shown instead of the pair in Object Info
 
 	// Placement of the unified screen-space layer indicator panel (the compact
 	// white box listing all active layer titles), expressed as insets in pixels

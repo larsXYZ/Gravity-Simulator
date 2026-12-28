@@ -5,6 +5,7 @@
 #include "roche_limit.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -1144,74 +1145,130 @@ namespace
 		// Under the bodies.
 		void drawScene(const LayerContext& ctx) override
 		{
-			const bool placing = ctx.placedBody && ctx.placedNear;
-			if (placing && ctx.placedPair && drawPair(ctx.scene, *ctx.placedBody, *ctx.placedNear))
+			if (ctx.placedBody && ctx.space.config.gravity_enabled && drawPlacing(ctx, *ctx.placedBody))
 				return;
 			const Planet* target = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().get_target_id());
 			const Planet* partner = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().getPartnerId());
-			if (target && partner)
-				drawPair(ctx.scene, *target, *partner);
-			if (!placing || ctx.placedPair) return;
-			// Not twice when the pair already shows the same one.
-			for (const auto& [victim, heavy] : { std::pair{ target, partner }, { partner, target } })
-				if (victim && heavy == ctx.placedNear && sameArea(*victim, *ctx.placedBody, *heavy, ctx.zoom))
-					return;
-			drawDangerArea(ctx.scene, *ctx.placedBody, *ctx.placedNear);
+			if (!target || !partner) return;
+			// Whichever is torn. At most one of the two can tear the other.
+			const PixelView toPixels(ctx.scene);
+			auto area = dangerArea(toPixels, *target, *partner);
+			if (!area)
+				area = dangerArea(toPixels, *partner, *target);
+			if (area)
+				draw(ctx.scene, { *area }, area->center);
 		}
 
 	private:
-		// Whichever is torn. At most one of the two can tear the other. False when neither can.
-		static bool drawPair(sf::RenderTarget& target, const Planet& a, const Planet& b)
+		// In screen pixels.
+		struct Area
 		{
-			return drawDangerArea(target, a, b) || drawDangerArea(target, b, a);
-		}
+			Vec2d center;
+			double breakup, shedding;
+			sf::Color color;
+		};
 
-		// To within a pixel.
-		static bool sameArea(const Planet& a, const Planet& b, const Planet& heavy, float pixel)
+		// Around every body that would tear the new one, and around the new one when it would tear
+		// the body in Object Info. False when there is none of either.
+		bool drawPlacing(const LayerContext& ctx, const CelestialBody& placed)
 		{
-			const auto first = RocheLimit::zonesFor(a, heavy), second = RocheLimit::zonesFor(b, heavy);
-			return std::abs(first.shedding - second.shedding) < pixel && std::abs(first.breakup - second.breakup) < pixel;
+			const PixelView toPixels(ctx.scene);
+			std::vector<Area> areas;
+			bool any = false;
+			const auto add = [&](const CelestialBody& victim, const CelestialBody& heavy) {
+				const auto area = dangerArea(toPixels, victim, heavy);
+				if (!area) return;
+				any = true;
+				// Too small to see, hidden under its own body, or outside the view.
+				const double dx = area->center.x - std::clamp(area->center.x, 0.0, toPixels.screen.x);
+				const double dy = area->center.y - std::clamp(area->center.y, 0.0, toPixels.screen.y);
+				if (area->shedding >= 2.0 && area->shedding > heavy.getRadius() * toPixels.pixelsPerUnit
+					&& std::hypot(dx, dy) < area->shedding + 1.0)
+					areas.push_back(*area);
+			};
+			for (const Planet& heavy : ctx.space.getPlanets())
+				add(placed, heavy);
+			if (const Planet* selected = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().get_target_id()))
+				add(*selected, placed);
+			draw(ctx.scene, areas, toPixels(Vec2d()));
+			return any;
 		}
 
 		// Around the heavy body: where the victim would shed mass, and stronger where it would be torn apart.
-		static bool drawDangerArea(sf::RenderTarget& target, const Planet& victim, const Planet& heavy)
+		static std::optional<Area> dangerArea(const PixelView& toPixels, const CelestialBody& victim, const CelestialBody& heavy)
 		{
 			const auto zones = RocheLimit::zonesFor(victim, heavy);
-			if (zones.breakup <= 0.0) return false;
-			const PixelView toPixels(target);
-			const Vec2d center = toPixels(Vec2d(heavy.getPosition()));
-			const double breakup = zones.breakup * toPixels.pixelsPerUnit, shedding = zones.shedding * toPixels.pixelsPerUnit;
-			const sf::Color color = dangerColor(heavy);
-
-			sf::VertexArray shapes(sf::PrimitiveType::Triangles);
-			// Lightly tinted and hatched, crosswise where it is torn apart.
-			appendDisc(shapes, center, shedding, sf::Color(color.r, color.g, color.b, 12));
-			appendDisc(shapes, center, breakup, sf::Color(color.r, color.g, color.b, 29));
-			appendHatching(shapes, center, shedding, toPixels.screen, 1, color);
-			appendHatching(shapes, center, breakup, toPixels.screen, -1, color);
-			drawPixels(target, shapes);
-			return true;
+			if (zones.breakup <= 0.0) return std::nullopt;
+			return Area{ toPixels(Vec2d(heavy.getPosition())), zones.breakup * toPixels.pixelsPerUnit,
+				zones.shedding * toPixels.pixelsPerUnit, dangerColor(heavy) };
 		}
+
+		// Lightly tinted and hatched, crosswise where it is torn apart. Where areas overlap, each
+		// of the four sorts of shapes counts once, so that they do not add up; for that the lines
+		// of all of them have to lie on the same grid, through `anchor`.
+		void draw(sf::RenderTarget& target, const std::vector<Area>& areas, Vec2d anchor)
+		{
+			const Vec2d screen(target.getSize());
+			for (sf::VertexArray& shapes : sorts_)
+			{
+				shapes.setPrimitiveType(sf::PrimitiveType::Triangles);
+				shapes.clear(); // keeps the memory
+			}
+			for (const Area& a : areas)
+			{
+				const sf::Color color = a.color;
+				appendDisc(sorts_[0], a.center, a.shedding, sf::Color(color.r, color.g, color.b, 12));
+				appendDisc(sorts_[1], a.center, a.breakup, sf::Color(color.r, color.g, color.b, 29));
+				appendHatching(sorts_[2], a.center, a.shedding, anchor, screen, 1, color);
+				appendHatching(sorts_[3], a.center, a.breakup, anchor, screen, -1, color);
+			}
+
+			const sf::Vector2u size = target.getSize();
+			if (areas.size() > 1 && union_.getSize() != size && !union_.create(size.x, size.y))
+				diag::warn("Roche limit", "Overlapping areas add up: no render texture");
+			const bool merge = areas.size() > 1 && union_.getSize() == size;
+			for (const sf::VertexArray& shapes : sorts_)
+			{
+				if (shapes.getVertexCount() == 0) continue;
+				if (!merge)
+				{
+					drawPixels(target, shapes);
+					continue;
+				}
+				union_.clear(sf::Color::Transparent);
+				union_.draw(shapes, sf::BlendMode(sf::BlendMode::One, sf::BlendMode::One, sf::BlendMode::Max));
+				union_.display();
+				drawPixels(target, sf::Sprite(union_.getTexture()));
+			}
+		}
+
+		std::array<sf::VertexArray, 4> sorts_;
+		sf::RenderTexture union_;
 
 		// The edge fades over one pixel, so that it is smooth.
 		static void appendDisc(sf::VertexArray& triangles, Vec2d center, double radius, sf::Color color)
 		{
 			const sf::Color clear(color.r, color.g, color.b, 0);
 			const int corners = std::clamp(static_cast<int>(8 * std::sqrt(radius)), 24, 20000);
-			const auto corner = [&](int i, double r) {
-				const double angle = 2 * PI * i / corners;
-				return sf::Vector2f(center + Vec2d(std::cos(angle), std::sin(angle)) * r);
-			};
 			const double inner = std::max(radius - 0.5, 0.0), outer = radius + 0.5;
-			for (int i = 0; i < corners; ++i)
-				for (const auto& [place, c] : { std::pair{ sf::Vector2f(center), color }, { corner(i, inner), color }, { corner(i + 1, inner), color },
-					{ corner(i, inner), color }, { corner(i, outer), clear }, { corner(i + 1, outer), clear },
-					{ corner(i, inner), color }, { corner(i + 1, outer), clear }, { corner(i + 1, inner), color } })
+			const sf::Vector2f middle(center);
+			sf::Vector2f in(center + Vec2d(inner, 0)), out(center + Vec2d(outer, 0));
+			for (int i = 1; i <= corners; ++i)
+			{
+				const double angle = 2 * PI * i / corners;
+				const Vec2d direction(std::cos(angle), std::sin(angle));
+				const sf::Vector2f nextIn(center + direction * inner), nextOut(center + direction * outer);
+				for (const auto& [place, c] : { std::pair{ middle, color }, { in, color }, { nextIn, color },
+					{ in, color }, { out, clear }, { nextOut, clear },
+					{ in, color }, { nextOut, clear }, { nextIn, color } })
 					triangles.append(sf::Vertex(place, c));
+				in = nextIn;
+				out = nextOut;
+			}
 		}
 
-		// Slanted lines inside a circle.
-		static void appendHatching(sf::VertexArray& triangles, Vec2d center, double radius, Vec2d screen, int slant, sf::Color color)
+		// Slanted lines inside a circle, one of them through `anchor`.
+		static void appendHatching(sf::VertexArray& triangles, Vec2d center, double radius, Vec2d anchor, Vec2d screen, int slant, sf::Color color)
 		{
 			constexpr double gap = 9.0;
 			color.a = 60;
@@ -1219,11 +1276,12 @@ namespace
 			const Vec2d middle = screen * 0.5 - center;
 			const double view = std::hypot(screen.x, screen.y) / 2;
 			const double there = middle.x * across.x + middle.y * across.y, here = middle.x * along.x + middle.y * along.y;
-			const int first = static_cast<int>(std::ceil(std::max(-radius, there - view) / gap));
-			const int last = static_cast<int>(std::floor(std::min(radius, there + view) / gap));
+			const double shift = std::fmod((anchor - center).x * across.x + (anchor - center).y * across.y, gap);
+			const int first = static_cast<int>(std::ceil((std::max(-radius, there - view) - shift) / gap));
+			const int last = static_cast<int>(std::floor((std::min(radius, there + view) - shift) / gap));
 			for (int i = first; i <= last; ++i)
 			{
-				const double off = i * gap, half = std::sqrt(radius * radius - off * off);
+				const double off = shift + i * gap, half = std::sqrt(radius * radius - off * off);
 				const double from = std::max(-half, here - view), to = std::min(half, here + view);
 				if (from < to)
 					appendSoftLine(triangles, sf::Vector2f(center + across * off + along * from),

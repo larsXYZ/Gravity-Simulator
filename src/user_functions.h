@@ -99,15 +99,8 @@ PredictionResult predict_trajectory(const std::vector<class CelestialBody>& plan
 
 void executeFunction(FunctionContext& context);
 
-// A body that is about to be added, and the one it is compared with.
-struct Placement
-{
-	Planet body;
-	int other_id;
-	bool is_pair{ false }; // either may tear the other, else only the new one is torn
-};
-// Of the chosen tool; nothing when it does not add a body or there is no other body.
-std::optional<Placement> currentPlacement(const FunctionContext& context);
+// The body the chosen tool is about to add; nothing when it does not add one.
+std::optional<Planet> bodyBeingPlaced(const FunctionContext& context);
 // Drops an unfinished drag without applying it.
 void cancelFunction();
 void giveFunctionEvent(FunctionContext& context, sf::Event event);

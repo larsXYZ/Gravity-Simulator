@@ -329,21 +329,11 @@ Planet newBody(const FunctionContext& context, sf::Vector2f position)
 	return body;
 }
 
-// The body that pulls hardest at a new one, like the partner in Object Info.
-std::optional<Placement> placeAt(const FunctionContext& context, sf::Vector2f position, const std::vector<Planet>& around)
-{
-	const Planet body = newBody(context, position);
-	const int heavy = context.space.config.gravity_enabled ? findStrongestAttractor(around, body) : -1;
-	if (heavy == -1)
-		return std::nullopt;
-	return Placement{ body, heavy };
-}
-
 class IUserFunction
 {
 public:
-	// The body being placed, and the one whose tides matter to it.
-	virtual std::optional<Placement> placement(const FunctionContext& context) const { return std::nullopt; }
+	// Where the body the tool is about to add would be.
+	virtual std::optional<sf::Vector2f> placingAt(const FunctionContext& context) const { return std::nullopt; }
 	virtual void reset() {}
 	virtual ~IUserFunction() = default;
 	virtual void on_selection(FunctionContext& context)
@@ -383,12 +373,9 @@ public:
         updateGuiSize(context.new_object_info, 1);
 	}
 
-	std::optional<Placement> placement(const FunctionContext& context) const override
+	std::optional<sf::Vector2f> placingAt(const FunctionContext& context) const override
 	{
-		const Planet* selected = context.space.findPlanetPtr(context.space.object_info.get_target_id());
-		if (!selected || !context.space.config.gravity_enabled)
-			return std::nullopt;
-		return Placement{ newBody(context, mouseToggle ? start_pos : context.mouse_pos_world), selected->getId(), true };
+		return mouseToggle ? start_pos : context.mouse_pos_world;
 	}
 
 	void execute(FunctionContext& context) override
@@ -519,11 +506,9 @@ public:
         updateGuiSize(context.new_object_info, 1);
 	}
 
-	std::optional<Placement> placement(const FunctionContext& context) const override
+	std::optional<sf::Vector2f> placingAt(const FunctionContext& context) const override
 	{
-		if (state == InOrbitFunctionState::PARENT_FOUND)
-			return Placement{ newBody(context, context.mouse_pos_world), target_planet_id };
-		return placeAt(context, context.mouse_pos_world, context.space.planets);
+		return context.mouse_pos_world;
 	}
 
 	void execute(FunctionContext& context) override
@@ -1142,13 +1127,9 @@ public:
 		}
 	}
 
-	std::optional<Placement> placement(const FunctionContext& context) const override
+	std::optional<sf::Vector2f> placingAt(const FunctionContext& context) const override
 	{
-		std::vector<Planet> chosen;
-		for (const auto id : object_ids)
-			if (const Planet* planet = context.space.findPlanetPtr(id))
-				chosen.push_back(*planet);
-		return placeAt(context, context.mouse_pos_world, chosen.empty() ? context.space.planets : chosen);
+		return context.mouse_pos_world;
 	}
 
 	void execute(FunctionContext& context) override
@@ -1338,10 +1319,10 @@ public:
 		prev_type = context.type;
 	}
 
-	std::optional<Placement> placement(const FunctionContext& context) const
+	std::optional<sf::Vector2f> placingAt(const FunctionContext& context) const
 	{
 		const auto match = executioners.find(context.type);
-		return match == executioners.end() ? std::nullopt : match->second->placement(context);
+		return match == executioners.end() ? std::nullopt : match->second->placingAt(context);
 	}
 
 	void cancel()
@@ -1368,9 +1349,12 @@ void executeFunction(FunctionContext& context)
 	executioners.execute(context);
 }
 
-std::optional<Placement> currentPlacement(const FunctionContext& context)
+std::optional<Planet> bodyBeingPlaced(const FunctionContext& context)
 {
-	return executioners.placement(context);
+	const auto position = executioners.placingAt(context);
+	if (!position)
+		return std::nullopt;
+	return newBody(context, *position);
 }
 
 void cancelFunction()

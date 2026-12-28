@@ -1,6 +1,6 @@
 # Fixes from playing v1.5
 
-Status: **IN_PROGRESS** (2026-12-28), v1.5.
+Status: **DONE** (2026-12-28), v1.5.
 
 User (2026-12-28):
 > "When i have roche limit visualization enabled it is not shown when I add new objects (N / O / A).. It shall be visible then...."
@@ -35,7 +35,9 @@ User (2026-12-28):
 
 With the layer on and N, O or A chosen: the area around every body that would tear the new one, for its present mass. This replaces the rule "only the selected body" for N, and "only the parent" for O and A. A new body so heavy that it would tear the selected one keeps its own area, as now.
 
-- [ ] Shown for every body that would tear the new one, and for no other
-- [ ] Follows the mass slider; gone with another tool or with the layer off
-- [ ] Drawing time measured with many bodies (10, 100, 1000), only what is in view is drawn
-- [ ] Overlapping areas stay readable; pictures approved by the user
+- [x] Shown for every body that would tear the new one, and for no other
+- [x] Follows the mass slider; gone with another tool or with the layer off
+- [x] Drawing time measured with many bodies (10, 100, 1000), only what is in view is drawn
+- [x] Overlapping areas stay readable; pictures approved by the user
+
+Frame time (Release, N, all in view, layer off -> on): 10 bodies 4-5 -> 5-6 ms, 100: 5 -> 8-9 ms, 1000 (800 areas): 5 -> 35-38 ms. Overlapping areas are merged, with all hatching on one grid.

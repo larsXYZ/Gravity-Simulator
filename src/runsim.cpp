@@ -450,13 +450,9 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			layerCtx.layerIndicatorRightInset = winSize.x - (leftmostIconX - 8.0f);
 			layerCtx.layerIndicatorBottomInset = winSize.y - iconBottom;
 		}
-		const auto placement = mouse_in_window ? currentPlacement(context) : std::nullopt;
-		if (placement)
-		{
-			layerCtx.placedBody = &placement->body;
-			layerCtx.placedNear = findPlanetPtr(placement->other_id);
-			layerCtx.placedPair = placement->is_pair;
-		}
+		const auto placed = mouse_in_window ? bodyBeingPlaced(context) : std::nullopt;
+		if (placed)
+			layerCtx.placedBody = &*placed;
 		visualizations.update(layerCtx);
 
 		target.clear(sf::Color::Black);

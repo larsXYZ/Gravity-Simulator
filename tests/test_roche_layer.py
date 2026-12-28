@@ -279,21 +279,22 @@ def cancel(sim):
     sim.release()
 
 
-def test_new_object_shows_the_area_of_the_selected_body(scene, tmp_path, placing):
+def test_every_body_that_would_tear_the_new_one_has_its_area(scene, tmp_path, placing):
     star, other = placing
+    small = scene.add(-300, 150, 0, 0, 100, "GASGIANT")  # tears up to mass 30, not 40
     scene.move(*scene.world_to_window(0, 200))
-    assert not has_area(scene, tmp_path, star), "nothing selected"
-    scene.select(other)
-    scene.press_key("N")
-    scene.move(*scene.world_to_window(0, 200))
-    assert edges(scene, tmp_path, other) == limits(scene, other), "before the click"
-    assert not has_area(scene, tmp_path, star), "not the one that pulls hardest"
+    for heavy in (star, other):
+        assert edges(scene, tmp_path, heavy) == limits(scene, heavy), "nothing selected, before the click"
+    assert not has_area(scene, tmp_path, small)
     scene.press()
     scene.move(*scene.world_to_window(200, 250))
     assert edges(scene, tmp_path, other) == limits(scene, other), "while throwing"
-    assert not has_area(scene, tmp_path, star)
     cancel(scene)
-    assert scene.metrics()["bodies"] == 2
+    assert scene.metrics()["bodies"] == 3
+    scene.select(other)
+    scene.press_key("N")
+    scene.move(*scene.world_to_window(0, 200))
+    assert edges(scene, tmp_path, star) == limits(scene, star), "also with another one selected"
 
 
 def test_a_heavy_new_object_has_the_area_around_itself(scene, tmp_path, placing):
@@ -315,11 +316,15 @@ def test_a_heavy_new_object_has_the_area_around_itself(scene, tmp_path, placing)
         assert max(max(c) for c in colors[round(4.5 * size) + 3:round(4.5 * size) + 20]) < 2, "outside"
     scene.move(*scene.world_to_window(-250, -100))
     around(-250, -100)
-    assert not has_area(scene, tmp_path, star), "one pair at a time"
+    assert not has_area(scene, tmp_path, star), "not the pair of Object Info at the same time"
     scene.press()
     scene.move(*scene.world_to_window(-150, 0))
     around(-250, -100)
     cancel(scene)
+    for key in "OA":
+        scene.press_key(key)
+        scene.move(*scene.world_to_window(-250, -100))
+        around(-250, -100)
 
     scene.press_key("N")
     scene.ui_set("object_type", "Rocky")
@@ -333,9 +338,9 @@ def test_new_object_in_orbit_shows_the_area_instead_of_the_rings(scene, tmp_path
     scene.press_key("O")
     scene.move(*scene.world_to_window(0, 0))
     scene.press()
-    scene.move(*scene.world_to_window(400, 0))  # close to the other one, but in orbit around the first
+    scene.move(*scene.world_to_window(150, 0))  # in orbit around the first
     assert edges(scene, tmp_path, star) == limits(scene, star)
-    assert not has_area(scene, tmp_path, other)
+    assert edges(scene, tmp_path, other) == limits(scene, other), "not only around the parent"
 
     def line_at(radius):
         """How bright a circle around the star is, averaged over all directions."""
@@ -350,23 +355,15 @@ def test_new_object_in_orbit_shows_the_area_instead_of_the_rings(scene, tmp_path
     cancel(scene)
 
 
-def test_advanced_orbit_shows_the_area(scene, tmp_path, placing):
+def test_advanced_orbit_shows_all_areas(scene, tmp_path, placing):
     star, other = placing
     scene.press_key("A")
     scene.move(*scene.world_to_window(0, 200))
-    assert edges(scene, tmp_path, star) == limits(scene, star), "nothing chosen yet: the one that pulls hardest"
+    for heavy in (star, other):
+        assert edges(scene, tmp_path, heavy) == limits(scene, heavy)
     scene.click(*scene.world_to_window(450, 0))
     scene.move(*scene.world_to_window(0, 200))
-    # Only the outer edge: the mark around a chosen body covers the inner one.
-    assert edges(scene, tmp_path, other)[-1] == pytest.approx(9 * 700 ** (1 / 3), abs=2), "the chosen one"
-    assert not has_area(scene, tmp_path, star)
-    scene.click(*scene.world_to_window(0, 0))
-    with scene.hold_key("LCTRL"):
-        scene.move(*scene.world_to_window(0, 200))
-        scene.press()
-        assert edges(scene, tmp_path, star)[-1] == pytest.approx(90, abs=2), "both chosen: the one that pulls hardest"
-        assert not has_area(scene, tmp_path, other)
-        cancel(scene)
+    assert edges(scene, tmp_path, star) == limits(scene, star), "whatever is chosen"
 
 
 def test_the_area_follows_the_mass_and_the_tool(scene, tmp_path, placing):
@@ -382,20 +379,60 @@ def test_the_area_follows_the_mass_and_the_tool(scene, tmp_path, placing):
         scene.ui_set("mass", mass)
         assert shown() == seen, (kind, mass)
     scene.ui_set("object_type", "Terrestrial")
-    for key, seen in dict(D=False, I=False, S=False, G=False, H=False, N=False, O=True, A=True).items():
+    giant = scene.add(-300, 0, 0, 0, 150, "GASGIANT")  # tears up to mass 45
+    for mass, seen in ((40, True), (60, False), (40, True)):
+        scene.ui_set("mass", mass)
+        scene.move(*scene.world_to_window(0, 200))
+        assert has_area(scene, tmp_path, giant) == seen, mass
+        assert has_area(scene, tmp_path, star), mass
+    scene.cmd("SET gravity 0")
+    assert not shown(), "no tides without gravity"
+    scene.cmd("SET gravity 1")
+    for key, seen in dict(D=False, I=False, S=False, G=False, H=False, N=True, O=True, A=True).items():
         scene.press_key(key)
         assert shown() == seen, key
     scene.move(-1, -1)
     assert not has_area(scene, tmp_path, star), "the mouse is outside the window"
 
 
-def test_the_same_area_is_not_drawn_twice(scene, tmp_path, placing):
+def red_around(sim, tmp_path, x, y):
+    """Mean of what the layer adds in a square at a place in the world."""
+    px, py = sim.world_to_window(x, y)
+    pixels = list(what_the_layer_adds(sim, tmp_path).crop((px - 13, py - 13, px + 13, py + 13)).getdata())
+    return sum(r for r, _, _ in pixels) / len(pixels)
+
+
+def test_overlapping_areas_do_not_add_up(scene, tmp_path, placing):
+    star, other = placing
+    scene.cmd(f"REMOVE {other}")
+    scene.add(120, 0, 0, 0, 1000, "STAR")
+    scene.batch(["CAM TO 60 0 640 0"])
+    scene.flush()
+    scene.move(*scene.world_to_window(60, 140))
+    alone = red_around(scene, tmp_path, 0, 80)  # 80 from one star: shedding
+    both = red_around(scene, tmp_path, 60, 53)  # 80 from both
+    assert alone > 12
+    assert both == pytest.approx(alone, rel=0.15)
+
+
+def test_an_area_reaching_into_the_view_from_outside_is_drawn(scene, tmp_path, placing):
     star, _ = placing
+    scene.batch(["CAM TO 400 0 640 0"])  # the star in the middle is 80 units left of the view
+    scene.flush()
+    scene.move(*scene.world_to_window(400, 100))
+    px, py = scene.world_to_window(85, 0)
+    added = what_the_layer_adds(scene, tmp_path).crop((0, py - 20, px, py + 20))
+    assert max(high for _, high in added.getextrema()) > 20
+
+
+def test_placing_without_an_area_shows_the_pair(scene, tmp_path, placing):
+    star, other = placing
     planet = scene.add(0, 170, 0, 0, 40)
     show(scene, star, planet, 1280)
     alone = what_the_layer_adds(scene, tmp_path)
     scene.press_key("O")
+    scene.ui_set("object_type", "Rocky")
+    scene.ui_set("mass", 3)  # too small to be torn
     scene.move(*scene.world_to_window(-150, 100))
-    assert edges(scene, tmp_path, star) == limits(scene, star)
     box = (560, 260, 700, 440)
     assert max(high for _, high in ImageChops.difference(alone.crop(box), what_the_layer_adds(scene, tmp_path).crop(box)).getextrema()) < 3
