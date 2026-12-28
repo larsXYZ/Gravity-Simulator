@@ -1,6 +1,6 @@
 # Roche limit: sudden jump, and smooth stretching
 
-Status: **DONE** (2026-12-28), v1.5. Follows [roche-rework.md](roche-rework.md).
+Status: **DONE** (2026-12-28), v1.5, except the gap at breakup (last section). Follows [roche-rework.md](roche-rework.md).
 
 User (2026-12-28):
 > "It seems something is wrong with the roche limit sim.. When an object flies towards the roche limit, the limit suddenly becomes much smaller..."
@@ -30,3 +30,14 @@ The limit is k x cbrt(heavy mass) / density of the victim, and the density chang
 - [x] The stretch is a state of the body: it follows the tide over time, whatever the timestep, and is saved with the scene
 - [x] Mass and momentum still conserved, same seed gives the same result
 - [x] The user is told what plays out differently
+
+## Gap at breakup (user, 2026-12-28)
+
+> "In the final image here i see a gap between the particles and the body.. why the hard gap? It looks bad"
+
+Cause (from the code): `addStream` stops the moment the body bursts, and its dust keeps moving away from the two tips. `disintegratePlanet` then puts the pieces and their dust in a new cloud along the *path*, not along the *stretched shape*, so nothing joins the cloud to the streams.
+
+- [ ] The debris takes over the stretched shape, reaches into both streams, and thins out evenly; its dust near the tips moves with the stream
+- [ ] Only dust changes: pieces, mass and momentum as before
+- [ ] No gap in a picture series around the breakup: the user's scene, a small moon, a black hole, timestep 1 and 10
+- [ ] Approved by the user

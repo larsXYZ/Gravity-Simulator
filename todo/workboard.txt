@@ -11,6 +11,7 @@ Order: gfx-effects + play-fixes -> the list of the final update, top to bottom.
 === v1.5, ROUND 3 ===============================================================
 [IN_PROGRESS] gfx-effects   Black holes, supernovae, trails (also replaces the blue dot trail of the selected body) -> graphics-effects.md
 [IN_PROGRESS] play-fixes    Danger area while placing, lost hotkeys, Auto Bound off by default -> play-test-fixes.md
+[READY_NEXT]  breakup-gap   No gap between the streams and the debris when a body bursts -> roche-fixes.md
 
 === v1.5, THE FINAL UPDATE: EVERYTHING BELOW, IN THIS ORDER (user, 2026-12-28) ==
 One step at a time: the user plays and checks each step before the next one starts
