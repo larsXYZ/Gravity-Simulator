@@ -7,7 +7,7 @@ Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-
 === v1.5, ROUND 1 ===============================================================
 
 === v1.5, ROUND 2 (after the split) =============================================
-[IN_PROGRESS] scenarios     Scenario menu from a bottom-right icon, incl. a recreation of the solar system -> scenario-menu.md
+[IN_PROGRESS] scenarios     Scenario menu (built-in and own folders, save as scenario), incl. a recreation of the solar system -> scenario-menu.md
 [IN_PROGRESS] lagrange      Lagrange point layer, L1-L5 of the selected body and what it orbits -> lagrange-points.md
 [IN_PROGRESS] roche         Roche limit rework, tidal shedding then breakup -> roche-rework.md
 [IN_PROGRESS] gfx-light     Smooth edges and light, lit planets, hot worlds -> graphics-light.md
