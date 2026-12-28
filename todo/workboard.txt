@@ -19,7 +19,7 @@ Order: space-split + ui-control -> scenarios, lagrange, roche, gfx-light -> gfx-
 [DESIGN]      life-types    Kinds of life by kind of world, with rarities; after composition -> life-and-planets.md
 
 === FUTURE: SYSTEMS AND CIVILIZATIONS AT WAR ====================================
-[DESIGN]      moving-systems Generated systems (H, G) with a speed vector, to circle each other -> moving-systems.md
+[PLANNED]     moving-systems Hold Ctrl while dragging H or G to give the system a speed -> moving-systems.md
 [DESIGN]      civ-tech      From single cells to interplanetary weapons: tech, government, population, living standard -> civ-tech-tree.md
 [DESIGN]      civ-battles   Civilizations fight each other, missiles to death rays -> civ-battles.md
 

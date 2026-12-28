@@ -1,6 +1,9 @@
 # Generated systems with a speed
 
-Status: **DESIGN** (2026-12-28), future. Read-only investigation.
+Status: **PLANNED** (2026-12-28), after v1.5.
+
+**Decided** (user, 2026-12-28): "I like the ctrl holding solution, its a nice extra functionality. Dont worry about the other "issues"".
+Build only the speed with Ctrl for H and G, with the arrow, speed text and hint from question 1. Not: setting systems in orbit around a star, a new scenario, or anything about fuel burn, heat or orbit times.
 
 User (2026-12-28):
 > "I want us to be able to create solar systems (H and G) with a speed vector. The idea is that we can create several solar systems circling eachother and have the civs fight eachother. 1. subagent to investigate this new function for giving H and G speed vectors"
@@ -106,7 +109,6 @@ Positions are `float`. The smallest step is 0.001 at 8,000 to 16,000 from the or
 - [ ] Without Ctrl, and with a plain click, both tools give exactly the same system as before for the same seed
 - [ ] All bodies and dust of the system share the speed; its inner orbits are unchanged
 - [ ] The speed can be set to about 0.001 at any zoom
-- [ ] Two small H systems 3700 apart with opposite speeds of 0.024 and fuel burn 0 complete a mutual orbit and keep their planets
 - [ ] Nothing is deleted by a bound the player did not switch on
 - [ ] Tests and a picture; all tests pass
 
