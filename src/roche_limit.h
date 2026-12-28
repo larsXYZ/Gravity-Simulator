@@ -34,6 +34,12 @@ namespace RocheLimit {
     // Extra length at the breakup limit.
     inline constexpr double MAX_STRETCH = 0.4;
 
+    // Tides heat a body towards this temperature at the breakup limit, and less when it
+    // is stretched less. The body follows within about TIDAL_HEATING_TIME.
+    inline constexpr double TIDAL_TEMP = 5000.0;
+    inline constexpr double TIDAL_HEATING_TIME = 40.0;
+    inline constexpr double MAX_STAR_HEATING = 1.2;      // times the normal temperature of a star
+
     // Radius over cube root of mass: the part of the limit that belongs to the victim.
     // Kept apart so that the main loop needs no cube root for each pair.
     inline double looseness(double radius, double mass) {
@@ -91,6 +97,12 @@ namespace RocheLimit {
     inline double shedMass(double mass, double depth, double dt) {
         if (depth <= 0.0 || mass <= MINIMUM_BREAKUP_SIZE) return 0.0;
         return std::min(mass * (1.0 - std::exp(-SHEDDING_RATE * depth * dt)), mass - MINIMUM_BREAKUP_SIZE);
+    }
+
+    // Temperature after dt of being heated towards target. Never cools, and exponential
+    // like shedMass, so that the size of the timestep does not matter.
+    inline double heatedTemp(double temp, double target, double dt) {
+        return temp >= target ? temp : target + (temp - target) * std::exp(-dt / TIDAL_HEATING_TIME);
     }
 
     // Pieces of a torn body, each lighter than MINIMUM_BREAKUP_SIZE.

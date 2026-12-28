@@ -62,11 +62,82 @@ def test_deep_pass_breaks_the_body_up(sim):
 def test_pieces_lie_along_the_path(sim):
     sim.add(0, 0, 0, 0, 1000, "STAR")
     sim.add(65, 0, 0, 0.3, 40)  # moving along y
-    sim.step(1)
+    sim.step(100)  # they start as the body and draw apart
     pieces = [o for o in sim.objects() if o["mass"] < 4]
     length, width = (max(p[k] for p in pieces) - min(p[k] for p in pieces) for k in ("y", "x"))
-    assert length > 4 * width
+    assert length > 2 * width
     assert max(pieces, key=lambda p: p["y"])["yv"] > min(pieces, key=lambda p: p["y"])["yv"], "the line grows"
+
+
+def test_stream_grows_out_of_the_body(sim):
+    for timestep in (1, 5, 20):
+        sim.reset(timestep=timestep)
+        star = sim.add(0, 0, 0, 0, 1000, "STAR")
+        planet = sim.add_orbiting(star, 78, 40)
+        sim.step(400 // timestep)
+        s, p = sim.object(star), sim.object(planet)
+        distance = math.hypot(s["x"] - p["x"], s["y"] - p["y"])
+        inward = ((s["x"] - p["x"]) / distance, (s["y"] - p["y"]) / distance)
+        dust = [((d["x"] - p["x"]) * inward[0] + (d["y"] - p["y"]) * inward[1],
+                 math.hypot(d["x"] - p["x"], d["y"] - p["y"]), d["temp"]) for d in sim.dump()["particles"]]
+        for side in (1, -1):
+            radii = sorted(r / p["radius"] for out, r, _ in dust if out * side > 0 and r < 2.5 * p["radius"])
+            assert radii[0] < 1.1, "starts inside the stretched outline"
+            assert max(b - a for a, b in zip(radii, radii[1:])) < 0.4, "without a gap (dust is 0.3 radii wide on each side)"
+        near = [t for _, r, t in dust if r < 1.5 * p["radius"]]
+        assert sum(near) / len(near) == pytest.approx(p["temp"], rel=0.08), "as hot as the body"
+
+
+def test_stretching_heats_and_then_it_cools(sim):
+    temps = {}
+    for timestep in (1, 5):
+        sim.reset(timestep=timestep)
+        _, planet = add_pass(sim, 1000, "STAR", 40, closest=78, start=200, farthest=500)
+        sim.step(400 // timestep)
+        assert sim.object(planet)["temp"] < 100, "no heat outside the stretching zone"
+        sim.step_until(lambda s: s.history("SHEDDING"), limit=1000 // timestep, chunk=1)
+        assert sim.object(planet)["temp"] > 900, "glows before it sheds"
+        sim.step(200 // timestep)
+        temps[timestep] = sim.object(planet)["temp"]
+        sim.step(400 // timestep)
+        peak = sim.object(planet)["temp"]
+        assert peak < 5000
+        sim.step(2000 // timestep)
+        assert sim.object(planet)["temp"] < 0.9 * peak
+    assert temps[1] == pytest.approx(temps[5], rel=0.05)
+
+
+def test_no_tidal_heat_on_ordinary_orbits_or_without_heat(sim):
+    star = sim.add(0, 0, 0, 0, 1000, "STAR")
+    planet = sim.add_orbiting(star, 125, 40)  # stretching starts at 120
+    light = sim.add_orbiting(star, 80, 3, angle=3)
+    sim.step(300)
+    assert sim.object(planet)["temp"] < 100 and sim.object(light)["temp"] < 200  # only starlight
+    sim.reset(heat=0)
+    star = sim.add(0, 0, 0, 0, 1000, "STAR")
+    planet = sim.add_orbiting(star, 80, 40)
+    sim.step(300)
+    assert sim.object(planet)["temp"] == 0
+
+
+def test_star_is_heated_only_a_little(sim):
+    hole = sim.add(0, 0, 0, 0, 4000, "BLACKHOLE")
+    star = sim.add_orbiting(hole, 300, 900, "STAR")
+    sim.flush()
+    before = sim.object(star)["temp"]
+    sim.step(300)
+    assert before < sim.object(star)["temp"] < 1.25 * before
+
+
+def test_pieces_are_as_hot_as_the_body(sim):
+    star, planet = add_pass(sim, 1000, "STAR", 40, closest=62, start=200, farthest=500)
+    sim.step(600)
+    body = 0
+    while not sim.history("BREAKUP"):
+        body = sim.object(planet)["temp"]
+        sim.step(1)
+    pieces = [o["temp"] for o in sim.objects() if o["id"] != star]
+    assert body > 3000 and all(0.85 * body < t < 1.15 * body for t in pieces)
 
 
 def test_moon_at_a_gas_giant(sim):

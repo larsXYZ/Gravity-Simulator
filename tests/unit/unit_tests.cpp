@@ -94,6 +94,16 @@ static void sheddingFollowsDepthAndTime()
 		check(mass / RocheLimit::pieceCount(mass) < RocheLimit::MINIMUM_BREAKUP_SIZE, "pieces do not break up again");
 }
 
+static void tidalHeatingIsBounded()
+{
+	double small_steps = 200;
+	for (int i = 0; i < 100; ++i)
+		small_steps = RocheLimit::heatedTemp(small_steps, 3000, 1);
+	near(small_steps, RocheLimit::heatedTemp(200, 3000, 100), 1e-9, "heating does not depend on the timestep");
+	check(RocheLimit::heatedTemp(200, 3000, 1e9) <= 3000, "heating ends at its target");
+	check(RocheLimit::heatedTemp(4000, 3000, 100) == 4000, "tides never cool");
+}
+
 static void splittingOffNeverRefuels()
 {
 	Planet star(610);
@@ -416,6 +426,7 @@ int main()
 	radiusGrowsWithMassWithinType();
 	rocheLimits();
 	sheddingFollowsDepthAndTime();
+	tidalHeatingIsBounded();
 	splittingOffNeverRefuels();
 	gravityPointsTowardsTheOtherBody();
 	segmentHitsCircle();

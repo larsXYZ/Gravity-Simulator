@@ -125,6 +125,7 @@ private:
 		int heavy_idx{ -1 };
 		double stretch{ 0.0 };
 		double shedding_depth{ 0.0 };
+		bool heats{ false };
 	};
 	std::vector<TidalPull> tidal_pulls;
 
@@ -203,7 +204,8 @@ private:
 	void computeForcesAndContacts(std::vector<CollisionEvent>& collision_events, std::vector<RocheEvent>& roche_events);
 	void secondKick();
 	void applyContacts(std::vector<CollisionEvent>& collision_events, std::vector<RocheEvent>& roche_events);
-	void shedMass();
+	void applyTides();
+	void heatByTides(Planet& victim, double stretch) const;
 	void addStream(const Planet& victim, const Planet& heavy, double lost_part);
 	size_t dustRoom(double share = 1.0) const;
 	void absorbCollidedPlanets(const std::vector<CollisionEvent>& collision_events);

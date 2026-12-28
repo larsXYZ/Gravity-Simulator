@@ -78,6 +78,7 @@ public:
 		double thermal_energy;
 		bool emits_heat;
 		bool grace_active;
+		float own_dust_sq; // a shedding body neither pulls nor swallows dust this near: it is its own stream
 	};
 
 	void update(const std::vector<Planet>& planets, const Bound& bound, double timestep, double curr_time, bool gravity_enabled, bool heat_enabled) override
@@ -97,7 +98,8 @@ public:
 				planet.getRadius(), planet.getRadius() * planet.getRadius(),
 				(heat_enabled && planet.emitsHeat()) ? planet.giveThermalEnergy(timestep * decimation_factor) : 0.0,
 				planet.emitsHeat(),
-				planet.disintegrationGraceTimeIsActive(curr_time)
+				planet.disintegrationGraceTimeIsActive(curr_time),
+				planet.getSheddingTo() >= 0 ? static_cast<float>(std::pow(STREAM_FREE_RADIUS * planet.getRadius(), 2)) : 0.0f
 			});
 		}
 
@@ -128,7 +130,7 @@ public:
 					particle.absorb_heat(heat);
 				}
 
-				if (gravity_enabled)
+				if (gravity_enabled && distanceSquared >= cp.own_dust_sq)
 				{
 					double real_dist;
 					if (dist_calculated)
@@ -170,7 +172,7 @@ public:
 					const float dy = cp.y - particle.get_position().y;
 					const float distanceSquared = dx * dx + dy * dy;
 
-					if (distanceSquared <= cp.radius_sq && !cp.grace_active)
+					if (distanceSquared <= cp.radius_sq && !cp.grace_active && cp.own_dust_sq == 0.0f)
 					{
 						return true;
 					}

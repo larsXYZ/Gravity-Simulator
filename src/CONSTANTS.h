@@ -115,12 +115,11 @@ const double DUST_LIFESPAN_MIN = 40000.0;
 const double DUST_LIFESPAN_MAX = 80000.0;
 const size_t MAX_N_DUST_PARTICLES = 10000;
 // Streams of bodies torn by tides (Space::addStream)
-const double STREAM_DUST = 800.0;           // particles for losing the whole mass, times square root of radius
+const double STREAM_DUST = 1200.0;          // particles for losing the whole mass, times square root of radius
 const double STREAM_DUST_SHARE = 0.7;       // of max_particles; the rest is kept for explosions
 const double STREAM_FAR_SIDE = 0.25;        // part that leaves on the side away from the heavy body
-const double STREAM_SPEED = 0.15;           // when leaving the body, in its circular speeds
-const double STREAM_TEMP = 2000.0;
-const double STREAM_TEMP_COMPACT = 4000.0;  // near white dwarfs, neutron stars and black holes
+const double STREAM_SPEED = 0.4;            // when leaving the body, in its circular speeds
+const double STREAM_FREE_RADIUS = 2.5;      // in radii; about where the pull of a shedding body ends
 const int DUST_MIN_PHYSICS_SIZE = 15;
 
 //COLLISIONS
@@ -218,8 +217,9 @@ const double STARSHINE_FADE_LIFETIME = 250.0;
 
 //DISINTEGRATE PLANET
 const double DISINTEGRATE_PLANET_SPEEDMULT = 0.125;
-const double BREAKUP_LINE_LENGTH = 2.5;   // half length of the line of pieces of a torn body, in radii
+const double BREAKUP_LINE_LENGTH = 1.0;   // half length of the line of pieces at the start, in radii
+const double BREAKUP_MIN_TEMP = 3000.0;   // of the pieces, for a body that was not heated on the way in
 const double BREAKUP_DUST = 60.0;         // particles times radius
-const double BREAKUP_SPREAD = 0.12;       // how much faster than the body its first piece is
+const double BREAKUP_SPREAD = 0.25;       // how much faster than the body its first piece is
 const double MIN_DT_DISINTEGRATE_GRACE_PERIOD = 2000.0;
 const double MAX_DT_DISINTEGRATE_GRACE_PERIOD = 15000.0;

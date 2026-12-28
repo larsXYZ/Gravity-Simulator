@@ -87,7 +87,7 @@ void Space::update()
 	computeForcesAndContacts(collision_events, roche_events);
 	secondKick();
 	applyContacts(collision_events, roche_events);
-	shedMass();
+	applyTides();
 
 	std::erase_if(planets, [](const Planet & planet) { return planet.isMarkedForRemoval(); });
 	
@@ -253,7 +253,7 @@ void Space::computeForcesAndContacts(std::vector<CollisionEvent>& collision_even
 						}
 						const double stretch = zones.stretch(dist);
 						if (stretch > tides.stretch)
-							tides = { static_cast<int>(j), stretch, can_disintegrate_i ? zones.sheddingDepth(dist) : 0.0 };
+							tides = { static_cast<int>(j), stretch, can_disintegrate_i ? zones.sheddingDepth(dist) : 0.0, can_disintegrate_i };
 					}
 				}
 
@@ -339,10 +339,24 @@ void Space::applyContacts(std::vector<CollisionEvent>& collision_events, std::ve
 	absorbCollidedPlanets(collision_events);
 }
 
-// Bodies in the shedding zone lose their outer layers. Dust has no mass, so all of the
+// Being stretched heats a body, so that it glows before it sheds and is as hot as its pieces
+// when it breaks up. The energy is not taken from the orbit. Bodies too light to be torn stay cold.
+void Space::heatByTides(Planet& victim, double stretch) const
+{
+	double target = RocheLimit::TIDAL_TEMP * stretch / RocheLimit::MAX_STRETCH;
+	if (victim.isMainSequenceStar())
+	{
+		const double own = victim.fusionEnergy() / (SBconst * victim.getRadius() * victim.getRadius());
+		target = std::min(target, RocheLimit::MAX_STAR_HEATING * own);
+	}
+	if (victim.getTemp() < target)
+		victim.setTemp(RocheLimit::heatedTemp(victim.getTemp(), target, timestep));
+}
+
+// Stretched bodies are heated, and lose their outer layers in the shedding zone. Dust has no mass, so all of the
 // lost mass goes to the heavy body at once: mass and momentum are kept, and the stream
 // is only what it looks like.
-void Space::shedMass()
+void Space::applyTides()
 {
 	for (size_t i = 0; i < tidal_pulls.size(); ++i)
 	{
@@ -359,6 +373,9 @@ void Space::shedMass()
 		victim.setTidalStretch(tides.stretch, heavy.getPosition() - victim.getPosition());
 		if (victim.isMarkedForRemoval() || heavy.isMarkedForRemoval())
 			continue;
+
+		if (tides.heats && config.heat_enabled)
+			heatByTides(victim, tides.stretch);
 
 		const double lost = RocheLimit::shedMass(victim.getMass(), tides.shedding_depth, timestep);
 		if (lost <= 0.0)
@@ -379,8 +396,9 @@ void Space::shedMass()
 	}
 }
 
-// Dust leaves the victim through the points where its pull ends: most of it towards the
-// heavy body, the rest on the far side. Gravity makes the stream out of it.
+// Dust flows out of the two tips of the stretched victim, most of it towards the heavy
+// body, and narrows into a stream; gravity does the rest. It starts inside the body and
+// with its temperature, so that no seam shows.
 void Space::addStream(const Planet& victim, const Planet& heavy, double lost_part)
 {
 	const double radius = victim.getRadius();
@@ -397,27 +415,28 @@ void Space::addStream(const Planet& victim, const Planet& heavy, double lost_par
 	const sf::Vector2f side(-inward.y, inward.x);
 	const double turn_rate = (to_heavy.y * rel_vel.x - to_heavy.x * rel_vel.y) / (dist * dist);
 
-	const double surface = 1.1 * radius * (1.0 + victim.getTidalStretch());
-	const double neck = std::max(RocheLimit::l1Distance(dist, victim.getMass(), heavy.getMass()), 1.1 * surface);
-	const double pull = victim.getMass() >= DUST_MIN_PHYSICS_SIZE ? G * victim.getMass() : 0.0; // lighter bodies do not hold dust
-	const double leaving_speed = STREAM_SPEED * std::sqrt(G * victim.getMass() / radius);
-	const double temp = std::max(victim.getTemp(), heavy.isCompactRemnant() ? STREAM_TEMP_COMPACT : STREAM_TEMP);
+	const double length = 1.0 + victim.getTidalStretch(); // half axes of the drawn ellipse, in radii
+	const double width = 1.0 / std::sqrt(length);
+	const double speed = STREAM_SPEED * std::sqrt(G * victim.getMass() / radius);
 
 	for (size_t i = 0; i < count; ++i)
 	{
 		const double direction = uniform_random(0.0, 1.0) < STREAM_FAR_SIDE ? -1.0 : 1.0;
-		const double out = uniform_random(surface, neck);
-		const double narrowing = 1.0 - 0.75 * (out - surface) / (neck - surface);
-		const double across = uniform_random(-0.45, 0.45) * radius * narrowing;
-		// Just fast enough to reach the neck against the pull of the victim.
-		const double speed = std::sqrt(leaving_speed * leaving_speed
-			+ 2.0 * pull * (1.0 / out + out * out / (2.0 * neck * neck * neck) - 1.5 / neck));
+		const double start = uniform_random(0.75, 0.95) * length;
+		const double half_width = width * std::sqrt(1.0 - start * start / (length * length));
+		const double across = uniform_random(-0.8, 0.8) * half_width;
+		// Three quarters narrower where the pull of the victim begins to count again.
+		const double narrowing = -0.75 * across * speed / (STREAM_FREE_RADIUS - start);
+		// As if it left at some moment during this step, for an even flow with large steps.
+		const double moved = uniform_random(0.0, 1.0) * timestep;
 
-		const auto offset = static_cast<float>(direction * out) * inward + static_cast<float>(across) * side;
+		const double out = direction * (start * radius + speed * moved);
+		const double off = across * radius + narrowing * moved;
+		const auto offset = static_cast<float>(out) * inward + static_cast<float>(off) * side;
 		const sf::Vector2f turning(static_cast<float>(-offset.y * turn_rate), static_cast<float>(offset.x * turn_rate));
 		addParticle(victim.getPosition() + offset,
-			victim.getVelocity() + turning + static_cast<float>(direction * speed) * inward,
-			2, uniform_random(DUST_LIFESPAN_MIN, DUST_LIFESPAN_MAX), temp * uniform_random(0.7, 1.3));
+			victim.getVelocity() + turning + static_cast<float>(direction * speed) * inward + static_cast<float>(narrowing) * side,
+			2, uniform_random(DUST_LIFESPAN_MIN, DUST_LIFESPAN_MAX), victim.getTemp() * uniform_random(0.9, 1.1));
 	}
 }
 

@@ -178,8 +178,8 @@ size_t Space::dustRoom(double share) const
 	return particles->size() < cap ? cap - particles->size() : 0;
 }
 
-// With a heavy body: torn by its tides into a line of pieces along the path. The first
-// pieces are faster and the last ones slower, so the line grows into an arc and a ring.
+// With a heavy body: torn by its tides. The pieces start where the body was and as hot. The
+// first along the path are faster and the last slower: a line, then an arc, then a ring.
 // Without: pieces fill the disc of the body.
 std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 {
@@ -201,7 +201,7 @@ std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 		// Base count scaled by radius^1.5 or similar
 		double rad = planet.getRadius();
 		if (heavy)
-			return static_cast<size_t>(BREAKUP_DUST * rad); // a line shows its dust better than a disc
+			return static_cast<size_t>(BREAKUP_DUST * rad);
 		return static_cast<size_t>(25 * rad * std::sqrt(rad));
 	};
 
@@ -216,18 +216,20 @@ std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 		spread = static_cast<float>(BREAKUP_SPREAD) * along;
 	}
 
+	const double tidal_temp = std::max(planet.getTemp(), BREAKUP_MIN_TEMP);
+
 	const auto n_dust_particles = std::min(dustRoom(), particles_by_rad());
 	for (size_t i = 0; i < n_dust_particles; i++)
 	{
-		const auto place = heavy ? static_cast<float>(uniform_random(-1.3, 1.3)) : 0.0f;
-		const auto scatter_pos = planet.getPosition() + place * half_line + random_vector(heavy ? 0.5 * radius * (1.4 - std::abs(place)) : radius); // the line is thinner at its ends
+		const auto place = heavy ? static_cast<float>(uniform_random(-1.0, 1.0)) : 0.0f;
+		const auto scatter_pos = planet.getPosition() + place * half_line + random_vector(heavy ? 0.8 * radius * (1.4 - std::abs(place)) : radius); // together about a disc
 		sf::Vector2f rnd_vel = random_vector(heavy ? 7.0 : 20.0);
 		rnd_vel *= static_cast<float>(CREATEDUSTSPEEDMULT);
 		const auto scatter_vel = planet.getVelocity() + place * spread + rnd_vel;
 		const auto lifespan = uniform_random(DUST_LIFESPAN_MIN, DUST_LIFESPAN_MAX);
 
-		double p_temp = heavy ? std::max(planet.getTemp(), heavy->isCompactRemnant() ? STREAM_TEMP_COMPACT : STREAM_TEMP) : planet.getTemp();
-		if (uniform_random(0, 100) < 15) p_temp *= 2.5; // 15% of particles are much hotter/glowing
+		double p_temp = heavy ? tidal_temp * uniform_random(0.9, 1.1) : planet.getTemp();
+		if (!heavy && uniform_random(0, 100) < 15) p_temp *= 2.5; // 15% of particles are much hotter/glowing
 
 		addParticle(scatter_pos, scatter_vel, 2, lifespan, p_temp);
 	}
@@ -247,9 +249,9 @@ std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 		const sf::Vector2f scatter(cos(angle_offset) * offset_dist, sin(angle_offset) * offset_dist);
 
 		const auto place = heavy ? static_cast<float>((2.0 * n + 1.0) / n_planets - 1.0) : 0.0f; // evenly from -1 to 1 keeps the momentum
-		p.setPosition(planet.getPosition() + place * half_line + (heavy ? 0.4f * (1.1f - std::abs(place)) : 1.0f) * scatter);
+		p.setPosition(planet.getPosition() + place * half_line + (heavy ? 0.9f - 0.7f * std::abs(place) : 1.0f) * scatter);
 		p.setVelocity(planet.getVelocity() + place * spread);
-		p.setTemp(uniform_random(3500., 6000.) * (heavy && heavy->isCompactRemnant() ? 1.5 : 1.0));
+		p.setTemp(heavy ? tidal_temp * uniform_random(0.9, 1.1) : uniform_random(3500., 6000.));
 
 		generated_ids.push_back(addPlanet(std::move(p)));
 	}
