@@ -5,6 +5,9 @@
 #include "src/rng.h"
 #include "src/sim_objects/celestial_body.h"
 #include "src/space.h"
+#include "src/input.h"
+#include "src/test_mode.h"
+#include "src/udp_server.h"
 
 #include <cmath>
 #include <iostream>
@@ -95,6 +98,36 @@ static void sameSeedSameNumbers()
 	check(a == b, "reseeding restarts the sequence");
 }
 
+// The commands that use the interface, asked of a game that was not started with --test.
+static void normalGameKeepsItsMouse()
+{
+	sf::RenderWindow window(testmode::createHiddenWindow(100, 100));
+	tgui::Gui gui{ window };
+	Space space;
+	sf::View view;
+	UdpCommandServer server(0);
+	sf::UdpSocket script;
+	check(server.start() && script.bind(sf::Socket::AnyPort) == sf::Socket::Done, "sockets open");
+	script.setBlocking(false);
+
+	for (const std::string command : { "MOUSE MOVE 5 5", "MOUSE CLICK", "KEYDOWN UP", "KEYUP UP", "UI LIST", "UI CLICK clear_button" })
+	{
+		script.send(command.data(), command.size(), sf::IpAddress::LocalHost, server.getPort());
+		char reply[100];
+		std::size_t size = 0;
+		sf::IpAddress sender;
+		unsigned short port;
+		for (int i = 0; i < 200 && size == 0; ++i)
+		{
+			server.waitForCommand(std::chrono::milliseconds(10));
+			server.processCommands(space, view, window, gui);
+			script.receive(reply, sizeof(reply), size, sender, port);
+		}
+		check(std::string(reply, size) == "ERR only in --test", command + " is refused: " + std::string(reply, size));
+	}
+	check(!input::isBusy(), "nothing was queued");
+}
+
 int main()
 {
 	typesFollowMass();
@@ -104,6 +137,7 @@ int main()
 	segmentHitsCircle();
 	plannedSystemsAreOrdered();
 	sameSeedSameNumbers();
+	normalGameKeepsItsMouse();
 	std::cout << checks - failures << " of " << checks << " unit checks passed\n";
 	return failures ? 1 : 0;
 }

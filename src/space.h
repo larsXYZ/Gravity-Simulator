@@ -196,6 +196,7 @@ private:
 	ObjectInfo object_info;
 	SystemInsight system_insight;
 
+	void nameWidgets();
 	void renderMST(sf::RenderTarget& window, const std::vector<size_t>& members);
 
 public:

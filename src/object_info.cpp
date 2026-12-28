@@ -91,7 +91,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 	m_infoWindow->setVisible(false);
 	m_infoWindow->setCloseBehavior(tgui::ChildWindow::CloseBehavior::Hide);
 	m_infoWindow->onClose([this]() { deactivate(); });
-	gui.add(m_infoWindow);
+	gui.add(m_infoWindow, "object_info");
 
 	const sf::Color labelColor(70, 70, 70);
 	const sf::Color valueColor(0, 0, 0);
@@ -113,6 +113,8 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 
 	m_infoNameLabel = makeLabel(13, valueColor, true, kInfoContentWidth);
 	m_infoDescLabel = makeLabel(12, bodyColor, false, kInfoContentWidth);
+	m_infoNameLabel->setWidgetName("object_info_name");
+	m_infoDescLabel->setWidgetName("object_info_description");
 
 	auto makeSeparator = [&]() {
 		auto sep = tgui::Panel::create();
@@ -124,6 +126,8 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 	};
 	m_infoSepStats = makeSeparator();
 	m_infoSepLife = makeSeparator();
+	m_infoSepStats->setWidgetName("object_info_line_1");
+	m_infoSepLife->setWidgetName("object_info_line_2");
 
 	m_infoRows.reserve(kInfoMaxRows);
 	for (size_t i = 0; i < kInfoMaxRows; ++i)
@@ -131,12 +135,15 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 		InfoRow row;
 		row.label = makeLabel(12, labelColor, false, kInfoLabelColumnWidth);
 		row.value = makeLabel(12, valueColor, false, kInfoValueWidth);
+		row.label->setWidgetName("object_info_label_" + std::to_string(i + 1));
+		row.value->setWidgetName("object_info_value_" + std::to_string(i + 1));
 		row.label->setVisible(false);
 		row.value->setVisible(false);
 		m_infoRows.push_back(std::move(row));
 	}
 
 	m_infoFlavorLabel = makeLabel(12, bodyColor, false, kInfoContentWidth);
+	m_infoFlavorLabel->setWidgetName("object_info_flavor");
 	m_infoFlavorLabel->setVisible(false);
 
 	panel = tgui::ChildWindow::create("Object Editor");
@@ -144,7 +151,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 	panel->setVisible(false);
 	panel->setCloseBehavior(tgui::ChildWindow::CloseBehavior::Hide);
 	panel->onClose([this]() { deactivate(); });
-	gui.add(panel);
+	gui.add(panel, "object_editor");
 
 		float y = 5;
 		float labelWidth = 65;
@@ -152,13 +159,13 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 		float boxWidth = 120;
 		float rowHeight = 24;
 
-		auto addRow = [&](const std::string& labelText, tgui::EditBox::Ptr& box, bool numeric = true) {
+		auto addRow = [&](const std::string& labelText, const std::string& name, tgui::EditBox::Ptr& box, bool numeric = true) {
 			auto label = tgui::Label::create(labelText);
 			label->setPosition(5, y + 2);
 			label->setSize(labelWidth, 18);
 			label->getRenderer()->setTextColor(sf::Color::Black);
 			label->setTextSize(12);
-			panel->add(label);
+			panel->add(label, name + "_label");
 
 			box = tgui::EditBox::create();
 			box->setPosition(boxX, y);
@@ -166,11 +173,11 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 			box->setTextSize(12);
 			if (numeric)
 				box->setInputValidator(tgui::EditBox::Validator::Float);
-			panel->add(box);
+			panel->add(box, name);
 			y += rowHeight;
 		};
 
-	addRow("Name:", nameBox, false);
+	addRow("Name:", "edit_name", nameBox, false);
 	nameBox->onReturnKeyPress([this](const tgui::String& val) {
 		if (m_space && target_id != -1) {
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
@@ -179,7 +186,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 		}
 	});
 
-	addRow("Mass:", massBox);
+	addRow("Mass:", "edit_mass", massBox);
 	massBox->onReturnKeyPress([this](const tgui::String& val) {
 		if (m_space && target_id != -1) {
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
@@ -191,7 +198,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 		}
 	});
 
-	addRow("Temp (K):", tempBox);
+	addRow("Temp (K):", "edit_temperature", tempBox);
 	tempBox->onReturnKeyPress([this](const tgui::String& val) {
 		if (m_space && target_id != -1) {
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
@@ -202,7 +209,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 		}
 	});
 
-	addRow("Pos X:", xBox);
+	addRow("Pos X:", "edit_x", xBox);
 	xBox->onReturnKeyPress([this](const tgui::String& val) {
 		if (m_space && target_id != -1) {
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
@@ -215,7 +222,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 		}
 	});
 
-	addRow("Pos Y:", yBox);
+	addRow("Pos Y:", "edit_y", yBox);
 	yBox->onReturnKeyPress([this](const tgui::String& val) {
 		if (m_space && target_id != -1) {
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
@@ -228,7 +235,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 		}
 	});
 
-	addRow("Vel X:", vxBox);
+	addRow("Vel X:", "edit_xv", vxBox);
 	vxBox->onReturnKeyPress([this](const tgui::String& val) {
 		if (m_space && target_id != -1) {
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
@@ -241,7 +248,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 		}
 	});
 
-	addRow("Vel Y:", vyBox);
+	addRow("Vel Y:", "edit_yv", vyBox);
 	vyBox->onReturnKeyPress([this](const tgui::String& val) {
 		if (m_space && target_id != -1) {
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
@@ -254,7 +261,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 		}
 	});
 
-	addRow("Atmo:", atmoBox);
+	addRow("Atmo:", "edit_atmosphere", atmoBox);
 	atmoBox->onReturnKeyPress([this](const tgui::String& val) {
 		if (m_space && target_id != -1) {
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
@@ -265,7 +272,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 		}
 	});
 
-	addRow("Atmo Pot:", atmoPotBox);
+	addRow("Atmo Pot:", "edit_atmosphere_potential", atmoPotBox);
 	atmoPotBox->onReturnKeyPress([this](const tgui::String& val) {
 		if (m_space && target_id != -1) {
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
@@ -281,7 +288,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 	lifeLabel->setSize(labelWidth, 18);
 	lifeLabel->getRenderer()->setTextColor(sf::Color::Black);
 	lifeLabel->setTextSize(12);
-	panel->add(lifeLabel);
+	panel->add(lifeLabel, "edit_life_label");
 
 	lifeLevelSelector = tgui::ComboBox::create();
 	lifeLevelSelector->setPosition(boxX, y);
@@ -309,7 +316,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 			}
 		}
 	});
-	panel->add(lifeLevelSelector);
+	panel->add(lifeLevelSelector, "edit_life");
 	y += rowHeight;
 
 	panel->setSize(200, y + 25);
@@ -337,7 +344,7 @@ bool ObjectInfo::is_focused(sf::RenderWindow& window) const
 		
 		// Fallback: if isFocused() doesn't work well for ComboBox in this version of TGUI
 		// we check if mouse is over it while the panel is visible.
-		sf::Vector2i mousePos = sf::Mouse::getPosition(window);
+		sf::Vector2i mousePos = input::mousePosition(window);
 		if (lifeLevelSelector->isMouseOnWidget(sf::Vector2f(mousePos.x, mousePos.y)))
 			return true;
 	}

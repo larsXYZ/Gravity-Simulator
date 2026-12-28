@@ -30,3 +30,4 @@ trailer/**/.backup/
 trailer/*.mp3
 trailer/edit/music.png
 .pytest_cache/
+.claude/worktrees/

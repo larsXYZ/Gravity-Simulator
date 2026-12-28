@@ -154,7 +154,7 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 			m_space->config.system_insight = false;
 		pendingFocusId = -1;
 	});
-	gui.add(panel);
+	gui.add(panel, "system_insight");
 
 	auto styleLabel = [](const tgui::Label::Ptr& lbl, const std::string& text, float x, float y, unsigned int size) {
 		lbl->setText(text);
@@ -173,7 +173,7 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 		resetViewOnNextRefresh = true;
 		dirty = true;
 	});
-	panel->add(searchBox);
+	panel->add(searchBox, "insight_search");
 
 	typeFilter = tgui::ComboBox::create();
 	typeFilter->setPosition(184, 8);
@@ -187,7 +187,7 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 		resetViewOnNextRefresh = true;
 		dirty = true;
 	});
-	panel->add(typeFilter);
+	panel->add(typeFilter, "insight_type");
 
 	lifeFilter = tgui::ComboBox::create();
 	lifeFilter->setPosition(316, 8);
@@ -202,7 +202,7 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 		resetViewOnNextRefresh = true;
 		dirty = true;
 	});
-	panel->add(lifeFilter);
+	panel->add(lifeFilter, "insight_life");
 
 	// Result count sits at the top right, right-aligned so it follows panel resizes.
 	countLabel = tgui::Label::create();
@@ -210,7 +210,7 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 	countLabel->setSize("100% - 456", 16);
 	countLabel->setHorizontalAlignment(tgui::HorizontalAlignment::Right);
 	countLabel->setVerticalAlignment(tgui::VerticalAlignment::Center);
-	panel->add(countLabel);
+	panel->add(countLabel, "insight_count");
 
 	// --- Table ---------------------------------------------------------------
 	listView = tgui::ListView::create();
@@ -245,7 +245,7 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 		}
 	});
 	listView->onHeaderClick([this](int column) { onHeaderClicked(column); });
-	panel->add(listView);
+	panel->add(listView, "insight_table");
 
 	// Reflect the default sort (Mass, descending) in the table headers.
 	updateHeaders();

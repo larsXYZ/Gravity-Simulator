@@ -2,6 +2,9 @@
 #include "space.h"
 #include "rng.h"
 #include "diagnostics.h"
+#include "input.h"
+#include "test_mode.h"
+#include "ui_control.h"
 #include <sstream>
 #include <iostream>
 #include <fstream>
@@ -104,32 +107,41 @@ void UdpCommandServer::sendReply(const sf::IpAddress& addr, unsigned short port,
     sendSocket.send(reply.data(), reply.size(), addr, port);
 }
 
-bool UdpCommandServer::processCommands(Space& space, sf::View& view, sf::RenderWindow& window)
+bool UdpCommandServer::processCommands(Space& space, sf::View& view, sf::RenderWindow& window, tgui::Gui& gui)
 {
     std::vector<UdpCommand> local;
     {
         std::lock_guard<std::mutex> lock(queueMutex);
         local.swap(queue);
     }
-    if (local.empty())
-        return false;
-    lastCommand = std::chrono::steady_clock::now();
-
-    for (auto& packet : local)
+    if (!local.empty())
+        lastCommand = std::chrono::steady_clock::now();
+    for (const auto& command : local)
     {
         // One command per line; the answers come back in the same order.
-        std::vector<std::string> lines;
-        std::istringstream packetStream(packet.data);
+        Packet packet{command.sender, command.senderPort, {}};
+        std::istringstream packetStream(command.data);
         for (std::string line; std::getline(packetStream, line); )
         {
             if (!line.empty() && line.back() == '\r') line.pop_back();
-            if (!line.empty()) lines.push_back(line);
+            if (!line.empty()) packet.lines.push_back(line);
         }
+        packets.push_back(std::move(packet));
+    }
 
-        std::string response;
+    // Mouse and key commands take several drawn frames. What follows them waits.
+    if (packets.empty() || input::isBusy())
+        return false;
+
+    while (!packets.empty())
+    {
+        Packet& packet = packets.front();
+        const auto& lines = packet.lines;
+        std::string& response = packet.response;
         bool deferred = false;
-        for (size_t i = 0; i < lines.size(); ++i)
+        while (packet.next < lines.size())
         {
+            const size_t i = packet.next++;
             if (i > 0) response += '\n';
 
             std::istringstream words(lines[i]);
@@ -137,7 +149,9 @@ bool UdpCommandServer::processCommands(Space& space, sf::View& view, sf::RenderW
             words >> cmd;
             if (cmd != "SHOT")
             {
-                response += handleCommand(lines[i], space, view, window);
+                response += handleCommand(lines[i], space, view, window, gui);
+                if (input::isBusy())
+                    return true;
                 continue;
             }
 
@@ -154,8 +168,9 @@ bool UdpCommandServer::processCommands(Space& space, sf::View& view, sf::RenderW
                 deferred = true;
             }
         }
-        if (!deferred && !response.empty())
+        if (!deferred && !lines.empty()) // also an empty answer, or the script waits for it
             sendReply(packet.sender, packet.senderPort, response);
+        packets.pop_front();
     }
 
     return true;
@@ -192,8 +207,8 @@ void UdpCommandServer::saveShots(sf::RenderWindow& window)
 
 void UdpCommandServer::waitForCommand(std::chrono::milliseconds limit)
 {
-    if (!shots.empty())
-        return; // draw on, so the picture is taken
+    if (!shots.empty() || !packets.empty())
+        return; // draw on, so the picture is taken and mouse actions are done
     std::unique_lock<std::mutex> lock(queueMutex);
     queueFilled.wait_for(lock, limit, [this] { return !queue.empty(); });
 }
@@ -247,36 +262,6 @@ static bool parseSubType(const std::string& name, StellarSubType& out)
     if (name == "MAGNETAR") { out = MAGNETAR; return true; }
     if (name == "NONE")     { out = SUBTYPE_NONE; return true; }
     return false;
-}
-
-static sf::Keyboard::Key parseKeyName(const std::string& name)
-{
-    if (name == "P") return sf::Keyboard::P;
-    if (name == "R") return sf::Keyboard::R;
-    if (name == "N") return sf::Keyboard::N;
-    if (name == "O") return sf::Keyboard::O;
-    if (name == "A") return sf::Keyboard::A;
-    if (name == "D") return sf::Keyboard::D;
-    if (name == "C") return sf::Keyboard::C;
-    if (name == "G") return sf::Keyboard::G;
-    if (name == "S") return sf::Keyboard::S;
-    if (name == "Q") return sf::Keyboard::Q;
-    if (name == "I") return sf::Keyboard::I;
-    if (name == "F") return sf::Keyboard::F;
-    if (name == "B") return sf::Keyboard::B;
-    if (name == "COMMA") return sf::Keyboard::Comma;
-    if (name == "PERIOD") return sf::Keyboard::Period;
-    if (name == "F1") return sf::Keyboard::F1;
-    if (name == "F2") return sf::Keyboard::F2;
-    if (name == "F3") return sf::Keyboard::F3;
-    if (name == "F4") return sf::Keyboard::F4;
-    if (name == "F5") return sf::Keyboard::F5;
-    if (name == "F6") return sf::Keyboard::F6;
-    if (name == "F7") return sf::Keyboard::F7;
-    if (name == "F8") return sf::Keyboard::F8;
-    if (name == "F9") return sf::Keyboard::F9;
-    if (name == "F10") return sf::Keyboard::F10;
-    return sf::Keyboard::Unknown;
 }
 
 // Trailing "[seconds] [ease]" arguments of the CAM moves.
@@ -389,7 +374,7 @@ static std::string handleCameraCommand(std::istringstream& iss, Space& space, co
     return "ERR unknown camera action";
 }
 
-std::string UdpCommandServer::handleCommand(const std::string& line, Space& space, sf::View& view, sf::RenderWindow& window)
+std::string UdpCommandServer::handleCommand(const std::string& line, Space& space, sf::View& view, sf::RenderWindow& window, tgui::Gui& gui)
 {
     std::istringstream iss(line);
     std::string cmd;
@@ -403,6 +388,13 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
     {
         window.close();
         return "OK";
+    }
+    else if (cmd == "MOUSE" || cmd == "KEYDOWN" || cmd == "KEYUP" || cmd == "UI")
+    {
+        // Never in a normal game: nothing may take over the user's session.
+        if (!testmode::isEnabled())
+            return "ERR only in --test";
+        return cmd == "UI" ? uicontrol::uiCommand(iss, gui, space.config.show_gui) : uicontrol::inputCommand(cmd, iss);
     }
     else if (cmd == "METRICS")
     {
@@ -510,7 +502,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (!(iss >> keyName))
             return "ERR invalid args";
 
-        sf::Keyboard::Key key = parseKeyName(keyName);
+        sf::Keyboard::Key key = input::keyFromName(keyName);
         if (key == sf::Keyboard::Unknown)
             return "ERR unknown key";
 

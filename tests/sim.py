@@ -19,6 +19,7 @@ import socket
 import subprocess
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,6 +44,8 @@ def find_exe():
 class Sim:
     def __init__(self, width=1280, height=720, seed=1, exe=None, threads=None, idle_timeout=600):
         self.exe = Path(exe) if exe else find_exe()
+        self.width, self.height = width, height
+        self.held = {}  # mouse buttons and keys held down, with the command that releases them
         self.folder = tempfile.TemporaryDirectory(prefix="gravity-sim-", ignore_cleanup_errors=True)
         port_file = Path(self.folder.name) / "port"
         env = dict(os.environ)
@@ -134,6 +137,7 @@ class Sim:
 
     def reset(self, **settings):
         """Empty, paused space with DEFAULTS, whatever was changed before."""
+        self.release_all()
         settings = {**self.DEFAULTS, **settings}
         self.batch(["PAUSE", "RESET"] + [f"SET {k} {v}" for k, v in settings.items()])
 
@@ -200,6 +204,80 @@ class Sim:
     def load(self, path):
         path = Path(path)
         return self.cmd(f"LOAD {(path if path.is_absolute() else ROOT / path).as_posix()}")
+
+    # --- mouse, keyboard and interface ---------------------------------------
+    # Positions are window pixels; world_to_window() gives those of a body.
+
+    def world_to_window(self, x, y):
+        cx, cy, w, h = map(float, self.cmd("CAM").split()[:4])
+        return round((x - cx) / w * self.width + self.width / 2), round((y - cy) / h * self.height + self.height / 2)
+
+    def move(self, x, y):
+        self.cmd(f"MOUSE MOVE {round(x)} {round(y)}")
+
+    def press(self, button="LEFT"):
+        self.held[button] = f"MOUSE UP {button}"
+        self.cmd(f"MOUSE DOWN {button}")
+
+    def release(self, button="LEFT"):
+        self.cmd(f"MOUSE UP {button}")
+        self.held.pop(button, None)
+
+    def click(self, x, y, button="LEFT"):
+        self.batch([f"MOUSE MOVE {round(x)} {round(y)}", f"MOUSE CLICK {button}"])
+
+    def drag(self, x1, y1, x2, y2, button="LEFT", steps=4):
+        self.move(x1, y1)
+        self.press(button)
+        self.batch([f"MOUSE MOVE {round(x1 + (x2 - x1) * i / steps)} {round(y1 + (y2 - y1) * i / steps)}"
+                    for i in range(1, steps + 1)])
+        self.release(button)
+
+    def wheel(self, delta, x=None, y=None):
+        """Positive zooms in."""
+        if x is not None:
+            self.move(x, y)
+        self.cmd(f"MOUSE WHEEL {delta}")
+
+    @contextmanager
+    def hold_key(self, *keys):
+        """with sim.hold_key("UP"): sim.step(100)"""
+        for key in keys:
+            self.held[key] = f"KEYUP {key}"
+            self.cmd(f"KEYDOWN {key}")
+        try:
+            yield
+        finally:
+            for key in keys:
+                self.cmd(self.held.pop(key))
+
+    def press_key(self, key):
+        """Unlike KEY, also seen by text boxes and checks for held keys."""
+        with self.hold_key(key):
+            pass
+
+    def release_all(self):
+        while self.held:
+            self.cmd(self.held.popitem()[1])
+
+    def ui(self):
+        """The visible widgets by name: kind, x, y, width, height, enabled, text, value, items, min, max."""
+        return {w["name"]: w for w in json.loads(self.cmd("UI LIST"))}
+
+    def ui_get(self, name):
+        return self.cmd(f"UI GET {name}")
+
+    def ui_click(self, name, item=""):
+        """Click a widget, or one item (text or number) of a list or table."""
+        self.cmd(f"UI CLICK {name} {item}".rstrip())
+
+    def ui_set(self, name, value):
+        """Check box 0/1, slider number, list item (text or number), or text."""
+        self.cmd(f"UI SET {name} {int(value) if isinstance(value, bool) else value}")
+
+    def ui_close(self, name):
+        """Click the close button of a panel."""
+        self.cmd(f"UI CLOSE {name}")
 
     # --- pictures -------------------------------------------------------------
 

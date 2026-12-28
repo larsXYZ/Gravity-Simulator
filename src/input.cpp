@@ -1,11 +1,66 @@
 #include "input.h"
 
+#include <deque>
+#include <map>
+#include <set>
+#include <vector>
+
 namespace
 {
 	// Focused by default, for programs without an event loop of their own.
 	bool focused = true;
 	bool focus_click = false;
 	bool mouse_held = false;
+
+	bool is_virtual = false;
+	sf::Vector2i virtual_mouse{ -1, -1 }; // outside the window until the first move
+	std::set<sf::Mouse::Button> virtual_buttons;
+	std::set<sf::Keyboard::Key> virtual_keys;
+	std::deque<std::vector<sf::Event>> actions;
+	std::deque<sf::Event> virtual_events; // of the action being done in this frame
+	bool action_undrawn = false;
+
+	void startNextAction()
+	{
+		if (actions.empty())
+			return;
+		for (sf::Event event : actions.front())
+		{
+			switch (event.type)
+			{
+			case sf::Event::MouseMoved:
+				virtual_mouse = { event.mouseMove.x, event.mouseMove.y };
+				break;
+			case sf::Event::MouseButtonPressed:
+			case sf::Event::MouseButtonReleased:
+				if (event.type == sf::Event::MouseButtonPressed)
+					virtual_buttons.insert(event.mouseButton.button);
+				else
+					virtual_buttons.erase(event.mouseButton.button);
+				event.mouseButton.x = virtual_mouse.x;
+				event.mouseButton.y = virtual_mouse.y;
+				break;
+			case sf::Event::MouseWheelScrolled:
+				event.mouseWheelScroll.x = virtual_mouse.x;
+				event.mouseWheelScroll.y = virtual_mouse.y;
+				break;
+			case sf::Event::KeyPressed:
+			case sf::Event::KeyReleased:
+				if (event.type == sf::Event::KeyPressed)
+					virtual_keys.insert(event.key.code);
+				else
+					virtual_keys.erase(event.key.code);
+				event.key.control = virtual_keys.count(sf::Keyboard::LControl) || virtual_keys.count(sf::Keyboard::RControl);
+				event.key.shift = virtual_keys.count(sf::Keyboard::LShift) || virtual_keys.count(sf::Keyboard::RShift);
+				break;
+			default:
+				break;
+			}
+			virtual_events.push_back(event);
+		}
+		actions.pop_front();
+		action_undrawn = true;
+	}
 
 	bool anyButtonPressed()
 	{
@@ -18,7 +73,8 @@ namespace
 bool input::update(const sf::Window& window)
 {
 	const bool was_focused = focused;
-	focused = window.hasFocus();
+	startNextAction();
+	focused = is_virtual || window.hasFocus();
 	if (focused && !was_focused)
 		focus_click = true;
 
@@ -54,10 +110,113 @@ bool input::isFocusClick()
 
 bool input::isMouseDown(sf::Mouse::Button button)
 {
+	if (is_virtual)
+		return virtual_buttons.count(button) > 0;
 	return focused && !focus_click && sf::Mouse::isButtonPressed(button);
 }
 
 bool input::isKeyDown(sf::Keyboard::Key key)
 {
+	if (is_virtual)
+		return virtual_keys.count(key) > 0;
 	return focused && sf::Keyboard::isKeyPressed(key);
+}
+
+sf::Vector2i input::mousePosition(const sf::Window& window)
+{
+	return is_virtual ? virtual_mouse : sf::Mouse::getPosition(window);
+}
+
+bool input::pollEvent(sf::Window& window, sf::Event& event)
+{
+	if (window.pollEvent(event))
+		return true;
+	if (virtual_events.empty())
+		return false;
+	event = virtual_events.front();
+	virtual_events.pop_front();
+	return true;
+}
+
+void input::useVirtual()
+{
+	is_virtual = true;
+}
+
+void input::queueMouseMove(sf::Vector2i position)
+{
+	sf::Event event{};
+	event.type = sf::Event::MouseMoved;
+	event.mouseMove = { position.x, position.y };
+	actions.push_back({ event });
+}
+
+void input::queueMouseButton(sf::Mouse::Button button, bool down)
+{
+	sf::Event event{};
+	event.type = down ? sf::Event::MouseButtonPressed : sf::Event::MouseButtonReleased;
+	event.mouseButton.button = button;
+	actions.push_back({ event });
+}
+
+void input::queueMouseWheel(float delta)
+{
+	sf::Event event{};
+	event.type = sf::Event::MouseWheelScrolled;
+	event.mouseWheelScroll.wheel = sf::Mouse::VerticalWheel;
+	event.mouseWheelScroll.delta = delta;
+	actions.push_back({ event });
+}
+
+void input::queueKey(sf::Keyboard::Key key, bool down)
+{
+	sf::Event event{};
+	event.type = down ? sf::Event::KeyPressed : sf::Event::KeyReleased;
+	event.key.code = key;
+	actions.push_back({ event });
+}
+
+void input::queueText(const sf::String& text)
+{
+	std::vector<sf::Event> letters;
+	for (const sf::Uint32 letter : text)
+	{
+		sf::Event event{};
+		event.type = sf::Event::TextEntered;
+		event.text.unicode = letter;
+		letters.push_back(event);
+	}
+	actions.push_back(std::move(letters));
+}
+
+bool input::isBusy()
+{
+	return !actions.empty() || action_undrawn;
+}
+
+void input::frameDrawn()
+{
+	action_undrawn = false;
+}
+
+sf::Keyboard::Key input::keyFromName(const std::string& name)
+{
+	if (name.size() == 1 && name[0] >= 'A' && name[0] <= 'Z')
+		return static_cast<sf::Keyboard::Key>(sf::Keyboard::A + (name[0] - 'A'));
+
+	static const std::map<std::string, sf::Keyboard::Key> keys{
+		{ "COMMA", sf::Keyboard::Comma }, { "PERIOD", sf::Keyboard::Period },
+		{ "UP", sf::Keyboard::Up }, { "DOWN", sf::Keyboard::Down },
+		{ "LEFT", sf::Keyboard::Left }, { "RIGHT", sf::Keyboard::Right },
+		{ "SPACE", sf::Keyboard::Space }, { "ENTER", sf::Keyboard::Enter },
+		{ "ESCAPE", sf::Keyboard::Escape }, { "BACKSPACE", sf::Keyboard::Backspace },
+		{ "LCTRL", sf::Keyboard::LControl }, { "RCTRL", sf::Keyboard::RControl },
+		{ "LSHIFT", sf::Keyboard::LShift }, { "RSHIFT", sf::Keyboard::RShift },
+		{ "F1", sf::Keyboard::F1 }, { "F2", sf::Keyboard::F2 }, { "F3", sf::Keyboard::F3 },
+		{ "F4", sf::Keyboard::F4 }, { "F5", sf::Keyboard::F5 }, { "F6", sf::Keyboard::F6 },
+		{ "F7", sf::Keyboard::F7 }, { "F8", sf::Keyboard::F8 }, { "F9", sf::Keyboard::F9 },
+		{ "F10", sf::Keyboard::F10 },
+	};
+	const auto match = keys.find(name);
+	return match == keys.end() ? sf::Keyboard::Unknown : match->second;
 }

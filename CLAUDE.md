@@ -48,6 +48,17 @@ with Sim() as sim:                       # paused; Sim(width=1920, height=1080, 
 
 Then view the image with the Read tool. Also: `sim.load(path)`, `sim.step_until(condition, limit)`, `sim.batch([...])`, `sim.objects()`, `sim.dump()`.
 
+Using the interface (window pixels, no real mouse involved):
+
+```python
+    sim.ui_set("tools", "New Object (N)")    # also check boxes, sliders, dropdowns, text boxes
+    sim.drag(*sim.world_to_window(300, 0), *sim.world_to_window(300, 100))
+    sim.ui_click("options_button"); print(sim.ui()["fuel_burn"], sim.ui_get("bloom")); sim.ui_close("options")
+    with sim.hold_key("UP"): sim.step(100)   # steer the ship
+```
+
+Also: `sim.move`, `sim.click`, `sim.press`/`release`, `sim.wheel`, `sim.press_key`.
+
 `--test`: hidden window, temporary settings folder, starts paused, free port (written to `--port-file PATH`), no error dialogs, closes when its script ends (`--owner PID`) or after `--idle-timeout` seconds (600) without a command.
 
 To show the user a running game instead: `Gravity-Simulator.exe --skip-launcher --windowed --udp-server 5555` with a separate `APPDATA` if settings are changed.
@@ -62,6 +73,7 @@ To show the user a running game instead: `Gravity-Simulator.exe --skip-launcher 
 | `tests/test_saved_scenes.py` | Every scene file loads and runs |
 | `tests/test_repeatable.py` | Same seed gives the same result, on any number of threads |
 | `tests/test_udp.py` | Commands, save files, leaving the user alone |
+| `tests/test_interface.py` | Every tool, option and panel, used with the mouse |
 | `tests/test_pictures.py` | `SHOT` and what is drawn |
 | `tests/benchmark.py` | Update and draw times on a Release build; `--compare OLD.exe` against another build. Run by hand after changes to the main loop, particles or drawing |
 | `tests/manual/` | `camera.py` (opens a window) and `focus.py` (takes over the mouse): run these only when the user is not using the PC |
@@ -97,8 +109,20 @@ To show the user a running game instead: `Gravity-Simulator.exe --skip-launcher 
 | CAM | `CAM [action ...]` | camera state / `OK` — smooth pans and zooms, see below |
 | SET | `SET <key> <value>` | `OK` |
 | GET | `GET <key>` | `<value>` |
+| MOUSE | `MOUSE MOVE <x> <y>`, `MOUSE DOWN\|UP <LEFT\|RIGHT\|MIDDLE>`, `MOUSE CLICK [button]`, `MOUSE WHEEL <delta>` | `OK` — `--test` only, see below |
+| KEYDOWN, KEYUP | `KEYDOWN <key>` | `OK` — holds a key until `KEYUP`; `--test` only |
+| UI | `UI LIST`, `UI GET\|CLICK\|CLOSE <name>`, `UI SET <name> <value>` | `--test` only, see below |
 
 Several commands can go in one packet, one per line; the replies come back in one packet, one per line. `SHOT` must be the last. A reply too long for one packet arrives as `FILE <bytes> <path>`. `STEP` does not draw, so trails need many small steps (`sim.play`).
+
+### MOUSE, KEYDOWN and UI
+
+`src/ui_control.h/.cpp`, on the virtual mouse and keyboard in `src/input.h/.cpp`. A normal game answers `ERR only in --test`. Each mouse or key action takes one drawn frame; the reply, and the next commands, come after it.
+
+- `UI LIST`: JSON of the visible widgets: `name`, `kind`, `x`, `y`, `width`, `height`, `enabled`, `text`, `value`, and `min`/`max` or `items`. Options have the name of their `SET` key (their sliders count in slider steps, e.g. `fuel_burn` 0..250). Table rows have tabs between the cells.
+- `UI CLICK <name> [item]` clicks the middle of a widget, or an item of a list or table (text, first cell or number from 0). `ERR covered by ...` when something is in front.
+- `UI SET`: check box `0`/`1`, slider number, list, dropdown or tab item, or text (typed, then Enter). `UI CLOSE` clicks the close button of a panel.
+- Name new widgets with `setWidgetName` (`Space::nameWidgets()` in `runsim.cpp`, or `add(widget, name)`); others get a name from their text.
 
 ### CAM smooth camera
 
@@ -164,7 +188,7 @@ The Options menu also has a `Max particles` slider (left column, under Temperatu
 
 ### KEY names
 
-`P` (pause), `R` (reset), `N`, `O`, `A`, `D`, `C`, `G`, `S`, `Q`, `I`, `F`, `B`, `COMMA`, `PERIOD`, `F1` (toggle GUI), `F2` (gravity potential layer), `F3` (steady-state temp layer), `F4` (life drawing layer), `F5` (save state), `F6` (gravity vectors layer), `F7` (load state), `F8` (trails layer), `F9` (toggle System Insight panel), `F10` (habitability layer)
+`P` (pause), `R` (reset), `N`, `O`, `A`, `D`, `C`, `G`, `S`, `Q`, `I`, `F`, `B`, `COMMA`, `PERIOD`, `F1` (toggle GUI), `F2` (gravity potential layer), `F3` (steady-state temp layer), `F4` (life drawing layer), `F5` (save state), `F6` (gravity vectors layer), `F7` (load state), `F8` (trails layer), `F9` (toggle System Insight panel), `F10` (habitability layer). All letters, `UP`, `DOWN`, `LEFT`, `RIGHT`, `SPACE`, `ENTER`, `ESCAPE`, `BACKSPACE`, `LCTRL`, `RCTRL`, `LSHIFT`, `RSHIFT` also work, mostly useful with `KEYDOWN`. `KEY` only does what happens on release; choosing a tool or changing the timestep needs `KEYDOWN`.
 
 ### System Insight panel
 
@@ -184,7 +208,7 @@ Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()
 
 ### Input focus
 
-`src/input.h/.cpp`: use `input::isMouseDown` / `input::isKeyDown` instead of `sf::Mouse::isButtonPressed` / `sf::Keyboard::isKeyPressed`, which report the whole desktop. While the game is not focused everything reads as released, a drag in progress is cancelled, and the click that focuses the window is not a tool click. Scripts sending real clicks/keys must focus the game first. Test: `python tests/manual/focus.py`.
+`src/input.h/.cpp`: use `input::isMouseDown` / `input::isKeyDown` / `input::mousePosition` instead of `sf::Mouse` / `sf::Keyboard`, which report the whole desktop and do not know the virtual mouse of `--test`. While the game is not focused everything reads as released, a drag in progress is cancelled, and the click that focuses the window is not a tool click. Scripts sending real clicks/keys must focus the game first. Test: `python tests/manual/focus.py`.
 
 ## Tips
 

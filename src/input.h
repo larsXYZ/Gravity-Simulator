@@ -1,6 +1,7 @@
 #pragma once
 
 #include <SFML/Window.hpp>
+#include <string>
 
 // Mouse button and key state for the game window.
 //
@@ -22,4 +23,25 @@ namespace input
 
 	bool isMouseDown(sf::Mouse::Button button);
 	bool isKeyDown(sf::Keyboard::Key key);
+	// Relative to the window.
+	sf::Vector2i mousePosition(const sf::Window& window);
+
+	// The next event of the window, then those of the virtual mouse and keyboard.
+	bool pollEvent(sf::Window& window, sf::Event& event);
+
+	// A virtual mouse and keyboard replace the real ones, for scripts driving a
+	// hidden game (--test). Queued actions are done one per drawn frame, because
+	// tools look at the held buttons once per frame, like with a real click.
+	void useVirtual();
+	void queueMouseMove(sf::Vector2i position);
+	void queueMouseButton(sf::Mouse::Button button, bool down);
+	void queueMouseWheel(float delta);
+	void queueKey(sf::Keyboard::Key key, bool down);
+	void queueText(const sf::String& text);
+	// True until every queued action has been seen by a fully drawn frame.
+	bool isBusy();
+	void frameDrawn();
+
+	// Names as in UDP KEY; Unknown when there is no such key.
+	sf::Keyboard::Key keyFromName(const std::string& name);
 }

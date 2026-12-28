@@ -21,7 +21,7 @@ bool is_mouse_on_widgets(const sf::RenderWindow & window, const tgui::Gui & gui)
 		if (!gui_element->isVisible())
 			continue;
 
-		const sf::Vector2i mousePos = sf::Mouse::getPosition(window);
+		const sf::Vector2i mousePos = input::mousePosition(window);
 		if (gui_element->isMouseOnWidget(sf::Vector2f(mousePos.x, mousePos.y)))
         {
             mouse_currently_over_gui = true;
@@ -44,6 +44,56 @@ bool is_mouse_on_widgets(const sf::RenderWindow & window, const tgui::Gui & gui)
     mouse_was_pressed = mouse_pressed;
 
 	return mouse_currently_over_gui || started_on_gui;
+}
+
+// Names for scripts (UDP UI). Options have the same name as in UDP SET.
+void Space::nameWidgets()
+{
+	simInfo->setWidgetName("sim_info");
+	toolInfo->setWidgetName("ship_tool");
+	saveStateInfo->setWidgetName("save_message");
+	pausedInfo->setWidgetName("paused");
+	for (int i = 0; i < 3; ++i)
+		eventLabels[i]->setWidgetName("event_" + std::to_string(i + 1));
+	functions->setWidgetName("tools");
+	newPlanetInfo->setWidgetName("tool_info");
+	objectTypeSelector->setWidgetName("object_type");
+	massSlider->setWidgetName("mass");
+	timeStepLabel->setWidgetName("timestep_label");
+	timeStepSlider->setWidgetName("timestep");
+
+	editObjectButton->setWidgetName("edit_button");
+	optionsButton->setWidgetName("options_button");
+	insightButton->setWidgetName("insight_button");
+	clearButton->setWidgetName("clear_button");
+	quitDialog->setWidgetName("quit_dialog");
+
+	optionsMenu->setWidgetName("options");
+	gravityCheckBox->setWidgetName("gravity");
+	heatCheckBox->setWidgetName("heat");
+	bloomCheckBox->setWidgetName("bloom");
+	autoBound->setWidgetName("autobound");
+	fuelBurnLabel->setWidgetName("fuel_burn_label");
+	fuelBurnSlider->setWidgetName("fuel_burn");
+	temperatureUnitLabel->setWidgetName("temperature_unit_label");
+	temperatureUnitSelector->setWidgetName("temperature_unit");
+	maxParticlesLabel->setWidgetName("max_particles_label");
+	maxParticlesSlider->setWidgetName("max_particles");
+	diagnosticsButton->setWidgetName("diagnostics_button");
+	gravityLayerCheckBox->setWidgetName("layer_gravity");
+	temperatureLayerCheckBox->setWidgetName("layer_temperature");
+	gravityVectorsLayerCheckBox->setWidgetName("layer_gravity_vectors");
+	lifeLayerCheckBox->setWidgetName("layer_life");
+	trailsLayerCheckBox->setWidgetName("layer_trails");
+	habitabilityLayerCheckBox->setWidgetName("layer_habitability");
+	vizDensityLabel->setWidgetName("viz_density_label");
+	vizDensitySlider->setWidgetName("viz_density");
+	predBodiesLabel->setWidgetName("pred_bodies_label");
+	predBodiesSlider->setWidgetName("pred_bodies");
+	predMassRatioLabel->setWidgetName("pred_mass_ratio_label");
+	predMassRatioSlider->setWidgetName("pred_mass_ratio");
+	predCorridorLabel->setWidgetName("pred_corridor_label");
+	predCorridorSlider->setWidgetName("pred_corridor");
 }
 
 void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
@@ -72,7 +122,10 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	// Test mode paces itself at the end of the loop, so commands are answered at once.
 	window.setFramerateLimit(testmode::isEnabled() ? 0 : FRAMERATE);
 	if (testmode::isEnabled())
+	{
 		config.paused = true;
+		input::useVirtual();
+	}
 	mainView.setSize(window_size.x, window_size.y);
 	mainView.setCenter(0, 0);
 	window.setView(mainView);
@@ -104,6 +157,12 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	gui.add(insightButton);
 	gui.add(clearButton);
 	gui.add(quitDialog);
+	nameWidgets();
+	// Also when dragged, or the next sync with the settings would put the old value back.
+	timeStepSlider->onValueChange([this](float value) {
+		if (!suppress_option_save)
+			config.timestep_slider_value = value;
+	});
 
 	// Diagnostics overlay (toast/badge/log window) added after everything else
 	// so it draws on top and is covered by is_mouse_on_widgets automatically.
@@ -153,7 +212,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		timestep = config.paused ? 0.0 : timeStepSlider->getValue();
 
 		// Check if mouse is inside the window bounds
-		sf::Vector2i mousePos = sf::Mouse::getPosition(window);
+		sf::Vector2i mousePos = input::mousePosition(window);
 		bool mouse_in_window = mousePos.x >= 0 && mousePos.y >= 0
 			&& mousePos.x < static_cast<int>(window.getSize().x)
 			&& mousePos.y < static_cast<int>(window.getSize().y);
@@ -199,8 +258,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			.spaceship = ship,
 			.view = mainView,
 			.window = window,
-			.mouse_pos_window = sf::Mouse::getPosition(window),
-			.mouse_pos_world = window.mapPixelToCoords(sf::Mouse::getPosition(window), mainView),
+			.mouse_pos_window = input::mousePosition(window),
+			.mouse_pos_world = window.mapPixelToCoords(input::mousePosition(window), mainView),
 			.is_mouse_on_widgets = is_mouse_on_gui,
 			.mass_slider = massSlider,
 			.object_type_selector = objectTypeSelector,
@@ -209,7 +268,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			.zoom = click_and_drag_handler.get_zoom()
 		};
 
-		while(window.pollEvent(event))
+		while (input::pollEvent(window, event))
 		{
 			input::handleEvent(event);
 
@@ -274,7 +333,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			window.setView(mainView);
 		}
 
-		if (udpServer && udpServer->processCommands(*this, mainView, window))
+		if (udpServer && udpServer->processCommands(*this, mainView, window, gui))
 			syncConfigToWidgets();
 
 		camera_director.update(*this, mainView);
@@ -387,6 +446,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		draw_ms = drawClock.getElapsedTime().asMicroseconds() / 1000.0;
 
 		window.display();
+		input::frameDrawn();
 
 		if (timestep != 0.0)
 		{
