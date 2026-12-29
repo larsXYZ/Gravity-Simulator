@@ -1,10 +1,11 @@
 # Trailer v1.5
 
-Status: DRAFT 2 after talking with the user (2026-12-29), 90 s. Nothing recorded yet.
+Status: DRAFT 3 after talking with the user (2026-12-29), 90 s. Nothing recorded yet.
 
 User: planets and life are two parts; show planets changing over time (freezing over, turning to lava); life starting in several
 places with different characteristics; a desert turning green, then city lights, stations and colonies; dramatic slow motion of
 elliptical planets and objects torn apart; the new looks, layers and own systems too; the Earth scenario (Sol); the info window.
+Opening (user): zoom in on a star system and its desert planet, it turns green and develops life, then the title card.
 
 Rules from the 1.4 trailer: no shot starts static, cuts on the beat, shots of about 5 s or longer, golden-section framing,
 no panels unless the panel is the feature, headers "You can now ..." (new) or "... has been improved" (existed before).
@@ -12,26 +13,26 @@ Plain wording, no real-world facts. Tools: `trailer/` (README there). 90 s, 1920
 
 | # | Time | Header | What is seen | Shown with it |
 |---|---|---|---|---|
-| 1 | 0:00-0:07 | GRAVITY SIMULATOR 1.5 | Slow motion: a planet is stretched beside a black hole that bends the picture; it breaks on the beat, title | none |
+| 1 | 0:00-0:14 | (none), then GRAVITY SIMULATOR 1.5 | One take: a whole star system, the camera falls towards a desert planet, land turns green, the first city lights come on; title on the beat | none |
 | | | **Planets** | | |
-| 2 | 0:07-0:12 | Planets have been reworked | Sea, ice, desert, diamond and giant worlds, one per beat pair, same framing | none |
-| 3 | 0:12-0:20 | Worlds now change over time | A sea world drifts away from its star; ice grows from the poles until it has frozen over | none |
-| 4 | 0:20-0:28 | (same header) | The same kind of world too close to its star: the sea boils away, the ground melts and glows | none |
-| 5 | 0:28-0:35 | You can now read the story of every world | An icy moon hits a dry world; the rows of the info window change while it happens | Object Info |
+| 2 | 0:14-0:19 | Planets have been reworked | Sea, ice, lava, diamond and giant worlds, one per beat pair, same framing | none |
+| 3 | 0:19-0:26 | Worlds now change over time | A sea world drifts away from its star and freezes over from the poles | none |
+| 4 | 0:26-0:33 | (same header) | A sea world too close to its star: the sea boils away, the ground melts and glows | none |
+| 5 | 0:33-0:39 | You can now read the story of every world | An icy moon hits a dry world; the rows of the info window change while it happens | Object Info |
 | | | **Life** | | |
-| 6 | 0:35-0:42 | Life can now start in many places | An ice world, a sea world and a giant; the info window names the life under the ice, in the ocean, in the atmosphere | Object Info |
-| 7 | 0:42-0:56 | (no header, then) Life & civilizations | The long shot: a desert turns green, city lights come on, stations go up, ships leave, a neighbour lights up as a colony | none |
-| 8 | 0:56-0:59 | Life takes its colour from its star | Purple, olive, green, red, one per beat | none |
+| 6 | 0:39-0:46 | Life can now start in many places | An ice world, a sea world and a giant; the info window names the place of the life | Object Info |
+| 7 | 0:46-0:49 | Life takes its colour from its star | Purple, olive, green, red, one per beat | none |
+| 8 | 0:49-0:57 | Civilizations spread from world to world | Back at the planet of the opening: full of lights, stations around it, ships leave, a neighbour lights up as a colony | none |
 | | | **Destruction** | | |
-| 9 | 0:59-1:06 | Tidal forces have been improved | Slow motion: a moon turns egg-shaped, streams of dust leave both tips, it is torn into an arc | none |
-| 10 | 1:06-1:12 | (no header) | A star torn open beside a black hole, then a supernova on the strongest beat | none |
+| 9 | 0:57-1:05 | Tidal forces have been improved | Slow motion: a planet turns egg-shaped, streams of dust leave both tips, it is torn into an arc | none |
+| 10 | 1:05-1:12 | (no header) | A star torn open beside a black hole that bends the picture, then a supernova on the strongest beat | none |
 | | | **Your own systems** | | |
 | 11 | 1:12-1:18 | New layers: Orbit, Roche limit, Lagrange points | One system, one layer per bar | one at a time |
 | 12 | 1:18-1:22 | You can now throw whole systems | Ctrl-drag sends a generated system through another | Trails |
 | 13 | 1:22-1:27 | You can now save your own scenarios | Scenario menu, Sol is chosen, the camera glides in on Earth | menu |
 | 14 | 1:27-1:30 | end card | Logo and 1.5 over the living Earth | none |
 
-Slow motion is the real simulation at a small timestep, so it stays smooth. Shots 3, 4 and 7 are the real simulation sped up.
+Slow motion is the real simulation at a small timestep, so it stays smooth. Shots 1, 3, 4 and 8 are the real simulation sped up.
 Spare shots: magnetar tearing a ring of worlds, a dying star swelling over its planets.
 
 To decide with the user: music (same track or a new one), length, order, which shots to drop.
