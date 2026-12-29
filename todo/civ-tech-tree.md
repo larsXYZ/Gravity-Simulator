@@ -212,3 +212,21 @@ Replaces the ages above where they differ. Texts follow [world-texts.md](world-t
   - it becomes a people of its own: new id, name of its own, a colour related to the old one; its own colonies nearby may follow
   - the connection line to the old empire goes; the ticker says so
   - later: a split can lead to war; a colony that lost its home world carries on alone
+
+### Disasters
+
+> "and civilizations should be able to have disasters befell them. things like "disease", "nuclear war", "biological war", etc.."
+
+Idea: a disaster has a cause in the state of the civilization, chance only decides when. It hits people, living standard and sometimes the world itself. Most are survived; the ticker and the Life lines tell it. To be tuned so that they are rare on a good world.
+
+| Disaster | More likely when | Does |
+|---|---|---|
+| Disease | many people, low living standard; travels with colony ships | loses part of the people, then passes; survivors are safer for a while |
+| Famine | climate gets worse, land life declines | people fall to what the land can feed |
+| Civil war | very low living standard | government collapses; colonies split off |
+| Nuclear war | global stage or later, empire or collapsed state | most people die, the land is scorched, warms up, air suffers; can fall back to tribal or die out |
+| Biological war | interplanetary or later | kills people and animals, spares land and cities; can spread to colonies |
+| Climate collapse | industry over a long time | more CO2, warmer; a republic turns it around more easily |
+| Machine revolt | stellar stage | the people are replaced by a new one (hive) |
+
+What survives in the ground, the ocean or under the ice goes on, and a new people can rise.
