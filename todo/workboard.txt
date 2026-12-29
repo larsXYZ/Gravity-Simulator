@@ -2,7 +2,7 @@ GRAVITY SIMULATOR - WORKBOARD (local Azure DevOps-style backlog)
 Branch: feature/v1.5        Last updated: 2026-12-29
 States: IN_PROGRESS | READY_NEXT | PLANNED | REQUESTED | DESIGN | DONE | BLOCKED
 Each line links to a detailed PBI file in this folder.
-Order: gfx-effects + play-fixes -> the list of the final update, top to bottom.
+Order: planet-port -> clean-up -> trailer -> release.
 
 === v1.5, ROUND 1 ===============================================================
 
@@ -10,25 +10,26 @@ Order: gfx-effects + play-fixes -> the list of the final update, top to bottom.
 
 === v1.5, ROUND 3 ===============================================================
 
-=== v1.5, THE FINAL UPDATE: EVERYTHING BELOW, IN THIS ORDER (user, 2026-12-28) ==
-One step at a time: the user plays and checks each step before the next one starts
-("take your time, well do one step at a time and ill check your work gradually").
-[IN_PROGRESS] play-test-3   Generated systems stay inside the circle; one scenario, Sol -> play-test-3.md
-[IN_PROGRESS] composition   Worlds and atmospheres made of ingredients: water, ice, gold and diamond worlds; collisions mix them -> planet-composition.md
-[PLANNED]     world-texts   Plain texts about worlds, nothing about the real world -> world-texts.md
-[IN_PROGRESS] planet-port   Living planets from Planet-Lab into the game, on branch v15/planets -> planet-port.md (design: planet-state.md)
-[PLANNED]     irregular     Asteroids and other small bodies are lumpy instead of round (with the looks of composition) -> irregular-shapes.md
-[PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped -> heat-effects.md
-[PLANNED]     life-types    Kinds of life by kind of world, with rarities; after composition -> life-and-planets.md
+=== v1.5: FEATURES CLOSED, CLEAN-UP AND TRAILER (user, 2026-12-29) ===============
+[IN_PROGRESS] planet-port   Living planets in the game, on branch v15/planets; changes from the user's play test -> planet-port.md
+[IN_PROGRESS] trailer-1.5   Storyboard, then recording and edit -> trailer-1.5.md
+[READY_NEXT]  world-texts   Plain texts about worlds, nothing about the real world -> world-texts.md
+[PLANNED]     release-1.5   Clean-up, review, tests, installers, notes -> release-1.5.md
+
+=== v1.6 (user, 2026-12-29: improved "civ tech") ================================
 [PLANNED]     civ-tech      From single cells to interplanetary weapons: tech, government, population, living standard -> civ-tech-tree.md
 [PLANNED]     civ-battles   Civilizations fight each other: missiles, nukes, death ray -> civ-battles.md
-[PLANNED]     release       Full tests, camera and focus tests, installers, speed, version, release notes
+[PLANNED]     irregular     Asteroids and other small bodies are lumpy instead of round -> irregular-shapes.md
+[PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped -> heat-effects.md
 
 === BACKLOG =====================================================================
 [PLANNED]     performance   Drawing many bodies, dust against many bodies, faster gravity -> performance.md
 [DESIGN]      temp-model    Holistic layered temperature model (core/surface/climate, no floor; companion to remnant-hz) -> temperature-model.md
 
 === DONE ========================================================================
+[DONE]        play-test-3   Generated systems stay inside the circle; one scenario, Sol (part of planet-port) -> play-test-3.md
+[DONE]        composition   Worlds and atmospheres made of ingredients (part of planet-port) -> planet-composition.md
+[DONE]        life-types    Kinds of life by kind of world (part of planet-port) -> life-and-planets.md
 [DONE]        first-step    Right first step for new and loaded bodies, and after mergers and removals -> first-step.md
 [DONE]        lagrange-chk  Experiments: the Lagrange points shown are the mathematical ones -> lagrange-check.md
 [DONE]        play-test-2   Menus (bound size, fuel burn 10x, own scenarios) and more light when a small star is torn apart -> play-test-2.md
