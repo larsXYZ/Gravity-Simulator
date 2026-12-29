@@ -19,6 +19,7 @@ Order: planet-port -> clean-up -> trailer -> release.
 === v1.6 (user, 2026-12-29: improved "civ tech") ================================
 [PLANNED]     civ-tech      From single cells to interplanetary weapons: tech, government, population, living standard -> civ-tech-tree.md
 [PLANNED]     civ-battles   Civilizations fight each other: missiles, nukes, death ray -> civ-battles.md
+[DESIGN]      clouds        Clouds from the atmosphere: existing systems feed one cloudiness level, minimal look -> clouds.md
 [PLANNED]     irregular     Asteroids and other small bodies are lumpy instead of round -> irregular-shapes.md
 [PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped -> heat-effects.md
 
