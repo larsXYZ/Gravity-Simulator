@@ -62,3 +62,8 @@ Cut on the beat where a world or star bursts (its glow changes in one frame ther
 New opening (user, 2026-12-29): the camera follows an asteroid with life through the star system until it hits the desert; the land turns green evenly,
 then city lights and title. Waits for `life-forms.md` and `irregular-shapes.md`; then every shot with asteroids or life is checked again.
 Music: the user looks for a new track.
+
+## Filming stopped (user, 2026-12-29), until the new mass limits are in
+
+Round 3 (build 86c7612) is half done: new opening (shot01_take5, take6), shot08_take3, forms of life (shot15_*). Not filmed: shot 5 with the new impact.
+Next time, with the new limits (`mass-limits.md`): planets lighter than 5 would be lumpy asteroids, so the scenes need heavier ones and new measuring.

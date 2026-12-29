@@ -2,7 +2,7 @@
 
     python trailer/v15/takes.py 1              films shot 1; several numbers, or clips such as 7_red; without any: all shots
     python trailer/v15/takes.py --quick 1      half the size, to try things out
-    python trailer/v15/takes.py --measure      for another build: measures PLAN again and prints it, to be put in below
+    python trailer/v15/takes.py --measure [1]  for another build: measures PLAN again and prints it, to be put in below
     python trailer/v15/takes.py --prepare      writes the scene files that come out of the game itself (neighbours, earth_people, sol_alive, throw)
     set TRAILER_GAME=<folder>                  the build: <folder>/game (exe, dlls, resources, commit.txt) and <folder>/tests/sim.py
 
@@ -14,7 +14,7 @@ more than the shot at both ends, no header, and moves from its first picture. Ti
 import sys
 from recorder import *
 import scenes15
-from scenes15 import DUNE, KINDS, LIGHTS
+from scenes15 import DUNE, FORMS, KINDS, LIGHTS
 
 SC = HERE / "scenes"
 xy = lambda o: (o["x"], o["y"])
@@ -22,7 +22,7 @@ xy = lambda o: (o["x"], o["y"])
 
 # When things happen in the scenes (simulated time) and the seeds with which they happen at the right moment: python takes.py --measure
 PLAN = {      # game 9bed4f0
-    "1": {"seed": 3},
+    "1": {"seed": 1, "hit": 1902, "fast": 190},
     "3": {"half": 4820, "shut": 9600},
     "4": {"boils": 420, "dry": 630, "brown": 1840, "dead": 3770, "melts": 9080},
     "5": {"hit": 242, "sea": 29012},
@@ -38,46 +38,57 @@ def between(a, b, k): return a["x"] * (1 - k) + b["x"] * k, a["y"] * (1 - k) + b
 # ---------------------------------------------------------------- 1: the opening
 
 def opening(f, seed, dry=False):
-    f.scene(SC / "opening.json", 25, 1, seed=seed); f.play(12, 1); state = dict(rate=1.0, land=0.0, tribe=None, city=None)
-    start = f.object(DUNE); w0 = 4500; first = (.32 + start["x"] / w0, .5 + start["y"] / w0 * 16 / 9)
-    want = [(6.4, .01), (8.2, .3), (9.8, 1.0), (11.0, 2.05), (11.6, 2.3)]
+    """The camera follows an asteroid with life through the system until it hits the desert; then it stays with the world."""
+    f.scene(SC / "opening.json", 5, 1, seed=seed); f.play(6, 1); H = PLAN["1"]["hit"]; at = 9.0; seen = {}; state = dict(rate=1.0, land=0.0, tribe=None, city=None)
+    a0, sun0 = f.object(9), f.object(0); w0 = 4300; fx0, fy0 = .33 + (a0["x"] - sun0["x"]) / w0, .46 + (a0["y"] - sun0["y"]) / w0 * 16 / 9
+    # Fast through the system, slower as the asteroid just misses the moon (189 before the hit), slow motion at the impact, then years in seconds.
+    step = clock([(0, 30), (3.9, H - 950), (5.1, H - 400), (5.8, H - 211), (6.5, H - 165), (7.0, H - 82), (7.9, H - 23), (at, H), (9.7, H + 14), (10.2, H + 45)])
+    want = [(10.9, .02), (11.5, .5), (12.3, 1.5), (12.8, 2.15), (13.1, 2.4)]
 
     def frame(t, o):
         d = o[DUNE]; land = d["life"]["land"]; level = d["life_level"]
+        if o[9]: seen.update(x=o[9]["x"], y=o[9]["y"], xv=o[9]["xv"], yv=o[9]["yv"])
+        else: f.mark("impact")
         for n in (4, 5, 6):
             if level >= n: f.mark(f"level {n}")
         if land > .25: f.mark("green")
-        # Life follows the wanted curve: the rate of the last picture times what it was short of.
         if state["tribe"] is None and level >= 4: state["tribe"] = t
         if state["city"] is None and level >= 5: state["city"] = t
-        if state["tribe"] is not None: rate = 3.0 if level < 5 and t > state["tribe"] + .5 else 0.0    # camps, a moment later cities, and no stations yet
-        elif t < 5: rate = 2.0 if land < .002 else .05
+        # Life follows the wanted curve: the rate of the last picture times what it was short of.
+        if t < 10.1: rate = 0.0
+        elif state["tribe"] is not None: rate = 3.0 if level < 5 and t > state["tribe"] + .4 else 0.0    # camps, a moment later cities, and no stations yet
+        elif land < .005: rate = 10.0
         else:
-            goal = path(min(t + .25, 13), want); need = (goal - land) / .25; got = (land - state["land"]) * FPS
+            goal = path(min(t + .25, 14.2), want); need = (goal - land) / .25; got = (land - state["land"]) * FPS
             rate = 10.0 if got <= 1e-7 else state["rate"] * min(1.25, max(.8, need / got)) if need > 0 else state["rate"] * .8
-        state["rate"] = rate = min(10.0, max(0.0, rate)); state["land"] = land
-        ts = path(t, [(0, 22), (3, 22), (6.5, 30), (9, 60), (11, 85), (12.5, 60), (18, 50)])
-        if state["city"] is not None: ts = ramp(t, state["city"], state["city"] + .7, ts, 5)
-        f.cmd(f"SET life_rate {rate:.4f}")
-        k = ramp(t, 2.0, 6.2, 0, 1); w = path(t, [(0, 4500), (3, 3700), (4.55, 300), (6.2, 54), (12, 43), (18, 36)], log=True)
-        fx, fy = first[0] * (1 - k) + .655 * k, first[1] * (1 - k) + .5 * k
-        return updates(ts), lambda o: f.at(xy(o[DUNE]), w, fx, fy)
-    return f.film("shot01", 18, frame, [DUNE], dry=dry)
+        state["rate"] = rate = min(10.0, max(0.0, rate)); state["land"] = land; f.cmd(f"SET life_rate {rate:.4f}")
+        ts = step(t) if t < 10.15 else ramp(t, 10.15, 10.9, step(10.1), PLAN["1"]["fast"])
+        if state["city"] is not None: ts = ramp(t, state["city"], state["city"] + .35, ts, 2)
+        w = path(t, [(0, w0), (1.8, 4000), (2.6, 3300), (3.9, 420), (4.8, 11), (5.4, 7), (6.2, 21), (7.0, 42), (7.9, 45), (at, 41), (12, 39.5), (20, 34)], log=True)
+        k, near = ease((t - 1.8) / 3.0), ease((t - at + 2.5) / 2.5)
+        fx, fy = fx0 * (1 - k) + .43 * k, fy0 * (1 - k) + .44 * k
+
+        def camera(o):
+            planet = f.at(xy(o[DUNE]), w, .655, .5)
+            if near >= 1 or not o[9]: return planet
+            seed = f.at(xy(o[9]), w, fx, fy); return seed[0] * (1 - near) + planet[0] * near, seed[1] * (1 - near) + planet[1] * near, w
+        return updates(ts), camera
+    return f.film("shot01", 20, frame, [DUNE, 9], dry=dry)
 
 
 def take1(f): opening(f, PLAN["1"]["seed"])
 
 
 def measure1(f):
-    """The first people come at a random moment: the seed whose cities come on closest to 12 s, a moment after the camps."""
-    best = None
+    """The first people come at a random moment: the seed whose cities come on closest to 13.6 s, a moment after the camps."""
+    f.scene(SC / "opening.json", 2, 0); PLAN["1"] = dict(hit=f.survey(2, 9, {"hit": lambda o: o is None})["hit"], fast=190); best = None; good = 13.6
     for seed in range(1, 21):
         m = opening(f, seed, dry=True)
         if "level 5" not in m: continue
-        score = abs(m["level 5"] - 12) + 2 * max(0, .4 - m["level 5"] + m["level 4"]) + 2 * max(0, 16 - m.get("level 6", 99)); print("1: seed", seed, m, flush=True)
+        score = abs(m["level 5"] - good) + 2 * max(0, .4 - m["level 5"] + m["level 4"]) + 2 * max(0, 18 - m.get("level 6", 99)); print("1: seed", seed, m, flush=True)
         if best is None or score < best[0]: best = score, seed
         if score < .2: break
-    return dict(seed=best[1])
+    return PLAN["1"] | dict(seed=best[1])
 
 
 # ---------------------------------------------------------------- 2-5: planets
@@ -305,13 +316,32 @@ def take14(f):
     f.scene(SC / "earth_people.json", 1.5, 0, seed=3); e = {b["name"]: b["id"] for b in f.objects()}["Earth"]; f.play(12, 1); still(f, "shot14", e, (.68, .50, 33, 28), 7, 1.5)
 
 
+# ---------------------------------------------------------------- 15: forms of life
+
+FORM_STAND = {"methane": (.66, .42, 33, 28), "sulphur": (.76, .38, 28, 24), "gold": (.62, .32, 31, 26), "ruby": (.70, .46, 35, 29)}
+
+
+def form(name, id):
+    """One second each, 5 s with the 2 s at both ends. On the ruby world life spreads during the clip."""
+    def take(f):
+        spreads = name == "ruby"; f.scene(SC / f"form_{name}.json", 5, 0); f.play(20, 1)
+        def step(t):
+            if spreads: f.cmd(f"SET life_rate {ramp(t, 1.3, 2.0, 0, 6):.4f}")
+            return 45 if spreads else 5
+        still(f, f"shot15_{name}", id, FORM_STAND[name], 5, step)
+    return take
+
+
 # ---------------------------------------------------------------- scene files that come out of the game itself
 
 def prepare(f):
     """neighbours.json: the end of shot 1, with an empty moon close by. earth_people.json: Sol grown until Earth has cities.
     throw.json: the system that is hit in shot 12, made with the tool Generate system. sol.json: the scenario of the game."""
     dump = lambda p: f.cmd(f"DUMP {p.as_posix()}"); read = lambda p: json.loads(p.read_text(encoding="utf8")); tmp = Path(f.folder.name) / "dump.json"
-    def write(name, scene): (SC / name).write_text(json.dumps(scene), encoding="utf8"); small(SC / name)
+    def write(name, scene):
+        for b in scene["bodies"]:
+            if b["name"] == "Earth": b.update(civ_r=92, civ_g=92, civ_b=114)      # its people tint the land: keep it green
+        (SC / name).write_text(json.dumps(scene), encoding="utf8"); small(SC / name)
     opening(f, PLAN["1"]["seed"], dry=True); dump(tmp); scene = read(tmp); by = {b["id"]: b for b in scene["bodies"]}; d, m = by[DUNE], by[5]; scene["particles"] = []
     a = .30 * 2 * math.pi; v = math.sqrt(G * (d["mass"] + m["mass"]) / 62)
     m.update(x=d["x"] + 62 * math.cos(a), y=d["y"] + 62 * math.sin(a), xv=d["xv"] + v * math.sin(a), yv=d["yv"] - v * math.cos(a), life_level=0)
@@ -327,8 +357,9 @@ def prepare(f):
     f.drag(*W(620, -150), *W(1500, -150)); f.flush(); f.cmd("SET gui 0"); dump(tmp); write("throw.json", read(tmp))
 
 
-def measure():
+def measure(only=()):
     for shot, m in (("1", measure1), ("3", measure3), ("4", measure4), ("5", measure5), ("8", measure8), ("9", measure9), ("10", measure10)):
+        if only and shot not in only: continue
         with Studio(quick=True) as f: PLAN[shot] = m(f)
         print(f'    "{shot}": {PLAN[shot]},', flush=True)
 
@@ -338,14 +369,15 @@ CLIPS = {"1": take1, **{f"2_{name}": kind(name, id) for name, *_, id in KINDS if
          "7_purple": light("purple", (.66, .56, 98, 84)), "7_olive": light("olive", (.66, .56, 98, 84)), "7_green": light("green", (.66, .56, 92, 80)), "7_red": light("red", (.66, .56, 92, 80)),
          "8": take8, "9": take9, "10_hole": hole, "10_supernova": supernova,
          "11_orbit": layer("orbit", (.47, .52, 390, 340)), "11_roche": layer("roche", (.44, .50, 285, 250), (960, 540)), "11_lagrange": layer("lagrange", (.52, .50, 425, 385)),
-         "12": take12, "13": take13, "14": take14}
+         "12": take12, "13": take13, "14": take14,
+         **{f"15_{name}": form(name, id) for name, *_, id in FORMS}}
 
 # Lines, crosses and small words have a fixed size in pixels: this is filmed in a smaller window and enlarged 1.5 times.
 SMALL = ("12",)
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]; quick = "--quick" in sys.argv
-    if "--measure" in sys.argv: measure()
+    if "--measure" in sys.argv: measure(args)
     elif "--prepare" in sys.argv:
         with Studio(quick=True) as f: prepare(f)
     else:

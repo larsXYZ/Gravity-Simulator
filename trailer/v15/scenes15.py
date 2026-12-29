@@ -8,19 +8,53 @@ DUNE = 34          # the id decides where the seas of a world lie
 
 
 def opening():
-    """Shots 1 and 8: a yellow star, five worlds, a belt; the third world is a desert with two small lakes."""
+    """Shots 1 and 8: a yellow star, five worlds, a belt; the third world is a desert with two small lakes, and without luck: life
+    does not start there by itself. A dark asteroid with life in its ground is on its way to it, through the belt."""
     s = Scene()
     c = sun(s)
     s.orbit(c, "Ember", "ROCKY", 14, 380, .62, 740, "rock=60 iron=40 core=1500", ccw=-1, id=1)
-    s.orbit(c, "Haze", "TERRESTRIAL", 24, 620, .13, 690, "rock=68 iron=32 co2=300 n2=10 core=2700 isotopes=0.1", ccw=-1, id=2)
-    d = s.orbit(c, "Dune", "TERRESTRIAL", 55, 1960, .97, 300, DESERT, ccw=-1, id=DUNE, life_level=0, civ_r=0, civ_g=50, civ_b=0)    # the colour of its people tints the land: hardly any change
-    s.moon(d, "Cairn", "ROCKY", 6, 170, .42, 270, MOON, id=5)    # so far that no ship gets there before the title
+    s.orbit(c, "Haze", "TERRESTRIAL", 24, 620, .35, 690, "rock=68 iron=32 co2=300 n2=10 core=2700 isotopes=0.1", ccw=-1, id=2)
+    d = s.orbit(c, "Dune", "TERRESTRIAL", 55, 1960, .97, 284, DESERT.replace("n2=45", "n2=78") + " luck=0.01", ccw=-1, id=DUNE, life_level=0, civ_r=0, civ_g=50, civ_b=0)    # the colour of its people tints the land: hardly any change
+    s.moon(d, "Cairn", "ROCKY", 6, 170, CAIRN, 270, MOON, id=5)    # so far that no ship gets there before the title
     g = s.orbit(c, "Goliath", "GASGIANT", 102, 2800, .05, 170, "gas=90 water=4 rock=4 iron=2 h2=199 ch4=1 core=6000 isotopes=0.3", ccw=-1, id=7)
     s.ring(g, 27, 50, 2500, 1.4, 250)
     s.orbit(c, "Mist", "GASGIANT", 60, 3150, .94, 160, "water=60 rock=18 gas=17 iron=5 h2=195 ch4=5 core=4000 isotopes=0.3", ccw=-1, id=8)
     s.ring(c, 1060, 1260, 7000, 4.5, 250, ccw=-1)
-    s.rest()
-    s.save("opening", timestep=50, life_rate=5)
+    s.rest(); incoming(s, d, FLIGHT, .9, 147, 141)
+    s.save("opening", timestep=5, life_rate=1, max_particles=20000)
+
+
+CAIRN = .306       # where the moon starts, so that the asteroid just misses it
+FLIGHT = 1900      # simulated time until the asteroid of shot 1 hits
+SPORE = "rock=57 iron=8 carbon=35 core=200 life_ground=0.8 life_light=5680 luck=0.01"      # a dark asteroid, no ice
+
+
+def incoming(s, target, T, speed, side, course):
+    """An asteroid that hits the target after the time T with this speed: found by going back from the impact. side: where on the
+    target, course: where it comes from (degrees, 0 right, 90 down, both seen from the target)."""
+    b = [[q["x"], q["y"], q["xv"], q["yv"], q["mass"]] for q in s.bodies]; dt = .5; k = s.bodies.index(target)
+    def pull(x, y, skip=None):
+        ax = ay = 0.0
+        for i, q in enumerate(b):
+            if i != skip: dx, dy = q[0] - x, q[1] - y; f = G * q[4] / math.hypot(dx, dy) ** 3; ax += f * dx; ay += f * dy
+        return ax, ay
+    def move(h):      # leapfrog
+        for _ in range(2):
+            a = [pull(q[0], q[1], i) for i, q in enumerate(b)]
+            for q, (ax, ay) in zip(b, a): q[2] += ax * h / 2; q[3] += ay * h / 2
+            if _ == 0:
+                for q in b: q[0] += q[2] * h; q[1] += q[3] * h
+    for _ in range(round(T / dt)): move(dt)
+    q = b[k]; r = RADIUS + .45; a, c = math.radians(side), math.radians(course)
+    x, y, u, v = q[0] + r * math.cos(a), q[1] + r * math.sin(a), q[2] - speed * math.cos(c), q[3] - speed * math.sin(c)
+    m = next(i for i, q in enumerate(s.bodies) if q["name"] == "Cairn"); miss = []
+    for n in range(round(T / dt)):
+        miss.append((math.hypot(x - b[m][0], y - b[m][1]), n * dt, (x - b[m][0]) * v - (y - b[m][1]) * u))
+        ax, ay = pull(x, y); u -= ax * dt / 2; v -= ay * dt / 2; x -= u * dt; y -= v * dt; move(-dt); ax, ay = pull(x, y); u -= ax * dt / 2; v -= ay * dt / 2
+    s.add("Seed", "ROCKY", .0099, (x, y), (u, v), 240, SPORE, id=9); print("asteroid from", round(x), round(y), "at", round(math.hypot(u, v), 2), "misses the moon by", round(min(miss)[0], 1), "at", min(miss)[1], "before the hit, side", round(min(miss)[2], 1))
+
+
+RADIUS = 7.606     # of Dune
 
 
 def sun(s, mass=1750, temp=5680): return s.add("Sun", "STAR", mass, (0, 0), (0, 0), temp, id=0)
@@ -43,6 +77,23 @@ def kinds():
         s = Scene(); c = sun(s); p = s.orbit(c, name, kind, m, r, -.02, temp, made, id=id)
         if name == "giant": s.ring(p, 25, 40, 9000, .22, 200)
         s.save("kind_" + name)
+
+
+# Shot 15: the forms of life that are not carbon-based: name, form, distance from the star, temperature, what it is made of, id
+FORMS = [
+    ("methane", "methane", 7500, 103, "rock=64 iron=20 water=8 methane=4 isotopes=0.2 n2=120 ch4=4 core=3500 life_ground=0.9 life_ocean=2.8 life_land=2.8", 44),
+    ("sulphur", "sulphur", 830, 450, "rock=69 iron=20 sulphur=10 isotopes=0.2 co2=8 n2=3 core=5000 life_ground=0.9 life_ocean=2.8 life_land=2.8", 9),
+    ("gold", "exotic", 1900, 290, "rock=20 iron=10 gold=70 water=1.2 n2=25 co2=5 core=4000 life_ground=0.9 life_land=2.7", 21),
+    ("ruby", "exotic", 1900, 290, "rock=20 iron=10 gems=70 water=1.2 n2=25 co2=5 core=4000 life_ground=0.9 life_land=0.02", 35),
+]
+
+
+def forms():
+    """With cities; on the ruby world the life is only beginning to spread."""
+    for name, form, r, temp, made, id in FORMS:
+        s = Scene(); c = sun(s); s.orbit(c, name.title(), "TERRESTRIAL", 55, r, -.02, temp, made, id=id, life_form=form,
+            **({} if name == "ruby" else dict(life_level=5, life_natural=3, life_biomass=60000, civ_id=1, civ_name="They", civ_desc="Small", civ_r=60, civ_g=60, civ_b=60)))
+        s.save("form_" + name)
 
 
 def freezing():
@@ -149,7 +200,7 @@ def layers():
 
 
 def build():
-    for f in (opening, kinds, freezing, melting, drying, strike, places, lights, suns, tides, hole, supernova, layers, ringed): f()
+    for f in (opening, kinds, forms, freezing, melting, drying, strike, places, lights, suns, tides, hole, supernova, layers, ringed): f()
 
 
 if __name__ == "__main__": build()
