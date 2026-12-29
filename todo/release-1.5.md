@@ -14,3 +14,12 @@ Features are closed (user, 2026-12-29: "this is enough features we have now, let
 - [ ] Version 1.5 in game and launcher (`src/main.cpp`), in green (64, 214, 120), chosen by the user; installers x64 and Win32 with `make_installer.bat`
 - [ ] Trailer -> `trailer-1.5.md`
 - [ ] Push, pull request, tag, GitHub release: only when the user says so
+
+## Flaws found while making the storyboard
+
+- [ ] With the HUD hidden (F1), Object Info still draws its lines to the invisible window
+- [ ] Grey industry squares near the coast reach over the sea
+- [ ] The ring around the selected world has visible corners when zoomed in
+- [ ] Merging pieces of a torn star: their collision rings pile up into a tangle
+- [ ] Belt dust right in front of the camera becomes large white blobs
+- [ ] Once: a system drag stayed active after the HUD was hidden in the middle of it (not repeated)

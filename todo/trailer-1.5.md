@@ -40,3 +40,15 @@ Spare shots: magnetar tearing a ring of worlds, a dying star swelling over its p
 To decide with the user: music (same track or a new one), length, order, which shots to drop.
 Next: one still per shot from the real game for a picture storyboard, then a rough cut, then recording (takes over the PC for a while).
 Recording waits until the planets are merged and the looks are final.
+
+## Picture storyboard (2026-12-29), waiting for the user
+
+`trailer/v15/storyboard-1.5.pdf`, made by `shots15.py` and `storyboard.py`; every shot works in the real game. Shot 1 works live in one take:
+life rate 7, timestep 15 while the camera falls, then 50, then 6 once there are people; city lights after about 10 s.
+
+Proposed improvements (not yet approved):
+- Many shots show a ball of the same size at the same place. Go closer, vary size and side, let some worlds run out of the picture. Larger headers.
+- 2: gold or ruby instead of diamond, which looks like ice.
+- 5, 6: larger info window, so that its words can be read on a phone.
+- 7: the star at the edge of the picture, else its colour is not seen.
+- 11: closer crop, fewer lines. 13: from the menu almost straight to Earth.
