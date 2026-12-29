@@ -30,3 +30,4 @@ Found while filming:
 - [ ] The yellow dot of the common centre has a fixed world size: a large disc close up
 - [ ] A moon that is mostly water looks brown instead of icy
 - [ ] Timesteps below 1 give no core heat (`static_cast<int>(timestep)` in `space.cpp`)
+- [ ] Bodies in a save file without `id` all get the same uninitialised id; a dying star there multiplies its pieces until the game hangs
