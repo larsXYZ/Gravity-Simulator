@@ -37,3 +37,8 @@ User: "i see that you say 5 % of earth is water. does that match the real world?
 - What a world and its air are made of is shown in words, in Object Info and in the lab: "Made of: rock and iron, a little water", "Air: mostly nitrogen, some oxygen". Largest first, at most three or four, traces only when they matter (gold, isotopes).
 - Cover is shown as what one sees: "Ocean: covers 70%".
 - The shares stay as they are behind the scenes. The info text of Earth-like worlds (0.02 % water) then no longer contradicts anything.
+
+## Changes to the lab wanted by the user
+
+- [ ] Words instead of percentages (above)
+- [ ] "I think we should be a bit kinder wrt how strong a magnetic field must be for it to protect the atmosphere" (2026-12-29)
