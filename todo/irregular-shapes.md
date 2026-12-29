@@ -1,6 +1,6 @@
 # Asteroids that are not round
 
-Status: **PLANNED** (2026-12-28), v1.5, with the looks of the composition step ([planet-composition.md](planet-composition.md)).
+Status: **IN_PROGRESS** (2026-12-29: "I'd like them to look like asteroids"), v1.5, with the looks of the composition step ([planet-composition.md](planet-composition.md)).
 
 User (2026-12-28):
 > "it would be nice for asteroids and other non circular objects to be non circular.."

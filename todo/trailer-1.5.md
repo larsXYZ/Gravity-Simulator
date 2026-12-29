@@ -58,3 +58,7 @@ Proposed improvements (not yet approved):
 All 14 shots filmed in hidden games: `python trailer/v15/takes.py <shot>`, scenes in `trailer/v15/scenes/`, log in `takes_log.json`.
 Bodies come out the same in every take. Film again: 4, 5, 9 with the bare sea floor; 11 (small crosses, extra lines); 13 (Earth without life).
 Cut on the beat where a world or star bursts (its glow changes in one frame there).
+
+New opening (user, 2026-12-29): the camera follows an asteroid with life through the star system until it hits the desert; the land turns green evenly,
+then city lights and title. Waits for `life-forms.md` and `irregular-shapes.md`; then every shot with asteroids or life is checked again.
+Music: the user looks for a new track.

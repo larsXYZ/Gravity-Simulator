@@ -10,8 +10,10 @@ Order: planet-port -> clean-up -> trailer -> release.
 
 === v1.5, ROUND 3 ===============================================================
 
-=== v1.5: FEATURES CLOSED, CLEAN-UP AND TRAILER (user, 2026-12-29) ===============
+=== v1.5: LAST FEATURES, CLEAN-UP AND TRAILER (user, 2026-12-29) ===============
 [IN_PROGRESS] planet-port   Living planets in the game, on branch v15/planets; changes from the user's play test -> planet-port.md
+[IN_PROGRESS] life-forms    Forms of life, chance of life, asteroids that carry life -> life-forms.md
+[IN_PROGRESS] irregular     Asteroids and other small bodies are lumpy instead of round -> irregular-shapes.md
 [IN_PROGRESS] trailer-1.5   Storyboard, then recording and edit -> trailer-1.5.md
 [READY_NEXT]  world-texts   Plain texts about worlds, nothing about the real world -> world-texts.md
 [PLANNED]     release-1.5   Clean-up, review, tests, installers, notes -> release-1.5.md
@@ -20,7 +22,6 @@ Order: planet-port -> clean-up -> trailer -> release.
 [PLANNED]     civ-tech      From single cells to interplanetary weapons: tech, government, population, living standard -> civ-tech-tree.md
 [PLANNED]     civ-battles   Civilizations fight each other: missiles, nukes, death ray -> civ-battles.md
 [DESIGN]      clouds        Clouds from the atmosphere: existing systems feed one cloudiness level, minimal look -> clouds.md
-[PLANNED]     irregular     Asteroids and other small bodies are lumpy instead of round -> irregular-shapes.md
 [PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped -> heat-effects.md
 
 === BACKLOG =====================================================================
