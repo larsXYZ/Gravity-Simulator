@@ -22,6 +22,17 @@ User (2026-12-29): "id like to get the prototyping with planet lab done so i can
 - Life on land gives the land its colour, by the light of the star (as in the lab).
 - Civilizations grow from large multicellular life on land and then work as today.
 
+## Life and civilizations belong together
+
+> (to "only life on land changes the planet's colour. Everything else is told in the info window") "expept for civilizations - remember to tie it up with the civilization part."
+
+- One ladder on land: single celled, multicellular, large multicellular, then today's civilization stages (tribal, global, interplanetary) with all they have today: city lights, industry, stations, life rings, connection lines, colour, name and text, ticker messages, colony ships, missiles.
+- In Object Info the civilization is the top line of "Life", because it is the most advanced: "Global civilization, on land", then the other places below it.
+- A civilization lives from its world: it falls back or dies when life on land does. Advanced ones (interplanetary, colonies) can live on dead worlds, as today.
+- A colony is a civilization on land of its new world, also where there is no other life. It does not make the world alive; places keep their own life.
+- When a civilization dies out, the other places go on, and a new one can grow later (with an id of its own, see [civ-tech-tree.md](civ-tech-tree.md)).
+- System Insight's Life column and filter, the ticker and the Life layer use the same highest stage.
+
 ## Life development rate
 
 > "by the way, we should probably have a "life development rate" slider in the options.."
