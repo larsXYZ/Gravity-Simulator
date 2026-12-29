@@ -17,9 +17,16 @@ Features are closed (user, 2026-12-29: "this is enough features we have now, let
 
 ## Flaws found while making the storyboard
 
-- [ ] With the HUD hidden (F1), Object Info still draws its lines to the invisible window
-- [ ] Grey industry squares near the coast reach over the sea
+- [x] With the HUD hidden (F1), Object Info still draws its lines to the invisible window
+- [x] Grey industry squares near the coast reach over the sea
 - [ ] The ring around the selected world has visible corners when zoomed in
 - [ ] Merging pieces of a torn star: their collision rings pile up into a tangle
 - [ ] Belt dust right in front of the camera becomes large white blobs
 - [ ] Once: a system drag stayed active after the HUD was hidden in the middle of it (not repeated)
+
+Found while filming:
+- [ ] The land changes colour in one frame when people appear
+- [ ] A torn world or star loses its glow and changes colour in one frame
+- [ ] The yellow dot of the common centre has a fixed world size: a large disc close up
+- [ ] A moon that is mostly water looks brown instead of icy
+- [ ] Timesteps below 1 give no core heat (`static_cast<int>(timestep)` in `space.cpp`)

@@ -1,6 +1,6 @@
 # Trailer v1.5
 
-Status: DRAFT 3 after talking with the user (2026-12-29), 90 s. Nothing recorded yet.
+Status: DRAFT 3 after talking with the user (2026-12-29), 90 s. First b-roll filmed.
 
 User: planets and life are two parts; show planets changing over time (freezing over, turning to lava); life starting in several
 places with different characteristics; a desert turning green, then city lights, stations and colonies; dramatic slow motion of
@@ -52,3 +52,9 @@ Proposed improvements (not yet approved):
 - 5, 6: larger info window, so that its words can be read on a phone.
 - 7: the star at the edge of the picture, else its colour is not seen.
 - 11: closer crop, fewer lines. 13: from the menu almost straight to Earth.
+
+## B-roll, first round (2026-12-29, build ca6ec13)
+
+All 14 shots filmed in hidden games: `python trailer/v15/takes.py <shot>`, scenes in `trailer/v15/scenes/`, log in `takes_log.json`.
+Bodies come out the same in every take. Film again: 4, 5, 9 with the bare sea floor; 11 (small crosses, extra lines); 13 (Earth without life).
+Cut on the beat where a world or star bursts (its glow changes in one frame there).
