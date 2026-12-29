@@ -23,3 +23,9 @@ Decided so far: ingredients are materials (rock, iron, water ...), not chemical 
 - Ten ingredients: rock, iron, water, carbon, gas, gold, gems, isotopes, methane, sulphur.
 - Worlds change by themselves, both ways: they can slowly dry out and die, and come alive and grow green.
 - `Planet-Lab` holds the rules for one planet, to try and tune. They come into the game only after the user has tested the present version and approved the lab.
+
+## The lab is built (2026-12-29)
+
+`D:/Projects/Planet-Lab` (own repository): `rules.js` has the rules, `README.md` explains them and lists what would change in the game, `check_values.json` is for testing the C++ version. 19 numbers per planet; new compared with the composition work are core heat, isotopes, methane, sulphur and greenness.
+
+Asked the user: pace, how long a good planet lives, whether life always starts, old scenes and saves, how much of the look goes into the game.

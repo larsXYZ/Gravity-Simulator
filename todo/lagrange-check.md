@@ -1,6 +1,6 @@
 # Are the Lagrange points right?
 
-Status: **READY_NEXT** (2026-12-29), v1.5. A report, no changes. Starts as soon as one of the three running agents is done.
+Status: **IN_PROGRESS** (2026-12-29), v1.5. A report, no changes.
 
 User (2026-12-29):
 > "Id like you to note down a todo that we need to verify that the lagrange points actually are working in the simulation. a subagent shall run some experiments and report back with a report on the lagrange points simulation and whether the points we show actually are the mathematical lagrange points"
