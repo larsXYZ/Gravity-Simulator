@@ -13,9 +13,9 @@ def opening():
     c = sun(s)
     s.orbit(c, "Ember", "ROCKY", 14, 380, .62, 740, "rock=60 iron=40 core=1500", ccw=-1, id=1)
     s.orbit(c, "Haze", "TERRESTRIAL", 24, 620, .13, 690, "rock=68 iron=32 co2=300 n2=10 core=2700 isotopes=0.1", ccw=-1, id=2)
-    d = s.orbit(c, "Dune", "TERRESTRIAL", 55, 1960, .97, 300, DESERT, ccw=-1, id=DUNE)
-    s.moon(d, "Cairn", "ROCKY", 6, 62, .42, 270, MOON, id=5)
-    g = s.orbit(c, "Goliath", "GASGIANT", 102, 2800, .068, 170, "gas=90 water=4 rock=4 iron=2 h2=199 ch4=1 core=6000 isotopes=0.3", ccw=-1, id=7)
+    d = s.orbit(c, "Dune", "TERRESTRIAL", 55, 1960, .97, 300, DESERT, ccw=-1, id=DUNE, life_level=0, civ_r=0, civ_g=50, civ_b=0)    # the colour of its people tints the land: hardly any change
+    s.moon(d, "Cairn", "ROCKY", 6, 170, .42, 270, MOON, id=5)    # so far that no ship gets there before the title
+    g = s.orbit(c, "Goliath", "GASGIANT", 102, 2800, .05, 170, "gas=90 water=4 rock=4 iron=2 h2=199 ch4=1 core=6000 isotopes=0.3", ccw=-1, id=7)
     s.ring(g, 27, 50, 2500, 1.4, 250)
     s.orbit(c, "Mist", "GASGIANT", 60, 3150, .94, 160, "water=60 rock=18 gas=17 iron=5 h2=195 ch4=5 core=4000 isotopes=0.3", ccw=-1, id=8)
     s.ring(c, 1060, 1260, 7000, 4.5, 250, ccw=-1)
@@ -29,9 +29,11 @@ def sun(s, mass=1750, temp=5680): return s.add("Sun", "STAR", mass, (0, 0), (0, 
 # Shot 2: name, body type, mass, distance from the star, temperature, what it is made of, id (its pattern)
 KINDS = [
     ("sea", "TERRESTRIAL", 55, 2000, 290, "rock=60 iron=30 water=9 isotopes=0.25 n2=78 co2=12 core=4000", 21),
-    ("ice", "TERRESTRIAL", 55, 2750, 262, "rock=62 iron=24 water=8 carbon=0.6 isotopes=0.2 n2=20 core=3000", 27),
+    ("ice", "TERRESTRIAL", 55, 2750, 270, "rock=62 iron=24 water=8 carbon=0.6 isotopes=0.2 n2=20 core=3000", 27),
     ("lava", "TERRESTRIAL", 55, 385, 1425, "rock=75 iron=25 core=6000 isotopes=0.4", 46),
     ("diamond", "TERRESTRIAL", 55, 1500, 330, "rock=10 iron=5 carbon=85 n2=15 co2=10 core=3000", 9),
+    ("gold", "TERRESTRIAL", 55, 1500, 330, "rock=20 iron=10 gold=70 n2=15 co2=10 core=3000", 9),
+    ("ruby", "TERRESTRIAL", 55, 1500, 330, "rock=20 iron=10 gems=70 n2=15 co2=10 core=3000", 9),
     ("giant", "GASGIANT", 130, 2700, 200, "gas=90 water=4 rock=4 iron=2 h2=199 ch4=1 core=6000 isotopes=0.3", 12),
 ]
 
@@ -76,12 +78,19 @@ def places():
 
 
 # Shot 7: colour, mass and temperature of the star, distance where it is mild
-LIGHTS = [("purple", 900, 2996, 520), ("olive", 1480, 4490, 1290), ("green", 1750, 5683, 2000), ("red", 2500, 10500, 5600)]
+# (life is purple up to 2900 K, olive to 3400, green to 6500, red above)
+LIGHTS = [("purple", 800, 2700, 430), ("olive", 950, 3150, 570), ("green", 1750, 5700, 2000), ("red", 2400, 9000, 4670)]
 
 
 def lights():
     for name, m, t, r in LIGHTS:
         s = Scene(); c = sun(s, m, t); s.orbit(c, name, "TERRESTRIAL", 55, r, -.03, 290, LIVING.replace("water=5", "water=3") + f" life_light={t}", id=35); s.save("light_" + name)
+
+
+def suns():
+    """Shot 7 with the star in the picture: gravity and heat are off, so a world can stay this close to its star."""
+    for (name, m, t, _), far in zip(LIGHTS, (98, 104, 240, 325)):     # the edge of the cool stars is seen, of the hot ones only the glow
+        s = Scene(); sun(s, m, t); s.add(name, "TERRESTRIAL", 55, (.80 * far, .60 * far), (-.02, .03), 290, LIVING.replace("water=5", "water=3") + f" life_light={t}", id=35); s.save("sun_" + name, gravity_enabled=0, heat_enabled=0)
 
 
 def fall(s, heavy, light, closest, start, farthest, turn=0.0):
@@ -108,9 +117,17 @@ def hole():
     fall(s, b, p, 80, 620, 2600, -.1); s.save("hole", timestep=1, max_particles=20000)
 
 
+def ringed():
+    """Shot 13, before Sol is chosen: a ringed giant and its moon."""
+    s = Scene()
+    g = s.add("Goliath", "GASGIANT", 395, (0, 0), (0, 0), 200, "gas=90 water=4 rock=4 iron=2 h2=199 ch4=1 core=6000 isotopes=0.3", id=7)
+    s.moon(g, "Tide", "TERRESTRIAL", 14, 150, .55, 290, LIVING, id=27); s.ring(g, 48, 82, 9000, .5, 220); s.add("Sun", "STAR", 1750, (-1750, -900), (0, 0), 5680, id=0)
+    s.save("ringed", timestep=4)
+
+
 def supernova():
     """Shot 10, second half: a heavy star at the end of its fuel, two worlds near it."""
-    s = Scene(); c = s.add("Sun", "STAR", 3500, (0, 0), (0, 0), 21000, id=0, fuel=1500.0)
+    s = Scene(); c = s.add("Sun", "STAR", 3500, (0, 0), (0, 0), 21000, id=0, fuel=400000.0)
     for i, (r, a) in enumerate(((620, .08), (900, .52), (1150, .83))): s.orbit(c, f"World {i + 1}", "TERRESTRIAL", 60, r, a, 700, "rock=70 iron=30 n2=30 core=4000", id=30 + i)
     s.save("supernova", timestep=10, fuel_burn_rate=1.0, max_particles=20000)
 
@@ -119,13 +136,13 @@ def layers():
     """Shot 11: a living moon on a round orbit about a giant; both lit by a star far away."""
     s = Scene()
     g = s.add("Goliath", "GASGIANT", 395, (0, 0), (0, 0), 200, "gas=90 water=4 rock=4 iron=2 h2=199 ch4=1 core=6000 isotopes=0.3", id=7)
-    s.moon(g, "Tide", "TERRESTRIAL", 14, 112, -.09, 290, LIVING, id=27)
+    s.moon(g, "Tide", "TERRESTRIAL", 14, 112, -.13, 290, LIVING, id=27)
     s.add("Sun", "STAR", 1750, (-1750, -900), (0, 0), 5680, id=0)
     s.save("layers", timestep=4)
 
 
 def build():
-    for f in (opening, kinds, freezing, melting, strike, places, lights, tides, hole, supernova, layers): f()
+    for f in (opening, kinds, freezing, melting, strike, places, lights, suns, tides, hole, supernova, layers, ringed): f()
 
 
 if __name__ == "__main__": build()

@@ -33,6 +33,13 @@ def parse(made):
     return out
 
 
+def small(p):
+    """Writes a scene file as short as it can be without a visible difference: dust with few digits, no spaces."""
+    d = json.loads(Path(p).read_text(encoding="utf8")); few = dict(x=2, y=2, xv=5, yv=5, size=2, temp=0)
+    d["particles"] = [{k: round(v, few[k]) if k in few else v for k, v in q.items()} for q in d["particles"]]
+    Path(p).write_text(json.dumps(d, separators=(",", ":")), encoding="utf8", newline="\n")
+
+
 class Scene:
     def __init__(s): s.bodies, s.dust = [], []
 
@@ -74,7 +81,7 @@ class Scene:
         c.update({"layer_" + k: int(k in layers) for k in ("gravity", "temperature", "gravity_vectors", "life", "trails", "habitability", "orbit", "roche", "lagrange")}); c.update(cfg)
         p = HERE / "scenes" / f"{name}.json"; p.parent.mkdir(exist_ok=True)
         p.write_text(json.dumps({"format": "gravity-simulator-save", "version": 1, "curr_time": 0, "iteration": 0, "config": c,
-                                 "camera": dict(cx=0, cy=0, w=3200, h=1800), "bodies": s.bodies, "particles": s.dust}), encoding="utf8")
+                                 "camera": dict(cx=0, cy=0, w=3200, h=1800), "bodies": s.bodies, "particles": s.dust}), encoding="utf8"); small(p)
         return p
 
 
