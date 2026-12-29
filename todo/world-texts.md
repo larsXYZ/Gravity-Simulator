@@ -15,8 +15,8 @@ User (2026-12-29):
 | Dark asteroid | A small, dark body rich in carbon. |
 | Rock world | Bare rock, without air or water. |
 | Desert world | A dry, dusty world with thin air. |
-| Temperate world (now Earth-like) | A mild world with land, sea and air. |
-| Large temperate world (now Super-Earth) | A heavy, mild world with land, sea and thick air. |
+| Earth-like | A mild world with land, sea and air. |
+| Super-Earth | A heavy, mild world with land, sea and thick air. |
 | Ocean world | A world covered by one deep sea. |
 | Ice world | A frozen world under a thick crust of ice. |
 | Steam world | A hot world whose seas have boiled into the sky. |
@@ -27,14 +27,14 @@ User (2026-12-29):
 | Methane world | A freezing world with seas of liquid methane. |
 | Sulphur world | A yellow world of sulphur plains and hot lakes. |
 | Radioactive world | A world warmed by its own radioactive core. |
-| Giant rock world (now Mega-Earth) | A solid world as heavy as a giant. |
+| Mega-Earth | A solid world as heavy as a giant. |
 | Gas dwarf | A small core wrapped in a deep layer of gas. |
-| Ice giant | A cold giant with a deep, slushy interior. |
-| Gas giant | A giant ball of gas without solid ground. |
+| Neptune-like | A cold giant with a deep, slushy interior. |
+| Jupiter-like | A giant ball of gas without solid ground. |
 | Hot giant | A giant heated until its clouds glow. |
-| Massive gas giant (now Super-Jupiter) | A very heavy giant, close to becoming a brown dwarf. |
+| Super-Jupiter | A very heavy giant, close to becoming a brown dwarf. |
 | Diamond world | A glittering world of pure carbon crystal. |
 | Gold world | A heavy world rich in gold. |
 | Ruby world | A deep red world of crystal. |
 
-Names in brackets are real-world names of kinds; asked the user whether they change too.
+Names of kinds stay as in the game today: Earth-like, Super-Earth, Neptune-like, Jupiter-like, Super-Jupiter (user, 2026-12-29: "Keep those names"). The composition work had renamed two of them to Ice giant and Gas giant: change that back.
