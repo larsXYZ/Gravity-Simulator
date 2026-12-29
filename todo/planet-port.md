@@ -1,0 +1,40 @@
+# Living planets in the game
+
+Status: **IN_PROGRESS** (2026-12-29), v1.5. Overnight, on branch `v15/planets`; `feature/v1.5` stays as it is until the user has played it and said yes.
+
+User (2026-12-29): "id like to get the prototyping with planet lab done so i can go to bed and let you port it into the game while i sleep"
+
+## Life in places (replaces flora and fauna)
+
+> "I am not super hyped about the flora and fauna split either, i want to keep the "single celled, multi cellular, large multicellular" wording - but maybe we should add some few words about where they are based on the planet? say "under the ice", or "in the ocean", "in the atmosphere", "in ground", maybe we can even have multiple such "lifeforms" at once?"
+> "I love this! Lets keep the most advanced ones at the top of the list, and sort it.."
+
+| Place | Needs | At most |
+|---|---|---|
+| In the ground | some warmth, a little water | single celled |
+| In the ocean | an open sea | large multicellular |
+| Under the ice | a frozen sea over a warm core | multicellular, rarely large |
+| On land | air, a sea, mild weather | large multicellular |
+| In the atmosphere | thick air, also giants | single celled, rarely multicellular |
+
+- One number per place. Life starts in one (ocean or ground mostly) and spreads to its neighbours, land last. Disasters hit land first, the ground last; from what survives it spreads again.
+- Object Info: a "Life" row, most advanced first, one line per place: "Large multicellular, on land".
+- Life on land gives the land its colour, by the light of the star (as in the lab).
+- Civilizations grow from large multicellular life on land and then work as today.
+
+## Picks of the manager, told to the user
+
+1. Old scenes and saves follow the new rules; planets with life get what they need to stay alive (iron, hot core, enough water).
+2. Generated systems can have giants and cold air; about half of the planets dead, half with something going on (measured).
+3. Pace as in the lab.
+
+## Steps
+
+- [ ] Lab: life in places, words, tests, check values
+- [ ] Merge the composition foundation; three more ingredients (isotopes, methane, sulphur)
+- [ ] Port the rules to C++ (`check_values.json` as test); core, sea, air, field
+- [ ] Life in places, civilizations and colonies on top; saves; old files
+- [ ] Looks: basic discs with sea, ice, air ring, colour of the land
+- [ ] Object Info, System Insight, plain texts ([world-texts.md](world-texts.md)), words instead of percentages
+- [ ] Generated systems, Sol with the right kinds
+- [ ] Full tests, speed with 1000 bodies, long runs; list of what plays out differently; build for the user

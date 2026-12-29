@@ -17,7 +17,7 @@ One step at a time: the user plays and checks each step before the next one star
 [IN_PROGRESS] first-step    New and loaded bodies get a wrong first step: orbits a little oval, worse with each save -> first-step.md
 [IN_PROGRESS] composition   Worlds and atmospheres made of ingredients: water, ice, gold and diamond worlds; collisions mix them -> planet-composition.md
 [PLANNED]     world-texts   Plain texts about worlds, nothing about the real world -> world-texts.md
-[DESIGN]      planet-state  Core, surface, seas of many things, magnetic field, worlds that dry out or grow green; first in D:/Projects/Planet-Lab -> planet-state.md
+[IN_PROGRESS] planet-port   Living planets from Planet-Lab into the game, on branch v15/planets -> planet-port.md (design: planet-state.md)
 [PLANNED]     irregular     Asteroids and other small bodies are lumpy instead of round (with the looks of composition) -> irregular-shapes.md
 [PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped -> heat-effects.md
 [PLANNED]     life-types    Kinds of life by kind of world, with rarities; after composition -> life-and-planets.md
