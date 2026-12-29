@@ -267,3 +267,14 @@ Still one simple system: a government is a row in a table of factors, nothing el
 
 - One change rule: when living standard stays very low, the government falls and another takes over; which one depends on what came before and on chance.
 - A colony that splits off picks its own.
+
+### Industry warms the world
+
+> "i really like the idea of globalized civilizations producing co2 and global warming.."
+
+One rule: a global civilization adds CO2 to its air, by its population. The rest comes from the rules of the planet (greenhouse, rain that washes CO2 out, melting ice, seas): no climate system of its own.
+
+- Interplanetary and later: clean, adds none; rain takes it back slowly.
+- Factor per government (democracy less, fascist state and empire more, hive little).
+- On a cold world warming is a gain: ice melts, more room. On a mild one it goes too far: fewer people, lower living standard, until they become interplanetary, fall back or die out.
+- To tune: most make it, some do not.
