@@ -4,7 +4,7 @@ For every picture: the simulation is moved on (paused game, SET timestep + STEP)
 CAM TO ... 0, the window is saved with SHOT and handed to ffmpeg (lossless H.264, 60 fps). Beside the film a .json is written
 with what the edit needs per picture: time, timestep, camera, the bodies asked for, the mouse and the marks set by the take.
 """
-import datetime, hashlib, json, subprocess, time
+import contextlib, datetime, hashlib, json, subprocess, time
 from types import SimpleNamespace
 import numpy as np
 from common import *
@@ -13,6 +13,16 @@ CAP = HERE / "captures" / "broll15"
 FPS = 60
 CODE = {p.replace(".", "_"): hashlib.sha256((HERE / p).read_bytes()).hexdigest()[:16] for p in ("takes.py", "recorder.py")}      # as they are when the take starts
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+@contextlib.contextmanager
+def locked(p):
+    lock = p.with_suffix(".lock")
+    while True:
+        try: os.close(os.open(lock, os.O_CREAT | os.O_EXCL)); break
+        except (FileExistsError, PermissionError): time.sleep(.05)
+    try: yield
+    finally: lock.unlink()
 
 
 def clamp(t): return min(1.0, max(0.0, t))
@@ -89,8 +99,9 @@ class Studio(Film):
         sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()[:16]; exe = Path(os.environ["GRAVITY_EXE"]); commit = exe.parent / "commit.txt"
         e = dict(clip=clip.name, take=name, date=datetime.datetime.now().isoformat(timespec="seconds"), game=commit.read_text().strip() if commit.exists() else "unknown", exe_sha256=sha(exe),
                  scenes={p.name: sha(p) for p in s.used}, **CODE, settings=s.settings | {"life_rate at the end": s.cmd("GET life_rate")}, size=[s.width, s.height], fps=FPS, frames=frames, marks=marks, seconds_per_frame=round(per, 3))
-        clip.with_suffix(".json").write_text(json.dumps(e, indent=1)); log = HERE / "takes_log.json"; old = json.loads(log.read_text()) if log.exists() else []
-        log.write_text("[\n" + ",\n".join(json.dumps(x) for x in old + [e]) + "\n]\n", newline="\n")
+        clip.with_suffix(".json").write_text(json.dumps(e, indent=1)); log = HERE / "takes_log.json"
+        with locked(log):      # several takes can be filmed at the same time
+            old = json.loads(log.read_text()) if log.exists() else []; log.write_text("[\n" + ",\n".join(json.dumps(x) for x in old + [e]) + "\n]\n", newline="\n")
 
     def picture(s):
         p = Path(s.folder.name) / "picture.bmp"; s.cmd(f"SHOT {p.as_posix()}"); return read_bmp(p)

@@ -5,7 +5,7 @@ Plan and notes: `todo/trailer-1.5.md`. Music: `bensound-cozycoffeehouse.mp3` (li
 ## Filming a take again
 
 The takes of the 1.5 trailer are filmed in a hidden game, picture by picture, so the PC stays free and the movement is even
-however long a picture takes (about 0.1 s each; all takes together take about 25 minutes).
+however long a picture takes (about 0.1 s each, 0.3 with four games at once; all takes together take about 25 minutes).
 
     python trailer/trailer1.5/takes.py 9          films shot 9 (or a clip: 7_red); --quick for a half-size try
     python trailer/trailer1.5/review.py           small versions with the mouse drawn, and a check for jumps
@@ -15,6 +15,12 @@ however long a picture takes (about 0.1 s each; all takes together take about 25
   `commit.txt` with its commit) and `<folder>/tests/sim.py` from the same commit. The first takes use ca6ec13, those from the
   reshoot (4, 4b, 5, 9, 11, 13) 9bed4f0, with which shot 1 still came out the same picture for picture;
   the third round (new 1, 5, 6, 8, 15) uses 86c7612, with which all other shots look the same.
+  The fourth round (all shots, for the first cut) uses b6c10a9, now the default in `common.py`. New in it: worlds of the new mass limits (no round world
+  below 5, giants from 120), shot 1 hits at 6.6 s and has its lights at 12 s, so it can be used from its first picture; in 5 the icy moon weighs 7.5
+  (above 30% of the dry world, else tides tear it first) and both start so that the merged world stays on a round orbit and its sea open; 8 shows the
+  neighbour before it lights up; 9 keeps the whole arc in the picture.
+- **Which take to use**: `captures/broll15/best.json` (clip, take, length, seconds of useful moments). `takes.py` can run several times at once
+  (3 or 4), one clip each; two runs must not film the same clip.
 - **What makes a take**: its file in `scenes/` and `takes.py` (seed, timestep, life rate, camera, mouse, length). Each clip
   starts its own game, so nothing is left over from an earlier one. `scenes15.py` writes the scenes placed by hand,
   `takes.py --prepare` those that come out of the game (`neighbours`, `earth_people`, `sol_alive`, `throw`, `sol`).

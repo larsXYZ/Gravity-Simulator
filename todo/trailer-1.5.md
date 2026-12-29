@@ -98,3 +98,8 @@ Song bars used: 0-15, then 12-28 (four bars again, so that the quiet part lies u
 | 32-end | 14: end card over the living Earth, last note | logo, 1.5 |
 
 About 92 s.
+
+First cut made (2026-12-30): `python trailer/trailer1.5/edit/cut.py [--preview]`, `edit/check.py`; 93.6 s. All shots filmed again with b6c10a9
+(`captures/broll15/best.json`). Changed from the table: shot 15 has methane, sulphur and gold, two beats each (ruby looks grey), shot 8 bars 18.5-21,
+hole 2 s, supernova burst on bar 25, the three layers 2 s each.
+User: no text about asteroids carrying life in the opening ("nope").

@@ -32,3 +32,5 @@ Found while filming:
 - [ ] Timesteps below 1 give no core heat (`static_cast<int>(timestep)` in `space.cpp`)
 - [ ] Bodies in a save file without `id` all get the same uninitialised id; a dying star there multiplies its pieces until the game hangs
 - [ ] `test_exploded_world_leaves_all_it_was_made_of` fails about 1 in 3 times when run alone (also before the dormant life change): the click of the Explode tool does nothing. Find out whether the test or the game loses the click
+- [ ] A giant turns from beige to red-brown within half a second just before a planet close to it breaks (trailer shot 9)
+- [ ] The info window says "covered by one deep sea" while its ocean row says 75% (trailer shot 6)

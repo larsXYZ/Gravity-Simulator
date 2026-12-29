@@ -21,11 +21,11 @@ xy = lambda o: (o["x"], o["y"])
 
 
 # When things happen in the scenes (simulated time) and the seeds with which they happen at the right moment: python takes.py --measure
-PLAN = {      # game 9bed4f0
+PLAN = {      # game b6c10a9
     "1": {"seed": 1, "hit": 1902, "fast": 190},
     "3": {"half": 4820, "shut": 9600},
     "4": {"boils": 420, "dry": 630, "brown": 1840, "dead": 3770, "melts": 9080},
-    "5": {"hit": 242, "sea": 29012},
+    "5": {"hit": 222, "sea": 47622},
     "8": {"seed": 1},
     "9": {"SHEDDING": 591, "BREAKUP": 717, "boils": 527, "glows": 570},
     "10": {"SHEDDING": 331, "BREAKUP": 585, "death": 47790},
@@ -39,11 +39,11 @@ def between(a, b, k): return a["x"] * (1 - k) + b["x"] * k, a["y"] * (1 - k) + b
 
 def opening(f, seed, dry=False):
     """The camera follows an asteroid with life through the system until it hits the desert; then it stays with the world."""
-    f.scene(SC / "opening.json", 5, 1, seed=seed); f.play(6, 1); H = PLAN["1"]["hit"]; at = 9.0; seen = {}; state = dict(rate=1.0, land=0.0, tribe=None, city=None)
+    f.scene(SC / "opening.json", 5, 1, seed=seed); f.play(6, 1); H = PLAN["1"]["hit"]; at = 6.7; seen = {}; state = dict(rate=1.0, land=0.0, tribe=None, city=None)
     a0, sun0 = f.object(9), f.object(0); w0 = 4300; fx0, fy0 = .33 + (a0["x"] - sun0["x"]) / w0, .46 + (a0["y"] - sun0["y"]) / w0 * 16 / 9
     # Fast through the system, slower as the asteroid just misses the moon (189 before the hit), slow motion at the impact, then years in seconds.
-    step = clock([(0, 30), (3.9, H - 950), (5.1, H - 400), (5.8, H - 211), (6.5, H - 165), (7.0, H - 82), (7.9, H - 23), (at, H), (9.7, H + 14), (10.2, H + 45)])
-    want = [(10.9, .02), (11.5, .5), (12.3, 1.5), (12.8, 2.15), (13.1, 2.4)]
+    step = clock([(0, 30), (2.6, H - 950), (3.5, H - 400), (4.0, H - 211), (4.7, H - 165), (5.1, H - 82), (5.8, H - 23), (at, H), (7.4, H + 14), (7.9, H + 45)])
+    want = [(8.6, .02), (9.4, .5), (10.4, 1.5), (11.1, 2.15), (11.5, 2.4)]
 
     def frame(t, o):
         d = o[DUNE]; land = d["life"]["land"]; level = d["life_level"]
@@ -55,17 +55,17 @@ def opening(f, seed, dry=False):
         if state["tribe"] is None and level >= 4: state["tribe"] = t
         if state["city"] is None and level >= 5: state["city"] = t
         # Life follows the wanted curve: the rate of the last picture times what it was short of.
-        if t < 10.1: rate = 0.0
+        if t < 7.8: rate = 0.0
         elif state["tribe"] is not None: rate = 3.0 if level < 5 and t > state["tribe"] + .4 else 0.0    # camps, a moment later cities, and no stations yet
         elif land < .005: rate = 10.0
         else:
-            goal = path(min(t + .25, 14.2), want); need = (goal - land) / .25; got = (land - state["land"]) * FPS
+            goal = path(min(t + .25, 12.6), want); need = (goal - land) / .25; got = (land - state["land"]) * FPS
             rate = 10.0 if got <= 1e-7 else state["rate"] * min(1.25, max(.8, need / got)) if need > 0 else state["rate"] * .8
         state["rate"] = rate = min(10.0, max(0.0, rate)); state["land"] = land; f.cmd(f"SET life_rate {rate:.4f}")
-        ts = step(t) if t < 10.15 else ramp(t, 10.15, 10.9, step(10.1), PLAN["1"]["fast"])
+        ts = step(t) if t < 7.85 else ramp(t, 7.85, 8.6, step(7.8), PLAN["1"]["fast"])
         if state["city"] is not None: ts = ramp(t, state["city"], state["city"] + .35, ts, 2)
-        w = path(t, [(0, w0), (1.8, 4000), (2.6, 3300), (3.9, 420), (4.8, 11), (5.4, 7), (6.2, 21), (7.0, 42), (7.9, 45), (at, 41), (12, 39.5), (20, 34)], log=True)
-        k, near = ease((t - 1.8) / 3.0), ease((t - at + 2.5) / 2.5)
+        w = path(t, [(0, w0), (.8, 4000), (1.4, 3300), (2.6, 420), (3.3, 11), (3.8, 7), (4.4, 21), (5.1, 42), (5.8, 45), (at, 41), (9.7, 39.5), (17.7, 34)], log=True)
+        k, near = ease((t - .7) / 2.6), ease((t - at + 2.2) / 2.2)
         fx, fy = fx0 * (1 - k) + .43 * k, fy0 * (1 - k) + .44 * k
 
         def camera(o):
@@ -73,19 +73,19 @@ def opening(f, seed, dry=False):
             if near >= 1 or not o[9]: return planet
             seed = f.at(xy(o[9]), w, fx, fy); return seed[0] * (1 - near) + planet[0] * near, seed[1] * (1 - near) + planet[1] * near, w
         return updates(ts), camera
-    return f.film("shot01", 20, frame, [DUNE, 9], dry=dry)
+    return f.film("shot01", 18, frame, [DUNE, 9], dry=dry)
 
 
 def take1(f): opening(f, PLAN["1"]["seed"])
 
 
 def measure1(f):
-    """The first people come at a random moment: the seed whose cities come on closest to 13.6 s, a moment after the camps."""
-    f.scene(SC / "opening.json", 2, 0); PLAN["1"] = dict(hit=f.survey(2, 9, {"hit": lambda o: o is None})["hit"], fast=190); best = None; good = 13.6
+    """The first people come at a random moment: the seed whose cities come on closest to 12.1 s, a moment after the camps."""
+    f.scene(SC / "opening.json", 2, 0); PLAN["1"] = dict(hit=f.survey(2, 9, {"hit": lambda o: o is None})["hit"], fast=190); best = None; good = 12.1
     for seed in range(1, 21):
         m = opening(f, seed, dry=True)
         if "level 5" not in m: continue
-        score = abs(m["level 5"] - good) + 2 * max(0, .4 - m["level 5"] + m["level 4"]) + 2 * max(0, 18 - m.get("level 6", 99)); print("1: seed", seed, m, flush=True)
+        score = abs(m["level 5"] - good) + 2 * max(0, .4 - m["level 5"] + m["level 4"]) + 2 * max(0, 17 - m.get("level 6", 99)); print("1: seed", seed, m, flush=True)
         if best is None or score < best[0]: best = score, seed
         if score < .2: break
     return PLAN["1"] | dict(seed=best[1])
@@ -159,7 +159,7 @@ def measure5(f):
 
 def take5(f):
     T, cool = PLAN["5"]["hit"], PLAN["5"]["sea"]; f.scene(SC / "strike.json", 2)
-    c = [(0, .25 * T), (3.1, T), (3.8, T + 40), (4.8, T + .11 * cool), (7.2, cool), (10, 1.6 * cool)]; step = clock(c)
+    c = [(0, .25 * T), (3.1, T), (3.8, T + 40), (4.8, T + .11 * cool), (7.2, cool), (10, 1.3 * cool)]; step = clock(c)
     with Panel(**INFO) as p:
         info(p, "strike.json", 44, 2)
         for g in (f, p): until(g, c[0][1])
@@ -187,7 +187,7 @@ def colonies(f, seed, dry=False):
     """The people of the opening, with a moon close by that nobody lives on yet."""
     def frame(t, o):
         if o[5]["life_level"] > 0: f.mark("colony")
-        k = ramp(t, 1.5, 9.5, 0, 1); w = path(t, [(0, 44), (2, 50), (9, 104), (12, 112)], log=True)
+        k = ramp(t, .5, 7, 0, 1); w = path(t, [(0, 46), (1, 54), (3.2, 88), (5.5, 114), (9, 118), (12, 122)], log=True)
         # From the planet alone to the middle of the two
         return updates(2.4), lambda o: f.at(between(o[DUNE], o[5], .5 * k), w, .66 - .10 * k, .52)
     f.scene(SC / "neighbours.json", 2, 4, seed=seed); f.play(4, 1); return f.film("shot08", 12, frame, [DUNE, 5], dry=dry)
@@ -232,10 +232,10 @@ def take9(f):
             for _ in range(4):
                 r = math.hypot(*ghost["p"]); q = -G * (g["mass"] + 60) / r ** 3
                 ghost["v"] = [v + q * p * dt / 4 for v, p in zip(ghost["v"], ghost["p"])]; ghost["p"] = [p + v * dt / 4 for v, p in zip(ghost["v"], ghost["p"])]
-        k = path(t, [(0, .70), (3, .92), (8.3, .95), (10.5, .60), (12, .42)]); w = path(t, [(0, 135), (2.5, 78), (5.5, 71), (7.6, 70), (9.2, 98), (10.8, 175), (12, 215)], log=True); fx = path(t, [(0, .55), (4, .60), (12, .56)])
+        k = path(t, [(0, .70), (3, .92), (8.3, .95), (10.5, .60), (12, .42)]); w = path(t, [(0, 135), (2.5, 78), (5.5, 71), (7.6, 70), (9.2, 104), (10.6, 205), (12, 290)], log=True); fx = path(t, [(0, .55), (4, .60), (12, .56)]); fy = path(t, [(0, .5), (8.5, .5), (10.5, .40), (12, .36)])
         def camera(o):
             p = [o[27][c] - o[7][c] for c in "xy"] if o[27] and o[27]["mass"] > 40 else ghost["p"]
-            return f.at((o[7]["x"] + k * p[0], o[7]["y"] + k * p[1]), w, fx, .5)
+            return f.at((o[7]["x"] + k * p[0], o[7]["y"] + k * p[1]), w, fx, fy)
         return updates(dt), camera
     f.film("shot09", 12, frame, [7, 27])
 
@@ -313,7 +313,7 @@ def take13(f):
 
 def take14(f):
     """Earth of Sol with the lights of its people."""
-    f.scene(SC / "earth_people.json", 1.5, 0, seed=3); e = {b["name"]: b["id"] for b in f.objects()}["Earth"]; f.play(12, 1); still(f, "shot14", e, (.68, .50, 33, 28), 7, 1.5)
+    f.scene(SC / "earth_people.json", 1.5, 0, seed=3); e = {b["name"]: b["id"] for b in f.objects()}["Earth"]; f.play(12, 1); still(f, "shot14", e, (.68, .50, 33, 28), 10, 1.5)
 
 
 # ---------------------------------------------------------------- 15: forms of life
@@ -368,7 +368,7 @@ CLIPS = {"1": take1, **{f"2_{name}": kind(name, id) for name, *_, id in KINDS if
          "6_ice": place("ice", 27, (.69, .50, 34, 29)), "6_sea": place("sea", 21, (.76, .36, 27, 23)), "6_giant": place("giant", 12, (.78, .60, 48, 41)),
          "7_purple": light("purple", (.66, .56, 98, 84)), "7_olive": light("olive", (.66, .56, 98, 84)), "7_green": light("green", (.66, .56, 92, 80)), "7_red": light("red", (.66, .56, 92, 80)),
          "8": take8, "9": take9, "10_hole": hole, "10_supernova": supernova,
-         "11_orbit": layer("orbit", (.47, .52, 390, 340)), "11_roche": layer("roche", (.44, .50, 285, 250), (960, 540)), "11_lagrange": layer("lagrange", (.52, .50, 425, 385)),
+         "11_orbit": layer("orbit", (.47, .52, 390, 340)), "11_roche": layer("roche", (.44, .50, 285, 250), (960, 540)), "11_lagrange": layer("lagrange", (.52, .50, 500, 462)),
          "12": take12, "13": take13, "14": take14,
          **{f"15_{name}": form(name, id) for name, *_, id in FORMS}}
 

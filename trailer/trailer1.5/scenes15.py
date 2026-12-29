@@ -16,7 +16,7 @@ def opening():
     s.orbit(c, "Haze", "TERRESTRIAL", 24, 620, .35, 690, "rock=68 iron=32 co2=300 n2=10 core=2700 isotopes=0.1", ccw=-1, id=2)
     d = s.orbit(c, "Dune", "TERRESTRIAL", 55, 1960, .97, 284, DESERT.replace("n2=45", "n2=78") + " luck=0.01", ccw=-1, id=DUNE, life_level=0, civ_r=0, civ_g=50, civ_b=0)    # the colour of its people tints the land: hardly any change
     s.moon(d, "Cairn", "ROCKY", 6, 170, CAIRN, 270, MOON, id=5)    # so far that no ship gets there before the title
-    g = s.orbit(c, "Goliath", "GASGIANT", 102, 2800, .05, 170, "gas=90 water=4 rock=4 iron=2 h2=199 ch4=1 core=6000 isotopes=0.3", ccw=-1, id=7)
+    g = s.orbit(c, "Goliath", "GASGIANT", 125, 2800, .05, 170, "gas=90 water=4 rock=4 iron=2 h2=199 ch4=1 core=6000 isotopes=0.3", ccw=-1, id=7)
     s.ring(g, 27, 50, 2500, 1.4, 250)
     s.orbit(c, "Mist", "GASGIANT", 60, 3150, .94, 160, "water=60 rock=18 gas=17 iron=5 h2=195 ch4=5 core=4000 isotopes=0.3", ccw=-1, id=8)
     s.ring(c, 1060, 1260, 7000, 4.5, 250, ccw=-1)
@@ -119,10 +119,12 @@ def drying():
 
 
 def strike():
-    """Shot 5: a small icy moon falls onto a dry world and brings it a sea."""
+    """Shot 5: an icy moon falls onto a dry world and brings it a sea. Above 30% of its mass, else tides would tear it before it hits."""
     s = Scene(); c = sun(s)
-    p = s.orbit(c, "Rust", "TERRESTRIAL", 24, 2000, -.02, 262, "rock=76 iron=23.6 water=0.05 isotopes=0.25 n2=30 co2=15 core=4200", id=44)
-    s.add("Shard", "ROCKY", 1.2, (p["x"] - 24, p["y"] - 24), (p["xv"] + .05, p["yv"] + .055), 200, "rock=15 iron=3 water=82 core=600 n2=3", id=3)      # with a little air its water freezes; without any it is vapour
+    p = s.orbit(c, "Rust", "TERRESTRIAL", 24, 2200, -.02, 262, "rock=76 iron=23.6 water=0.05 isotopes=0.25 n2=30 co2=15 core=4200", id=44)
+    m = s.add("Shard", "ROCKY", 7.5, (p["x"] - 24, p["y"] - 24), (p["xv"] + .05, p["yv"] + .055), 200, "rock=62 iron=14 water=24 core=600 n2=3", id=3)      # with a little air its water freezes; without any it is vapour
+    for v in ("xv", "yv"):      # together they stay on the orbit of the dry world, so that the new sea does not freeze
+        d = m["mass"] / (m["mass"] + p["mass"]) * (m[v] - p[v]); m[v] -= d; p[v] -= d
     s.save("strike", timestep=2)
 
 
