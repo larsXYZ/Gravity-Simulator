@@ -138,3 +138,10 @@ No frame behind. Paused: 0.06 px from `LAGRANGE`. For scripts: while running, `S
 - Sol's outer planets beyond 12 orbits, and Saturn and farther at all. That file is being rewritten anyway.
 
 Decision (user, 2026-12-29), fault 2 and 3: "Leave them". The crosses keep fading as they do.
+
+## The negative case (user, 2026-12-29: "did the agent test placing the objects just outside l4 and l5?", "testing the negative case")
+
+Covered so far: leaving above the mass limit, leaving L1 to L3, leaving at 1:40 from 0.1% outside. Missing: a stable pair where bodies placed too far from L4 and L5 do *not* stay, so that "stays" proves something about the point.
+
+- [ ] Map for 1:100 and 1:1,000: start 1 to 40% away, along the orbit and towards or away from the star; where does staying end, compared with an independent calculation
+- [ ] Automatic test with both sides: close by stays, too far away leaves
