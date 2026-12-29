@@ -3,7 +3,7 @@
     python trailer/v15/takes.py 1              films shot 1; several numbers, or clips such as 7_red; without any: all shots
     python trailer/v15/takes.py --quick 1      half the size, to try things out
     python trailer/v15/takes.py --measure      for another build: measures PLAN again and prints it, to be put in below
-    python trailer/v15/takes.py --prepare      writes the scene files that come out of the game itself (neighbours, earth_people, throw)
+    python trailer/v15/takes.py --prepare      writes the scene files that come out of the game itself (neighbours, earth_people, sol_alive, throw)
     set TRAILER_GAME=<folder>                  the build: <folder>/game (exe, dlls, resources, commit.txt) and <folder>/tests/sim.py
 
 Every clip starts a game of its own and loads its own file from scenes/; everything else is in here, so filming it again with the
@@ -21,11 +21,11 @@ xy = lambda o: (o["x"], o["y"])
 
 
 # When things happen in the scenes (simulated time) and the seeds with which they happen at the right moment: python takes.py --measure
-PLAN = {      # game ca6ec13
+PLAN = {      # game 9bed4f0
     "1": {"seed": 3},
     "3": {"half": 4820, "shut": 9600},
-    "4": {"less": 420, "few": 460, "600 K": 2030, "1330 K": 9140},
-    "5": {"hit": 242, "sea": 29027},
+    "4": {"boils": 420, "dry": 630, "brown": 1840, "dead": 3770, "melts": 9080},
+    "5": {"hit": 242, "sea": 29012},
     "8": {"seed": 1},
     "9": {"SHEDDING": 591, "BREAKUP": 717, "boils": 527, "glows": 570},
     "10": {"SHEDDING": 331, "BREAKUP": 585, "death": 47790},
@@ -116,13 +116,22 @@ def take3(f):
 
 
 def measure4(f):
-    tests = {f"{k} K": (lambda o, k=k: o["temp"] > k) for k in (600, 1330)}; tests["less"] = lambda o: o["sea"]["open"] * o["sea"]["cover"] < .6; tests["few"] = lambda o: o["sea"]["open"] * o["sea"]["cover"] < .38
-    return measured(f, "melting.json", 10, 27, tests)
+    wet = lambda o: o["sea"]["cover"] * (1 - o["sea"]["vapour"]); f.scene(SC / "melting.json", 10, 0)
+    return f.survey(10, 27, {"boils": lambda o: o["temp"] > 355, "dry": lambda o: wet(o) < .02, "brown": lambda o: o["life"]["land"] < 1.5, "dead": lambda o: o["life"]["land"] < .25, "melts": lambda o: o["temp"] > 1330})
 
 
 def take4(f):
-    T = PLAN["4"]; f.scene(SC / "melting.json", 10)
-    c = [(0, 20), (2, .8 * T["less"]), (4.6, 1.3 * T["few"]), (6.4, T["600 K"]), (9, T["1330 K"]), (11, 1.3 * T["1330 K"])]; until(f, c[0][1]); still(f, "shot04", 27, (.73, .40, 29, 23), 11, clock(c))
+    """The sea goes and leaves sand, the green dies, the ground melts. Life rate 0: its colour stays that of its old star."""
+    T = PLAN["4"]; f.scene(SC / "melting.json", 10, 0)
+    c = [(0, .6 * T["boils"]), (2, T["boils"]), (3.9, T["dry"]), (5.7, T["brown"]), (7, T["dead"]), (9, T["melts"]), (11, 1.2 * T["melts"])]; until(f, c[0][1]); still(f, "shot04", 27, (.73, .40, 29, 23), 11, clock(c))
+
+
+def take4b(f):
+    """A mild loss: the sea dries up, life waits (life rate 0) and then grows over the sand (life rate up to 5.5)."""
+    f.scene(SC / "drying.json", 20, 0); step = clock([(0, 300), (2, 3000), (6, 19000), (9.5, 28000), (11, 31000)]); until(f, 300)
+    def frame(t, o):
+        f.cmd(f"SET life_rate {ramp(t, 5.8, 7.6, 0, 5.5) if t < 9.3 else 0:.4f}"); return updates(step(t)), lambda o: f.at(xy(o[27]), drift(t, 11, 31, 25.5), .64, .46)
+    f.film("shot04b", 11, frame, [27])
 
 
 INFO = dict(widget="object_info", scale=1.95, corner=(110, 300))
@@ -212,7 +221,7 @@ def take9(f):
             for _ in range(4):
                 r = math.hypot(*ghost["p"]); q = -G * (g["mass"] + 60) / r ** 3
                 ghost["v"] = [v + q * p * dt / 4 for v, p in zip(ghost["v"], ghost["p"])]; ghost["p"] = [p + v * dt / 4 for v, p in zip(ghost["v"], ghost["p"])]
-        k = path(t, [(0, .70), (3, .92), (8.3, .95), (10.5, .60), (12, .42)]); w = path(t, [(0, 150), (2.5, 92), (5.5, 76), (7.6, 70), (9.2, 98), (10.8, 175), (12, 215)], log=True); fx = path(t, [(0, .55), (4, .60), (12, .56)])
+        k = path(t, [(0, .70), (3, .92), (8.3, .95), (10.5, .60), (12, .42)]); w = path(t, [(0, 135), (2.5, 78), (5.5, 71), (7.6, 70), (9.2, 98), (10.8, 175), (12, 215)], log=True); fx = path(t, [(0, .55), (4, .60), (12, .56)])
         def camera(o):
             p = [o[27][c] - o[7][c] for c in "xy"] if o[27] and o[27]["mass"] > 40 else ghost["p"]
             return f.at((o[7]["x"] + k * p[0], o[7]["y"] + k * p[1]), w, fx, .5)
@@ -239,11 +248,13 @@ def supernova(f):
 
 # ---------------------------------------------------------------- 11-13: your own systems
 
-def layer(name, stand):
+def layer(name, stand, size=(640, 360)):
     """The same 10 s once for each layer, update for update the same motion, so the edit can change the layer on any beat."""
     def take(f):
-        f.scene(SC / "layers.json", 2, gui=1); f.frame("tmp", 27, 60); f.select(27); f.move(f.width - 20, 300); f.batch(["SET gui 0", f"SET layer_{name} 1"]); f.play(60, 1)
-        still(f, f"shot11_{name}", 7, stand, 10, 1.7)
+        with Drawing(name, 27, size) as g:
+            g.scene(SC / "layers.json", 2, gui=1); g.frame("tmp", 27, 60); g.select(27); g.cmd("SET gui 0"); f.scene(SC / "layers.json", 2)
+            for x in (f, g): x.play(60, 1)
+            still(f, f"shot11_{name}", 7, stand, 10, 1.7, over=g.over(f, 7))
     return take
 
 
@@ -268,7 +279,8 @@ def take12(f):
 
 
 def take13(f):
-    """The menu of a second game is laid over the picture enlarged; when Sol is clicked there, it is loaded here."""
+    """The menu of a second game is laid over the picture enlarged; when Sol is clicked there, it is loaded here,
+    as it is once life has grown on Earth (sol_alive.json)."""
     with Panel("scenarios", 2.4, (1210, 480), (760, 700)) as p:
         for n, title in (("layers", "Giant and moon"), ("tides", "Too close"), ("opening", "Desert star")): p.load(SC / f"{n}.json"); p.flush(); p.cmd(f"SCENARIO SAVE {title}")
         p.scene(SC / "ringed.json", 4, gui=1); p.ui_click("scenario_button"); p.flush(); sol = p.place("scenario_sol"); own = p.place("scenario_Desert_star") if "scenario_Desert_star" in p.ui() else (sol[0], sol[1] + 100)
@@ -280,12 +292,10 @@ def take13(f):
         def frame(t, o):
             f.hand = hand(t, points); f.mouse = f.hand if t < click + .1 else None; f.down = click - .08 < t < click + .05
             if t >= click and not state:
-                f.mark("click"); f.load(SC / "sol.json"); f.used.append(SC / "sol.json"); f.batch(["PAUSE", "SET gui 0", "SET layer_roche 0", "SET layer_trails 0", "CAM STOP"]); f.flush(); state.update({b["name"]: b["id"] for b in f.objects()}); state["e0"] = f.object(state["Earth"]); state["s0"] = f.object(state["Sun"])
+                f.mark("click"); f.load(SC / "sol_alive.json"); f.used.append(SC / "sol_alive.json"); f.batch(["PAUSE", "SET gui 0", "SET layer_roche 0", "SET layer_trails 0", "CAM STOP"]); f.flush(); state.update({b["name"]: b["id"] for b in f.objects()})
             if t < click: return updates(4), lambda o: f.at(xy(f.object(7)), drift(t, click, 330, 300), .36, .46)
             def camera(_):
-                e, s = f.object(state["Earth"]), f.object(state["Sun"]); w0 = 4300; k = ramp(t, click - .3, click + 1.35, 0, 1)
-                w = path(t, [(click, w0), (click + .35, 3500), (click + 1.05, 260), (click + 1.75, 42), (9, 31)], log=True)
-                fx, fy = .40 + (e["x"] - s["x"]) / w0, .78 + (e["y"] - s["y"]) / w0 * 16 / 9; return f.at(xy(e), w, fx * (1 - k) + .66 * k, fy * (1 - k) + .48 * k)
+                e = f.object(state["Earth"]); return f.at(xy(e), path(t, [(click, 290), (click + .4, 200), (click + 1.4, 42), (9, 31)], log=True), ramp(t, click - .4, click + 1.5, .56, .66), .48)
             return updates(20), camera
         f.film("shot13", 9, frame, over=over)
 
@@ -310,6 +320,7 @@ def prepare(f):
 
     (SC / "sol.json").write_bytes((Path(os.environ["GRAVITY_EXE"]).parent / "resources" / "scenarios" / "sol.json").read_bytes())
     f.scene(SC / "sol.json", 50, 10, seed=3); f.batch(["SET layer_roche 0", "SET layer_trails 0"]); e = {b["name"]: b["id"] for b in f.objects()}["Earth"]
+    f.until(e, lambda o: o["life"]["land"] > 2.1, limit=20000, chunk=2); print("alive", f.object(e)["life_level"], f.metrics()["time"]); dump(tmp); write("sol_alive.json", read(tmp))
     f.until(e, lambda o: o["life_level"] >= 5, limit=20000, chunk=2); f.cmd("SET life_rate 0"); dump(tmp); scene = read(tmp); scene["particles"] = []; write("earth_people.json", scene)
 
     f.reset(seed=5, timestep=10); f.cmd("CAM TO 0 0 4600 0"); f.ui_set("tools", "Generate system (H)"); W = f.world_to_window
@@ -322,15 +333,15 @@ def measure():
         print(f'    "{shot}": {PLAN[shot]},', flush=True)
 
 
-CLIPS = {"1": take1, **{f"2_{name}": kind(name, id) for name, *_, id in KINDS if name in STAND}, "3": take3, "4": take4, "5": take5,
+CLIPS = {"1": take1, **{f"2_{name}": kind(name, id) for name, *_, id in KINDS if name in STAND}, "3": take3, "4": take4, "4b": take4b, "5": take5,
          "6_ice": place("ice", 27, (.69, .50, 34, 29)), "6_sea": place("sea", 21, (.76, .36, 27, 23)), "6_giant": place("giant", 12, (.78, .60, 48, 41)),
          "7_purple": light("purple", (.66, .56, 98, 84)), "7_olive": light("olive", (.66, .56, 98, 84)), "7_green": light("green", (.66, .56, 92, 80)), "7_red": light("red", (.66, .56, 92, 80)),
          "8": take8, "9": take9, "10_hole": hole, "10_supernova": supernova,
-         "11_orbit": layer("orbit", (.47, .52, 400, 350)), "11_roche": layer("roche", (.44, .52, 300, 262)), "11_lagrange": layer("lagrange", (.52, .50, 440, 390)),
+         "11_orbit": layer("orbit", (.47, .52, 390, 340)), "11_roche": layer("roche", (.44, .50, 285, 250), (960, 540)), "11_lagrange": layer("lagrange", (.52, .50, 425, 385)),
          "12": take12, "13": take13, "14": take14}
 
-# Lines, crosses and small words have a fixed size in pixels: these are filmed in a smaller window and enlarged 1.5 times.
-SMALL = ("11_orbit", "11_roche", "11_lagrange", "12")
+# Lines, crosses and small words have a fixed size in pixels: this is filmed in a smaller window and enlarged 1.5 times.
+SMALL = ("12",)
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]; quick = "--quick" in sys.argv

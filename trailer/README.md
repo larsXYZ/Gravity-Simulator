@@ -58,18 +58,20 @@ however long a picture takes (about 0.1 s each; all takes together take about 25
     python trailer/v15/review.py --same shot10_hole_take1 shot10_hole_take2      compares two takes picture for picture
 
 - **Build**: a Release build in a folder of its own, named by `TRAILER_GAME`: `<folder>/game` (exe, dlls, `resources`, and a
-  `commit.txt` with its commit) and `<folder>/tests/sim.py` from the same commit. The takes so far use ca6ec13.
+  `commit.txt` with its commit) and `<folder>/tests/sim.py` from the same commit. The first takes use ca6ec13, those from the
+  reshoot (4, 4b, 5, 9, 11, 13) 9bed4f0, with which shot 1 still comes out the same picture for picture.
 - **What makes a take**: its file in `v15/scenes/` and `takes.py` (seed, timestep, life rate, camera, mouse, length). Each clip
   starts its own game, so nothing is left over from an earlier one. `scenes15.py` writes the scenes placed by hand,
-  `takes.py --prepare` those that come out of the game (`neighbours`, `earth_people`, `throw`, `sol`).
+  `takes.py --prepare` those that come out of the game (`neighbours`, `earth_people`, `sol_alive`, `throw`, `sol`).
 - **Another build**: if rates have changed, run `takes.py --measure` and put what it prints into `PLAN`, then `--prepare`.
 - **Clips**: `captures/broll15/raw/<clip>_take<n>.mkv`, never overwritten, not in git. `v15/takes_log.json` (in git) has a line for
   each: game, scene file and its hash, seed, settings, hashes of the scripts. To repeat an old take exactly, check out the
   `takes.py`, `recorder.py` and scene file with those hashes.
 - The mouse is not in the clip: its place in each picture is in `<clip>_take<n>.frames.json`, together with the camera and bodies.
   The info window (5, 6) and the scenario menu (13) come from a second hidden game in step with the first, laid over enlarged.
-- Shot 7 has gravity and heat off, so that a world can stand close to its star. 11 and 12 are filmed at 1280x720 and enlarged,
-  because lines and small words have a fixed size in pixels.
+- Shot 7 has gravity and heat off, so that a world can stand close to its star. 12 is filmed at 1280x720 and enlarged,
+  because lines and small words have a fixed size in pixels. In 11 the layer comes from a second small game: its picture with the
+  layer less one without it, enlarged and added, so the lines the game draws for the selected body are left out.
 - Two takes with the same files are the same picture for picture (tested with shot 1). With a black hole a few pictures differ by
   up to 6 of 255: the glow around it fades per drawn picture, not per update. The simulation is the same.
 

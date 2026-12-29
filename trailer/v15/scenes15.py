@@ -54,17 +54,24 @@ def freezing():
 
 
 def melting():
-    """Shot 4: the same kind of world, without life, far too close to a hot star."""
+    """Shot 4: the living sea world of shot 3, far too close to a hot star."""
     s = Scene(); c = sun(s, 3000, 15356)
-    s.orbit(c, "Tide", "TERRESTRIAL", 55, 1500, -.03, 300, "rock=62 iron=30 water=8 isotopes=0.25 n2=78 co2=7 core=5500", id=27)
+    s.orbit(c, "Tide", "TERRESTRIAL", 55, 1500, -.03, 292, LIVING + " life_light=5680", id=27)
     s.save("melting", timestep=20)
+
+
+def drying():
+    """Shot 4b: a living world with a cold core. Without a magnetic field its sea is slowly lost, while the land stays mild."""
+    s = Scene(); c = sun(s)
+    s.orbit(c, "Tide", "TERRESTRIAL", 55, 1930, -.03, 295, LIVING.replace("core=5500", "core=300").replace("isotopes=0.25 ", ""), id=27)
+    s.save("drying", timestep=20)
 
 
 def strike():
     """Shot 5: a small icy moon falls onto a dry world and brings it a sea."""
     s = Scene(); c = sun(s)
     p = s.orbit(c, "Rust", "TERRESTRIAL", 24, 2000, -.02, 262, "rock=76 iron=23.6 water=0.05 isotopes=0.25 n2=30 co2=15 core=4200", id=44)
-    s.add("Shard", "ROCKY", 1.2, (p["x"] - 24, p["y"] - 24), (p["xv"] + .05, p["yv"] + .055), 200, "rock=15 iron=3 water=82 core=600", id=3)
+    s.add("Shard", "ROCKY", 1.2, (p["x"] - 24, p["y"] - 24), (p["xv"] + .05, p["yv"] + .055), 200, "rock=15 iron=3 water=82 core=600 n2=3", id=3)      # with a little air its water freezes; without any it is vapour
     s.save("strike", timestep=2)
 
 
@@ -142,7 +149,7 @@ def layers():
 
 
 def build():
-    for f in (opening, kinds, freezing, melting, strike, places, lights, suns, tides, hole, supernova, layers, ringed): f()
+    for f in (opening, kinds, freezing, melting, drying, strike, places, lights, suns, tides, hole, supernova, layers, ringed): f()
 
 
 if __name__ == "__main__": build()

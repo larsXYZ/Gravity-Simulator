@@ -142,6 +142,7 @@ class Studio(Film):
                 if cmds: replies = ask(cmds); o = read(replies[len(replies) - len(bodies):] if bodies else [])
                 cam = camera(o) if callable(camera) else camera
                 if dry: continue
+                s.cam = cam
                 if cam: s.cmd(s.look(cam))
                 a = s.picture()
                 if over is not None: a = over(a, t)
@@ -172,7 +173,7 @@ class Panel(Film):
         from PIL import Image
         p = Path(s.folder.name) / "panel.bmp"; s.cmd(f"SHOT {p.as_posix()}"); u = s.ui()[s.widget]; a = read_bmp(p)
         a = a[int(u["y"]):math.ceil(u["y"] + u["height"]), int(u["x"]):math.ceil(u["x"] + u["width"]), ::-1]; im = Image.fromarray(np.ascontiguousarray(a))
-        return np.asarray(im.resize((round(im.width * s.k), round(im.height * s.k)), Image.LANCZOS))[:, :, ::-1]
+        return np.asarray(im.resize((round(im.width * s.k), round(im.height * s.k)), Image.Resampling.LANCZOS))[:, :, ::-1]
 
     def lay(s, film):
         """over() of a film: keeps step and lays the window over the picture."""
@@ -187,6 +188,28 @@ class Panel(Film):
         u = s.ui(); w, v = u[name], u[s.widget]; return tuple(c + (w[a] + w[b] / 2 - v[a]) * s.scale for c, a, b in zip(s.corner, "xy", ("width", "height")))
 
 
+class Drawing(Film):
+    """A second, small game in step with the first that shows only what one layer draws: a picture with the layer less one without.
+    Enlarged and added to the film, so lines, crosses and words are large and the worlds stay sharp. The lines of the selected body,
+    which the game always draws, are in both pictures and so not in the film."""
+    def __init__(s, layer, body, size): super().__init__(*size); s.layer, s.body = layer, body
+
+    def picture(s):
+        p = Path(s.folder.name) / "layer.bmp"; s.cmd(f"SHOT {p.as_posix()}"); return read_bmp(p).astype(np.int16)
+
+    def over(s, film, other):
+        """other: a second body; selecting that and then ours again starts its trail anew, which would lie on its orbit."""
+        from PIL import Image
+        def lay(a, t):
+            if film.moved: s.batch(film.moved)
+            x, y, w = film.cam; s.cmd(f"CAM TO {x:.6f} {y:.6f} {w:.6f} 0")
+            for i in (other, s.body): o = s.object(i); s.click(*s.world_to_window(o["x"], o["y"]))
+            s.cmd(f"SET layer_{s.layer} 0"); without = s.picture(); s.cmd(f"SET layer_{s.layer} 1"); d = np.clip(s.picture() - without, 0, 255).astype(np.uint8)
+            d = np.asarray(Image.fromarray(np.ascontiguousarray(d)).resize((a.shape[1], a.shape[0]), Image.Resampling.LANCZOS)).astype(np.int16)
+            return np.clip(a + d, 0, 255).astype(np.uint8)
+        return lay
+
+
 def tiles(out, times, cols=4, width=480, src=None):
     """Pictures of a film at the given times, side by side, to look at."""
     from PIL import Image, ImageDraw
@@ -194,7 +217,7 @@ def tiles(out, times, cols=4, width=480, src=None):
     for t in times:
         r = subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", f"{t:.4f}", "-i", str(src), "-frames:v", "1", "-f", "image2pipe", "-c:v", "bmp", "-"], capture_output=True, creationflags=NO_WINDOW).stdout
         if not r: continue
-        import io; im = Image.open(io.BytesIO(r)).convert("RGB"); im = im.resize((width, width * im.height // im.width), Image.LANCZOS); ImageDraw.Draw(im).text((6, 6), f"{t:.2f}", fill=(255, 220, 0)); ims.append(im)
+        import io; im = Image.open(io.BytesIO(r)).convert("RGB"); im = im.resize((width, width * im.height // im.width), Image.Resampling.LANCZOS); ImageDraw.Draw(im).text((6, 6), f"{t:.2f}", fill=(255, 220, 0)); ims.append(im)
     h = ims[0].height; sheet = Image.new("RGB", (cols * width, -(-len(ims) // cols) * h))
     for i, im in enumerate(ims): sheet.paste(im, (i % cols * width, i // cols * h))
     out = Path(out); out.parent.mkdir(parents=True, exist_ok=True); sheet.save(out); return out
