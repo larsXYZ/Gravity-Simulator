@@ -230,3 +230,22 @@ Idea: a disaster has a cause in the state of the civilization, chance only decid
 | Machine revolt | stellar stage | the people are replaced by a new one (hive) |
 
 What survives in the ground, the ocean or under the ice goes on, and a new people can rise.
+
+## Simple systems (user, 2026-12-29; this comes before everything above)
+
+> "hmm. lets keep it simple. i prefer many simple systems working together. which systems will be a part of the civilization simulation?"
+
+Each system is one number or one rule. Proposed set:
+
+| System | Is | Reads | Changes |
+|---|---|---|---|
+| Population | a number per world | how good the world is, stage | development, splitting |
+| Living standard | a number per world | how good the world is, disasters | development, splitting, disasters |
+| Development | the stage, with progress | population, living standard, life rate | what they can do, population |
+| Government | one of three | chosen at the global stage | small factors on the others |
+| Expansion | colony ships, as today | stage | new worlds |
+| Splitting | one chance | distance, population, living standard | a new people |
+| Disasters | one rule, three kinds: disease, nuclear war, biological war | population, living standard, stage | population, living standard, the world |
+| War | later | contact with another people | population, living standard, the world |
+
+Dropped: famine, civil war and climate collapse as systems of their own (they come out of the others), machine revolt.
