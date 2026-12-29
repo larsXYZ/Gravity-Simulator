@@ -59,3 +59,7 @@ Ideas offered, not decided:
 - Life: green, purple under red stars, glowing in the dark, floating in clouds, under the ice.
 - Scars and stories: fresh crater, ring from a broken moon, planet that lost its sea, ruins of a dead civilization.
 - Super rare: diamond, gold, ruby, radioactive.
+
+**Limit for the looks** (user, 2026-12-29): "hmmm but the graphics shall stay basic - i am okay with showing basic minimalistic oceans and atmosphere, and civilizations, but not much more.."
+
+So a world is a flat disc in the colour of what it is made of, with at most a simple sea, ice, a ring of air, and the civilizations as today. No storms, geysers, aurora, cracks or clouds. What goes on is told in Object Info and shown by what happens (seas come and go, worlds freeze, melt and grow green).
