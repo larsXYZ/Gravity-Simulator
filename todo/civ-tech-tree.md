@@ -249,3 +249,21 @@ Each system is one number or one rule. Proposed set:
 | War | later | contact with another people | population, living standard, the world |
 
 Dropped: famine, civil war and climate collapse as systems of their own (they come out of the others), machine revolt.
+
+### Governments
+
+> "Government: id like some sort of religious government as well. And maybe split between liberal and fascist, etc. there are some fun possibilities here.."
+
+Still one simple system: a government is a row in a table of factors, nothing else. First set (replaces republic, empire, hive):
+
+| Government | Development | Living standard | Starts wars | Colonies split off | Its own twist |
+|---|---|---|---|---|---|
+| Liberal democracy | fast | high | never | often, in peace | recovers quickly |
+| Fascist state | normal | low | often | rarely, then with war | falls suddenly when living standard gets very low |
+| Theocracy | slow | normal | against peoples of another faith | rarely | hardly changes in bad times; splits by faith |
+| Empire | normal | normal | sometimes | often when far away | sends more ships |
+| Commune | normal | even everywhere | rarely | seldom | many people, few ships |
+| Hive | slow | does not matter | rarely | never | most people, no unrest |
+
+- One change rule: when living standard stays very low, the government falls and another takes over; which one depends on what came before and on chance.
+- A colony that splits off picks its own.
