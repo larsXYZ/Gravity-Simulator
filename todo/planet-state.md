@@ -43,3 +43,19 @@ User: "i see that you say 5 % of earth is water. does that match the real world?
 - [ ] Words instead of percentages (above)
 - [ ] "I think we should be a bit kinder wrt how strong a magnetic field must be for it to protect the atmosphere" (2026-12-29)
 - [ ] "I want you to generate the "info window" in the planet lab so i can see how it will look": the game's Object Info window, true to its look, with the new lines
+
+## How interesting worlds should be (user, 2026-12-29)
+
+> "i think a general idea should be that i want quite a lot of the planets to be interesting, maybe 50 % dead rocks - and 50 % have something going on - be it ice oceans with heating frmo below or life or whatever, just something can you help me think of things?"
+
+**Goal:** about half of the planets are dead rocks, the other half have something going on. To be measured over many generated systems, like the rarities.
+
+Ideas offered, not decided:
+
+- Heat from inside: hidden sea under ice with geysers; volcano world; moon kneaded by the tides of its planet (Io, Europa).
+- Air and weather: storm world, dust storms, rain of glass or iron on hot worlds, runaway greenhouse.
+- Two faces: one side always towards the star, green ring between ice and desert.
+- On the move: comet world growing a tail near its star; far-out worlds whose air snows down and comes back.
+- Life: green, purple under red stars, glowing in the dark, floating in clouds, under the ice.
+- Scars and stories: fresh crater, ring from a broken moon, planet that lost its sea, ruins of a dead civilization.
+- Super rare: diamond, gold, ruby, radioactive.
