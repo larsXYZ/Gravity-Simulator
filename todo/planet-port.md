@@ -49,7 +49,7 @@ In the same round: "and change the fuel rate to fusion fuel consumption rate or 
 
 ## Steps
 
-- [ ] Lab: life in places, words, tests, check values
+- [x] Lab: life in places, words, tests, check values (Planet-Lab 6e8ff2e)
 - [ ] Merge the composition foundation; three more ingredients (isotopes, methane, sulphur)
 - [ ] Port the rules to C++ (`check_values.json` as test); core, sea, air, field
 - [ ] Life in places, civilizations and colonies on top; saves; old files
