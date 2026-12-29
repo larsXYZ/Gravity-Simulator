@@ -63,3 +63,11 @@ Ideas offered, not decided:
 **Limit for the looks** (user, 2026-12-29): "hmmm but the graphics shall stay basic - i am okay with showing basic minimalistic oceans and atmosphere, and civilizations, but not much more.."
 
 So a world is a flat disc in the colour of what it is made of, with at most a simple sea, ice, a ring of air, and the civilizations as today. No storms, geysers, aurora, cracks or clouds. What goes on is told in Object Info and shown by what happens (seas come and go, worlds freeze, melt and grow green).
+
+## Flora and fauna; basic look decided (user, 2026-12-29)
+
+> "Could we split it into flora and fauna perhaps? the flora decides the color. I really like the minimal look by the way"
+
+- The basic look of Planet-Lab is the look for the game.
+- Life has two parts. Flora covers the land in its colour, which comes from the light of its star (green, olive, purple, orange, pale without a star). Fauna needs flora and oxygen and comes later. Said in plain words ("First plants on the coasts", "Animals on land"), not "green".
+- Fits [life-and-planets.md](life-and-planets.md): kinds of life by kind of world. Civilizations grow out of a rich fauna.
