@@ -22,6 +22,12 @@ User (2026-12-29): "id like to get the prototyping with planet lab done so i can
 - Life on land gives the land its colour, by the light of the star (as in the lab).
 - Civilizations grow from large multicellular life on land and then work as today.
 
+## Life development rate
+
+> "by the way, we should probably have a "life development rate" slider in the options.."
+
+Options slider "Life development rate", 0x to 10x in steps of 0.1, default 1x (the pace of the lab), saved, in scene files and `SET life_rate` like fuel burn. It speeds up how life starts, spreads and develops, including the stages of civilizations. Life dies at the normal speed, whatever the rate.
+
 ## Picks of the manager, told to the user
 
 1. Old scenes and saves follow the new rules; planets with life get what they need to stay alive (iron, hot core, enough water).
