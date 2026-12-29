@@ -28,6 +28,8 @@ User (2026-12-29): "id like to get the prototyping with planet lab done so i can
 
 Options slider "Life development rate", 0x to 10x in steps of 0.1, default 1x (the pace of the lab), saved, in scene files and `SET life_rate` like fuel burn. It speeds up how life starts, spreads and develops, including the stages of civilizations. Life dies at the normal speed, whatever the rate.
 
+In the same round: "and change the fuel rate to fusion fuel consumption rate or something". The Options label "Fuel burn: 1.0x" becomes "Fusion fuel consumption: 1.0x" (shorter only if it does not fit the column: "Fusion fuel use"). Only the label; `fuel_burn` in `SET` and files stays.
+
 ## Picks of the manager, told to the user
 
 1. Old scenes and saves follow the new rules; planets with life get what they need to stay alive (iron, hot core, enough water).
