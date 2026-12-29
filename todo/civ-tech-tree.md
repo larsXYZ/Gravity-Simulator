@@ -199,3 +199,16 @@ Object Info has room for 10 rows (`object_info.cpp:30`), and composition needs 1
 4. **Should the later ages need two and three worlds?** Recommended: yes. It gives a reason to expand, and to fight.
 5. **Uranium?** The composition design has none. Recommended: use iron first. Later, perhaps, make one solid world in four "rich in uranium", with the Atomic Age three times slower without one. That would be a good reason for a war.
 6. **Are three governments plus "Broken states" enough?** Recommended: yes. More would not be noticeable.
+
+## Sketch agreed with the user (2026-12-29)
+
+Replaces the ages above where they differ. Texts follow [world-texts.md](world-texts.md): plain, nothing about the real world, no jokes. Built after the user has played life in places ([planet-port.md](planet-port.md)).
+
+- Ladder on land: large multicellular, tribal, global, interplanetary, **stellar** (several worlds, very many people; a thin ring around their star). User: "Sure".
+- Three things describe a civilization: population, living standard, government (republic: faster, starts no wars; empire: more ships, starts wars; hive: more people, no unrest, slow). When living standard is too low the government collapses for a while.
+- Order: population, living standard and government; then the stellar stage; then war. No resources for now.
+- **Colonies can split off** (user: "it would be cool if colonies could split off from their main empire"):
+  - more likely when the colony is large, far away or around another star, lives badly, or the home world falls; rarely under a hive, more often under an empire
+  - it becomes a people of its own: new id, name of its own, a colour related to the old one; its own colonies nearby may follow
+  - the connection line to the old empire goes; the ticker says so
+  - later: a split can lead to war; a colony that lost its home world carries on alone
