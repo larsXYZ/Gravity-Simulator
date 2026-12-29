@@ -11,6 +11,6 @@ Features are closed (user, 2026-12-29: "this is enough features we have now, let
 - [ ] README, CLAUDE.md, release notes
 - [ ] Speed against v1.4 (gas giants are up to 16% slower on one thread)
 - [ ] Full tests, camera and focus tests while the user is away from the PC
-- [ ] Version 1.5 in game and launcher, installers x64 and Win32 with `make_installer.bat`
+- [ ] Version 1.5 in game and launcher (`src/main.cpp`), in green (64, 214, 120), chosen by the user; installers x64 and Win32 with `make_installer.bat`
 - [ ] Trailer -> `trailer-1.5.md`
 - [ ] Push, pull request, tag, GitHub release: only when the user says so

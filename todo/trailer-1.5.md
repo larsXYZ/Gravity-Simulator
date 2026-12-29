@@ -7,6 +7,8 @@ places with different characteristics; a desert turning green, then city lights,
 elliptical planets and objects torn apart; the new looks, layers and own systems too; the Earth scenario (Sol); the info window.
 Opening (user): zoom in on a star system and its desert planet, it turns green and develops life, then the title card.
 
+Colour of 1.5 (user): green (64, 214, 120), for the title line, "v1.5", header lines, end card and thumbnail; title on dark sky beside the planet.
+
 Rules from the 1.4 trailer: no shot starts static, cuts on the beat, shots of about 5 s or longer, golden-section framing,
 no panels unless the panel is the feature, headers "You can now ..." (new) or "... has been improved" (existed before).
 Plain wording, no real-world facts. Tools: `trailer/` (README there). 90 s, 1920x1080 at 60 fps.
