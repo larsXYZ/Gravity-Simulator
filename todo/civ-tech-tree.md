@@ -264,9 +264,13 @@ Still one simple system: a government is a row in a table of factors, nothing el
 | Empire | normal | normal | sometimes | often when far away | sends more ships |
 | Commune | normal | even everywhere | rarely | seldom | many people, few ships |
 | Hive | slow | does not matter | rarely | never | most people, no unrest |
+| Machine rule | very fast | does not matter | rarely, but to the end | never: all colonies are one mind | the people dwindle, the lights stay on; needs no air, sea or life |
 
 - One change rule: when living standard stays very low, the government falls and another takes over; which one depends on what came before and on chance.
 - A colony that splits off picks its own.
+- **Machine rule** (user, 2026-12-29: "Lets have one of the governemnt types in the civ update be post ai takeover"; the details are a proposal):
+  nobody starts with it. An advanced civilization has a small chance of a takeover, larger while it develops fast and lives badly.
+  Afterwards the state does not fall to unrest, and it survives the end of life on its world.
 
 ### Industry warms the world
 
