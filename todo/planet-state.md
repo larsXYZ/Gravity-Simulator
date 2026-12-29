@@ -42,3 +42,4 @@ User: "i see that you say 5 % of earth is water. does that match the real world?
 
 - [ ] Words instead of percentages (above)
 - [ ] "I think we should be a bit kinder wrt how strong a magnetic field must be for it to protect the atmosphere" (2026-12-29)
+- [ ] "I want you to generate the "info window" in the planet lab so i can see how it will look": the game's Object Info window, true to its look, with the new lines
