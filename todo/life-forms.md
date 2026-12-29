@@ -42,3 +42,17 @@ A world has one form at a time. What the world is made of decides which one can 
 - Colours approved: methane orange, sulphur pink, exotic turquoise. Exotic life covers the whole world like the others: "lets keep it simple no special rules here".
 - "Non-interplanetary life (civ stage) shall not be able to live on other worlds. In that case they die." Life brought to a world of another form dies at once.
 - Life on asteroids is not announced; that an asteroid brings life to a world is.
+
+## Dormant life on asteroids (agreed and built 2026-12-29, `v15/planets` b6c10a9; not played by the user yet)
+
+User: life in asteroids not "single cells"; "its not really alive, but it can become alive.. then we dont have it in the "alive list" either";
+then chose the sleeping state for it: "could we use this for the asteroids? and not show it in the list?" - "yep! go ahead".
+
+- On asteroids (mass below 5, also pieces of a torn living world) life is always dormant. Object Info: "Dormant life, in the ground";
+  no "Life is" row, no text about cells.
+- System Insight shows and filters it as lifeless; `life_level` is 0; the Life layer draws nothing on it.
+- It wakes up when the asteroid falls on a world that suits it (message as before), or when the asteroid grows to 5 or more.
+- On bigger worlds the word "asleep" becomes "dormant"; they stay in the Living list.
+- Below 5 life exists only in the ground, also on gold, ruby and diamond asteroids: no land life and no native people there.
+- Unchanged: faint specks, how rare it is, seeding. Colonies on asteroids stay; on gold ones with life they get their full food at once.
+- Open: the Object Editor still lists such life as "Unicellular"; "First life on <name>" appears when an asteroid grows to 5.
