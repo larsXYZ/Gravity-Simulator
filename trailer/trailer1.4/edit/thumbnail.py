@@ -4,7 +4,7 @@ from pathlib import Path
 import cv2, numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parents[1]; RAW = ROOT / "captures" / "raw" / "triad_vectors.mkv"; OUT = ROOT / "captures" / "thumbnail"
-FONT = str(ROOT.parent / "resources" / "sansation.ttf"); VIOLET = (157, 92, 255); S = 2; W, H = 1280 * S, 720 * S
+FONT = str(ROOT.parents[1] / "resources" / "sansation.ttf"); VIOLET = (157, 92, 255); S = 2; W, H = 1280 * S, 720 * S
 
 
 def grab(t):

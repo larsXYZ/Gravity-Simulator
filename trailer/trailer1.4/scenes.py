@@ -6,7 +6,7 @@ Composition rules
     worlds sit at successive golden angles (sunflower phyllotaxis).
   * Rings start with the exact N-body circular speed (star + mutual ring gravity) so they stay regular.
 
-Writes scenarios/*.json. Run: python trailer/scenes.py
+Writes scenarios/*.json. Run: python trailer/trailer1.4/scenes.py
 """
 from __future__ import annotations
 

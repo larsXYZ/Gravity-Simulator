@@ -27,7 +27,9 @@ installers/
 trailer/**/captures/
 trailer/**/.backup/
 # licensed track, not redistributable
-trailer/*.mp3
-trailer/edit/music.png
+trailer/**/*.mp3
+trailer/**/edit/music.png
 .pytest_cache/
 .claude/worktrees/
+# licence code of the track
+trailer/**/copyright_song.txt

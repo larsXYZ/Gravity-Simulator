@@ -11,7 +11,7 @@ Colour of 1.5 (user): green (64, 214, 120), for the title line, "v1.5", header l
 
 Rules from the 1.4 trailer: no shot starts static, cuts on the beat, shots of about 5 s or longer, golden-section framing,
 no panels unless the panel is the feature, headers "You can now ..." (new) or "... has been improved" (existed before).
-Plain wording, no real-world facts. Tools: `trailer/` (README there). 90 s, 1920x1080 at 60 fps.
+Plain wording, no real-world facts. Tools: `trailer/trailer1.5/` (README there). 90 s, 1920x1080 at 60 fps.
 
 | # | Time | Header | What is seen | Shown with it |
 |---|---|---|---|---|
@@ -43,7 +43,7 @@ Recording waits until the planets are merged and the looks are final.
 
 ## Picture storyboard (2026-12-29), waiting for the user
 
-`trailer/v15/storyboard-1.5.pdf`, made by `shots15.py` and `storyboard.py`; every shot works in the real game. Shot 1 works live in one take:
+`trailer/trailer1.5/storyboard-1.5.pdf`, made by `shots15.py` and `storyboard.py`; every shot works in the real game. Shot 1 works live in one take:
 life rate 7, timestep 15 while the camera falls, then 50, then 6 once there are people; city lights after about 10 s.
 
 Proposed improvements (not yet approved):
@@ -55,7 +55,7 @@ Proposed improvements (not yet approved):
 
 ## B-roll, first round (2026-12-29, build ca6ec13)
 
-All 14 shots filmed in hidden games: `python trailer/v15/takes.py <shot>`, scenes in `trailer/v15/scenes/`, log in `takes_log.json`.
+All 14 shots filmed in hidden games: `python trailer/trailer1.5/takes.py <shot>`, scenes in `trailer/trailer1.5/scenes/`, log in `takes_log.json`.
 Bodies come out the same in every take. Film again: 4, 5, 9 with the bare sea floor; 11 (small crosses, extra lines); 13 (Earth without life).
 Cut on the beat where a world or star bursts (its glow changes in one frame there).
 
@@ -67,3 +67,34 @@ Music: the user looks for a new track.
 
 Round 3 (build 86c7612) is half done: new opening (shot01_take5, take6), shot08_take3, forms of life (shot15_*). Not filmed: shot 5 with the new impact.
 Next time, with the new limits (`mass-limits.md`): planets lighter than 5 would be lumpy asteroids, so the scenes need heavier ones and new measuring.
+
+## First cut (started 2026-12-29)
+
+User: "Move everything related to our new trailer to that folder and begin with the first version of the final version's trailer."
+Everything is in `trailer/trailer1.5/` (tools, scenes, clips in `captures/`), the old trailer in `trailer/trailer1.4/`. Filmed with `v15/planets` b6c10a9 or later.
+`tests/` in `v15/planets` still names `trailer/scenes/`: use `trailer/trailer1.4/scenes/` when it is merged.
+
+Music: "Cozy Coffeehouse", Lunar Years (bensound.com), 110.4 s, 90 BPM exactly: beat 0.66667 s, bar 2.66667 s, first downbeat 0.074 s (`music.py`).
+Builds up over song bars 0-4, full from 5, quiet in 17-19, full again from 20, last note at bar 40 (106.7 s). The credit and licence code for the
+video description are in `copyright_song.txt` (not in git).
+Song bars used: 0-15, then 12-28 (four bars again, so that the quiet part lies under the tearing), then the end 38-40.
+
+| Bars | Shot | Header |
+|---|---|---|
+| 0-5 | 1: asteroid flies through the system, hits the desert, land turns green, city lights | title and "1.5" from bar 4 |
+| 5-7 | 2: four kinds of worlds, two beats each | Planets have been reworked |
+| 7-9 | 3: a sea freezes over | Worlds now change over time |
+| 9-11 | 4: seas boil away, the ground melts | (same) |
+| 11-14 | 5: impact with the info window | You can now read the story of every world |
+| 14-16 | 6: life in the ice, the sea, the clouds | Life can now start in many places |
+| 16-17 | 7: purple, olive, green, red, one beat each | Life takes its colour from its star |
+| 17-18 | 15: life on methane, sulphur, gold, ruby worlds, one beat each | Life now comes in different forms |
+| 18-21 | 8: lights, stations, colony ships, a neighbour lights up | Civilizations spread from world to world |
+| 21-24 | 9: slow motion, a planet stretched and torn (quiet music) | Tidal forces have been improved |
+| 24-26 | 10: star torn at a black hole; supernova on bar 25 | none |
+| 26-28 | 11: Orbit, Roche limit, Lagrange points | New layers |
+| 28-30 | 12: a whole system thrown | You can now throw whole systems |
+| 30-32 | 13: scenario menu, Sol, Earth | You can now save your own scenarios |
+| 32-end | 14: end card over the living Earth, last note | logo, 1.5 |
+
+About 92 s.

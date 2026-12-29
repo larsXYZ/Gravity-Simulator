@@ -1,0 +1,33 @@
+# Trailer 1.5
+
+Plan and notes: `todo/trailer-1.5.md`. Music: `bensound-cozycoffeehouse.mp3` (licensed, not in git).
+
+## Filming a take again
+
+The takes of the 1.5 trailer are filmed in a hidden game, picture by picture, so the PC stays free and the movement is even
+however long a picture takes (about 0.1 s each; all takes together take about 25 minutes).
+
+    python trailer/trailer1.5/takes.py 9          films shot 9 (or a clip: 7_red); --quick for a half-size try
+    python trailer/trailer1.5/review.py           small versions with the mouse drawn, and a check for jumps
+    python trailer/trailer1.5/review.py --same shot10_hole_take1 shot10_hole_take2      compares two takes picture for picture
+
+- **Build**: a Release build in a folder of its own, named by `TRAILER_GAME`: `<folder>/game` (exe, dlls, `resources`, and a
+  `commit.txt` with its commit) and `<folder>/tests/sim.py` from the same commit. The first takes use ca6ec13, those from the
+  reshoot (4, 4b, 5, 9, 11, 13) 9bed4f0, with which shot 1 still came out the same picture for picture;
+  the third round (new 1, 5, 6, 8, 15) uses 86c7612, with which all other shots look the same.
+- **What makes a take**: its file in `scenes/` and `takes.py` (seed, timestep, life rate, camera, mouse, length). Each clip
+  starts its own game, so nothing is left over from an earlier one. `scenes15.py` writes the scenes placed by hand,
+  `takes.py --prepare` those that come out of the game (`neighbours`, `earth_people`, `sol_alive`, `throw`, `sol`).
+- **Another build**: if rates have changed, run `takes.py --measure` and put what it prints into `PLAN`, then `--prepare`.
+- **Clips**: `captures/broll15/raw/<clip>_take<n>.mkv`, never overwritten, not in git. `takes_log.json` (in git) has a line for
+  each: game, scene file and its hash, seed, settings, hashes of the scripts. To repeat an old take exactly, check out the
+  `takes.py`, `recorder.py` and scene file with those hashes.
+- The mouse is not in the clip: its place in each picture is in `<clip>_take<n>.frames.json`, together with the camera and bodies.
+  The info window (5, 6) and the scenario menu (13) come from a second hidden game in step with the first, laid over enlarged.
+- Shot 1: `incoming` in `scenes15.py` finds the start of the asteroid by going back from the impact, so it hits the desert at `FLIGHT` and just
+  misses the moon (`CAIRN`). After a change there: `takes.py --measure 1`.
+- Shot 7 has gravity and heat off, so that a world can stand close to its star. 12 is filmed at 1280x720 and enlarged,
+  because lines and small words have a fixed size in pixels. In 11 the layer comes from a second small game: its picture with the
+  layer less one without it, enlarged and added, so the lines the game draws for the selected body are left out.
+- Two takes with the same files are the same picture for picture (tested with shot 1). With a black hole a few pictures differ by
+  up to 6 of 255: the glow around it fades per drawn picture, not per update. The simulation is the same.

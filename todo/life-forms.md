@@ -55,4 +55,4 @@ then chose the sleeping state for it: "could we use this for the asteroids? and 
 - On bigger worlds the word "asleep" becomes "dormant"; they stay in the Living list.
 - Below 5 life exists only in the ground, also on gold, ruby and diamond asteroids: no land life and no native people there.
 - Unchanged: faint specks, how rare it is, seeding. Colonies on asteroids stay; on gold ones with life they get their full food at once.
-- Open: the Object Editor still lists such life as "Unicellular"; "First life on <name>" appears when an asteroid grows to 5.
+- The Object Editor keeps calling such life "Unicellular" (user, 2026-12-29). "First life on <name>" appears when an asteroid grows to 5.

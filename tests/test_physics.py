@@ -42,7 +42,7 @@ def test_orbit_period_follows_kepler(sim):
 
 
 def test_figure_eight_keeps_its_symmetry(sim):
-    sim.load("trailer/scenes/eight_trails.json")
+    sim.load("trailer/trailer1.4/scenes/eight_trails.json")
     sim.batch(["SET fuel_burn 0", "SET timestep 1"])
     before = sim.metrics()
     sim.step(5000)

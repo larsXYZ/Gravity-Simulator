@@ -1,13 +1,13 @@
 """The b-roll of the v1.5 trailer: the takes of each shot of todo/trailer-1.5.md, recorded in a hidden game.
 
-    python trailer/v15/takes.py 1              films shot 1; several numbers, or clips such as 7_red; without any: all shots
-    python trailer/v15/takes.py --quick 1      half the size, to try things out
-    python trailer/v15/takes.py --measure [1]  for another build: measures PLAN again and prints it, to be put in below
-    python trailer/v15/takes.py --prepare      writes the scene files that come out of the game itself (neighbours, earth_people, sol_alive, throw)
+    python trailer/trailer1.5/takes.py 1              films shot 1; several numbers, or clips such as 7_red; without any: all shots
+    python trailer/trailer1.5/takes.py --quick 1      half the size, to try things out
+    python trailer/trailer1.5/takes.py --measure [1]  for another build: measures PLAN again and prints it, to be put in below
+    python trailer/trailer1.5/takes.py --prepare      writes the scene files that come out of the game itself (neighbours, earth_people, sol_alive, throw)
     set TRAILER_GAME=<folder>                  the build: <folder>/game (exe, dlls, resources, commit.txt) and <folder>/tests/sim.py
 
 Every clip starts a game of its own and loads its own file from scenes/; everything else is in here, so filming it again with the
-same build gives the same pictures (see trailer/README.md). Films: trailer/captures/broll15/raw/<clip>_take<n>.mkv, never overwritten, with a .json of what
+same build gives the same pictures (see trailer/trailer1.5/README.md). Films: trailer/trailer1.5/captures/broll15/raw/<clip>_take<n>.mkv, never overwritten, with a .json of what
 it was made with (also in takes_log.json, in git) and a .frames.json with camera, bodies and mouse for the edit. Every take has 2 s
 more than the shot at both ends, no header, and moves from its first picture. Times in the comments are seconds of the film.
 """

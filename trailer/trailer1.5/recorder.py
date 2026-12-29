@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 from common import *
 
-CAP = HERE.parent / "captures" / "broll15"
+CAP = HERE / "captures" / "broll15"
 FPS = 60
 CODE = {p.replace(".", "_"): hashlib.sha256((HERE / p).read_bytes()).hexdigest()[:16] for p in ("takes.py", "recorder.py")}      # as they are when the take starts
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

@@ -1,6 +1,6 @@
 """Background preview: runs a scene in a 1280x720 window (own process, own port) and saves frames.
 
-    python trailer/preview.py <scene> <timestep> <t1,t2,...> [udp-at:t=CMD ...]
+    python trailer/trailer1.4/preview.py <scene> <timestep> <t1,t2,...> [udp-at:t=CMD ...]
 Times are seconds after unpausing. PrintWindow is used, so the window may stay behind other windows.
 """
 import ctypes, sys, time
@@ -30,7 +30,7 @@ def snap(hwnd):
 def run(port, hwnd, scene, ts, times, at=()):
     c = lambda s: d.cmd(s, port=port)
     c("SET paused 1"); c("RESET"); c("SEED 1618"); time.sleep(.2)
-    print(scene, d.load_scenario(f"trailer/scenes/{scene}.json", port)); c(f"SET timestep {ts}"); time.sleep(.3)
+    print(scene, d.load_scenario(f"trailer/trailer1.4/scenes/{scene}.json", port)); c(f"SET timestep {ts}"); time.sleep(.3)
     todo = sorted([(t, None) for t in times] + list(at), key=lambda x: x[0])
     frames, t0 = [], time.time(); c("SET paused 0")
     for t, k in todo:

@@ -342,7 +342,7 @@ def test_options_stay_the_users(sim, folder):
 
 def test_dragging_after_loading(sim, folder):
     """Loading set the view but not the zoom of the mouse, so a drag moved too far or too little."""
-    for load in (lambda: start(sim, "flower"), lambda: sim.load("trailer/scenes/flower.json")):
+    for load in (lambda: start(sim, "flower"), lambda: sim.load("trailer/trailer1.4/scenes/flower.json")):
         load()
         point = sim.world_to_window(0, 0)
         sim.drag(600, 400, 500, 350, button="RIGHT")

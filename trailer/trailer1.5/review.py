@@ -1,8 +1,8 @@
 """Looks at finished takes.
 
-    python trailer/v15/review.py                    small H.264 versions (under 8 MB, with the mouse drawn) of all newest takes
-    python trailer/v15/review.py shot01_take1 ...   of these
-    python trailer/v15/review.py --same A B         whether two takes are the same, picture for picture
+    python trailer/trailer1.5/review.py                    small H.264 versions (under 8 MB, with the mouse drawn) of all newest takes
+    python trailer/trailer1.5/review.py shot01_take1 ...   of these
+    python trailer/trailer1.5/review.py --same A B         whether two takes are the same, picture for picture
 Also prints jumps (a picture that differs from the last far more than its neighbours do) and stills (no change at all).
 """
 import sys

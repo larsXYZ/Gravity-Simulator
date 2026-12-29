@@ -39,7 +39,7 @@ def test_magnetar_tears_from_afar(sim):
 
 
 def test_colony_ship_settles_a_world(sim):
-    sim.load("trailer/scenes/life.json")
+    sim.load("trailer/trailer1.4/scenes/life.json")
     sim.cmd("SET timestep 20")
     sim.step_until(lambda s: s.metrics()["colony_ships"] > 0, limit=3000, chunk=20)
     assert "founded" not in sim.cmd("EVENTS"), "nothing is settled before the first ship arrives"

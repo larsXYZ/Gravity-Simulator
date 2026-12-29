@@ -3,7 +3,7 @@ import json, math, os, random, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-RAW = HERE.parent / "captures" / "storyboard15" / "raw"
+RAW = HERE / "captures" / "storyboard15" / "raw"
 # A game that works on its own (exe, dlls, resources) and the tests/sim.py that belongs to it.
 GAME = Path(os.environ.get("TRAILER_GAME", "C:/Users/thehu/AppData/Local/Temp/claude/s/688122020586/scratchpad/storyboard"))
 os.environ.setdefault("GRAVITY_EXE", str(GAME / "game" / "Gravity-Simulator.exe"))

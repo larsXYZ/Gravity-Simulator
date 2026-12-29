@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-ROOT = Path(__file__).resolve().parents[1]; REPO = ROOT.parent
+ROOT = Path(__file__).resolve().parents[1]; REPO = ROOT.parents[1]
 RAW, OUT = ROOT / "captures" / "raw", ROOT / "captures" / "trailer"
 PRE = "--preview" in sys.argv
 W, H = (960, 540) if PRE else (1920, 1080)
