@@ -51,6 +51,16 @@ static void typesFollowMass()
 		check(Planet(c.mass).getType() == c.type, "type of mass " + std::to_string(c.mass));
 }
 
+static void massIsShownWithOneDecimalUnderTen()
+{
+	const struct { double mass; const char* text; } cases[] = {
+		{ 0.005, "<0.1" }, { 0.03, "<0.1" }, { 0.05, "0.1" }, { 0.37, "0.4" }, { 2.21, "2.2" }, { 5, "5.0" },
+		{ 9.94, "9.9" }, { 9.97, "10" }, { 10, "10" }, { 36.84, "36" }, { 1750, "1750" },
+	};
+	for (const auto& c : cases)
+		check(PhysicsUtils::massText(c.mass) == c.text, "mass " + std::to_string(c.mass) + " is shown as " + c.text);
+}
+
 static void radiusGrowsWithMassWithinType()
 {
 	check(Planet(4).getRadius() < Planet(8).getRadius(), "rocky radius grows with mass");
@@ -257,6 +267,38 @@ static void plannedSystemsAreOrdered()
 			check(plan.orbits[i] > plan.orbits[i - 1], "orbits increase outwards");
 		if (!plan.orbits.empty())
 			check(plan.orbits.front() > RocheLimit::zonesFor(Planet(50), Planet(plan.starMass)).shedding, "innermost orbit is outside the shedding zone");
+	}
+}
+
+static void plannedSystemsFitTheirCircle()
+{
+	bool moon = false, belt = false;
+	for (double radius = 20; radius <= 6000; radius += 1)
+	{
+		const auto plan = Space::planStableSystem(130 * std::cbrt(radius), 4, radius);
+		for (const double orbit : plan.orbits)
+			check(orbit <= (plan.hasAsteroidBelt ? plan.beltInner : radius), "planets are inside the circle and the belt");
+		check(plan.beltOuter <= radius && plan.moonOrbit <= radius, "belt and moon are inside the circle");
+		check(Planet(plan.starMass).getRadius() <= radius, "so is the centre");
+		check((plan.planetCount > 0) == (plan.habitableOrbit > 0), "planets only with a habitable world");
+		if (plan.planetCount > 0) // once there, they stay in every bigger circle
+		{
+			check(plan.hasMoon || !moon, "no moon is lost in a bigger circle");
+			check(plan.hasAsteroidBelt || !belt, "nor the belt");
+			moon = plan.hasMoon;
+			belt = plan.hasAsteroidBelt;
+		}
+	}
+	check(moon && belt, "big circles have both");
+}
+
+static void plannedSystemsFillTheirCircle()
+{
+	for (const auto& [radius, planets] : { std::pair{ 1000.0, 3 }, { 1500.0, 3 }, { 2000.0, 4 }, { 4000.0, 4 }, { 6000.0, 5 }, { 10000.0, 6 } })
+	{
+		const auto plan = Space::planStableSystem(130 * std::cbrt(radius), planets, radius);
+		check(plan.planetCount == planets && plan.beltOuter == radius,
+			"all planets and the belt at the edge of a circle of " + std::to_string(radius));
 	}
 }
 
@@ -594,6 +636,7 @@ int main()
 	ribbonsHaveEvenWidth();
 	typesFollowMass();
 	radiusGrowsWithMassWithinType();
+	massIsShownWithOneDecimalUnderTen();
 	rocheLimits();
 	sheddingFollowsDepthAndTime();
 	tidalHeatingIsBounded();
@@ -604,6 +647,8 @@ int main()
 	gravityPointsTowardsTheOtherBody();
 	segmentHitsCircle();
 	plannedSystemsAreOrdered();
+	plannedSystemsFitTheirCircle();
+	plannedSystemsFillTheirCircle();
 	nothingPullsAtLagrangePoints();
 	lagrangePointsMatchKnownValues();
 	lagrangePointsFadeWhenWrong();

@@ -50,7 +50,7 @@ void setFunctionGUIFromHotkeys(tgui::ListBox::Ptr listbox, const sf::Event& even
 void fillTextBox(tgui::TextArea::Ptr textbox, double mass)
 {
 	Planet temp(mass);
-	textbox->setText("Mass:   " + std::to_string(static_cast<int>(mass)));
+	textbox->setText("Mass:   " + PhysicsUtils::massText(mass));
 }
 
 namespace PredictionConfig
@@ -830,6 +830,13 @@ public:
 
 	float radius() const { return std::hypot(edge.x - centre.x, edge.y - centre.y); }
 
+	// Less than a few pixels is a click with a shaky hand, not a drag.
+	bool dragged(const sf::RenderWindow& window) const
+	{
+		const sf::Vector2i size = window.mapCoordsToPixel(edge) - window.mapCoordsToPixel(centre);
+		return moved && std::hypot(static_cast<float>(size.x), static_cast<float>(size.y)) >= 5.0f;
+	}
+
 	sf::Vector2f velocity() const { return sf::Vector2f(-pull) * SPEED_PER_PIXEL; }
 
 	// A line for the preview text, once there is a speed to speak of.
@@ -942,7 +949,8 @@ public:
 
 			sf::Text t;
 			t.setString("Planets: " + std::to_string((int)((NUMBER_OF_OBJECT_MULTIPLIER * rad) + 1))
-				+ "\nMass: ca " + std::to_string(MASS_MULTIPLIER * cbrt(rad))
+				+ "\nMass: ca " + std::to_string(Space::protoMass(static_cast<int>(MASS_MULTIPLIER * cbrt(rad)),
+					static_cast<int>(NUMBER_OF_OBJECT_MULTIPLIER * rad), rad))
 				+ "\nRadius: " + std::to_string(rad)
 				+ drag.speedText());
 			t.setPosition(static_cast<float>(screenPos.x + 10), static_cast<float>(screenPos.y));
@@ -955,7 +963,7 @@ public:
 
 			if (!input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
-				if (drag.moved) // a click makes nothing, also when the view moved under the mouse
+				if (drag.dragged(context.window)) // a click makes nothing, also when the view moved under the mouse
 					context.space.randomPlanets(MASS_MULTIPLIER * cbrt(rad), NUMBER_OF_OBJECT_MULTIPLIER * rad, rad, location, drag.velocity());
 				reset();
 			}
@@ -981,6 +989,40 @@ class GenerateSystemFunction : public IUserFunction
 	{
 		state = State::INACTIVE;
 	}
+
+	// How many planets a circle should hold, when they fit.
+	static int planetsFor(double radius)
+	{
+		if (radius >= 10000.0) return 6;
+		if (radius >= 5000.0) return 5;
+		if (radius >= 2000.0) return 4;
+		if (radius >= 373.0) return 3;
+		return std::clamp(static_cast<int>(std::log2(std::max(radius, 1.0)) * 0.4), 1, 3);
+	}
+
+	// What the plan holds, one line each.
+	static std::string systemText(const Space::StableSystemPlan& plan)
+	{
+		std::ostringstream text;
+		// The type by the mass alone: building a body would draw random numbers.
+		const BodyType type = plan.starMass >= GASGIANTLIMIT ? STAR : plan.starMass >= BROWNDWARFLIMIT ? BROWNDWARF
+			: plan.starMass >= TERRESTRIALLIMIT ? GASGIANT : plan.starMass >= ROCKYLIMIT ? TERRESTRIAL : ROCKY;
+		text << CelestialBody::getTypeString(type) << " mass: " << PhysicsUtils::massText(plan.starMass);
+
+		if (plan.planetCount == 0)
+		{
+			if (plan.hasMoon)
+				text << "\nMoons: 1";
+			return text.str();
+		}
+
+		text << "\nPlanets: " << plan.planetCount << "\nHabitable world";
+		if (plan.hasMoon)
+			text << ", moons";
+		if (plan.hasAsteroidBelt)
+			text << ", asteroids";
+		return text.str();
+	}
 public:
 	GenerateSystemFunction()
 	{
@@ -990,7 +1032,7 @@ public:
 	void on_selection(FunctionContext& context) override
 	{
 		IUserFunction::on_selection(context);
-		context.new_object_info->setText("Click and drag to generate a stable star system with a habitable world, moons and an asteroid belt. Hold Ctrl while dragging to set its speed.");
+		context.new_object_info->setText("Click and drag to generate a star system that fits the circle. Hold Ctrl while dragging to set its speed.");
 		updateGuiSize(context.new_object_info, 1);
 	}
 
@@ -1013,9 +1055,12 @@ public:
 			const auto rad = drag.radius();
 
 			// Preview matches exactly what generateStableSystem will build.
+			// A click without a drag makes the smallest complete system.
+			const bool dragged = drag.dragged(context.window);
+			const double size = dragged ? rad : Space::clickSystemRadius();
 			const double starMassHint = std::clamp(MASS_MULTIPLIER * std::cbrt(rad), GASGIANTLIMIT, STARLIMIT * 0.9);
-			const int requestedPlanets = std::clamp(static_cast<int>(std::log2(std::max(rad, 1.0f)) * 0.4), 1, 6);
-			const auto plan = Space::planStableSystem(starMassHint, requestedPlanets, rad);
+			const int requestedPlanets = dragged ? planetsFor(rad) : 1;
+			const auto plan = Space::planStableSystem(starMassHint, requestedPlanets, size);
 
 			sf::CircleShape indicator(rad);
 			indicator.setPosition(location);
@@ -1041,9 +1086,7 @@ public:
 			context.window.setView(context.window.getDefaultView());
 
 			sf::Text t;
-			t.setString("Star mass: " + std::to_string(static_cast<int>(plan.starMass))
-				+ "\nPlanets: " + std::to_string(plan.planetCount)
-				+ "\nHabitable world, moons, asteroids"
+			t.setString(systemText(plan)
 				+ "\nRadius: " + std::to_string(static_cast<int>(rad))
 				+ drag.speedText());
 			t.setPosition(static_cast<float>(screenPos.x + 10), static_cast<float>(screenPos.y));
@@ -1056,7 +1099,7 @@ public:
 
 			if (!input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
-				context.space.generateStableSystem(starMassHint, requestedPlanets, rad, location, drag.velocity());
+				context.space.generateStableSystem(starMassHint, requestedPlanets, size, location, drag.velocity());
 				reset();
 			}
 			break;

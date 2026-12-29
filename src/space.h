@@ -266,21 +266,26 @@ public:
 	std::vector<int> explodePlanet(Planet planet, CelestialBody* remnant = nullptr);	/* No reference due to addition of new planets possibly invalidating references */
 	void checkChandrasekharLimit();
 
+	// What "Generate system" makes of a circle. The preview shows it, the generator builds it.
 	struct StableSystemPlan
 	{
-		double starMass{ 0.0 };
-		double starRadius{ 0.0 };
-		double habitableOrbit{ 0.0 };
+		double radius{ 0.0 };         // everything starts within this distance of the centre
+		double starMass{ 0.0 };       // of the centre: a star, in small circles a brown dwarf or a world
+		double habitableOrbit{ 0.0 }; // 0 without a habitable world
 		double habitableMassMax{ 0.0 };
 		double otherMassMax{ 0.0 };
-		double thermalCoeff{ 0.0 };
 		std::vector<double> orbits;
 		int planetCount{ 0 };
-		bool hasMoon{ false };
+		double moonOrbit{ 0.0 };      // of the only moon, when the centre is a world
+		double beltInner{ 0.0 };
+		double beltOuter{ 0.0 };
+		bool hasMoon{ false };        // the habitable world's, or the centre's
 		bool hasAsteroidBelt{ false };
 	};
 
 	void randomPlanets(int totmass, int antall, double radius, sf::Vector2f pos, sf::Vector2f velocity = {});
+	static double protoMass(int totmass, int antall, double radius); // what a proto-system will weigh
+	static double clickSystemRadius(); // the smallest complete system, made by a click
 	static StableSystemPlan planStableSystem(double starMassHint, int requestedPlanets, double systemRadius);
 	void generateStableSystem(double starMass, int numPlanets, double systemRadius, sf::Vector2f pos, sf::Vector2f velocity = {});
 	void addExplosion(sf::Vector2f p, double s, sf::Vector2f v, int l);

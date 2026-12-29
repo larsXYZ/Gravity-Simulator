@@ -1,6 +1,7 @@
 #include "system_insight.h"
 
 #include "space.h"
+#include "physics_utils.h"
 
 #include <algorithm>
 #include <cctype>
@@ -432,7 +433,7 @@ void SystemInsight::refresh(Space& space)
 		row.cells = {
 			tgui::String(row.name),
 			tgui::String(row.type),
-			tgui::String(fmtFixed(row.mass, 2)),
+			tgui::String(PhysicsUtils::massText(row.mass)),
 			tgui::String(fmtFixed(row.radius, 1)),
 			tgui::String(tempText),
 			tgui::String(fmtFixed(row.speed, 3)),

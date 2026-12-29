@@ -9,9 +9,22 @@ User (2026-12-29):
 
 Yes, they do go outside: `planStableSystem` allows planets out to 1.25 x the circle, and the asteroid belt comes beyond the last planet. The smallest system needs about 1,020 (belt) whatever the drag, because the warm orbit of the lightest star is at about 370.
 
-- [ ] Everything (planets, moons, belt, dust) starts inside the circle that is shown
-- [ ] What is made adapts to the circle, also a small one (user: "then just make it dynmic! adjust what is created to the circle available!"): fewer planets, no belt, a dimmer centre, at last the centre alone. The preview text says only what will be there
-- [ ] Still stable, one habitable world, moons and a belt (existing tests)
+User, about small drags: "then just make it dynmic! adjust what is created to the circle available!" The circle shown is always the dragged one and what is made adapts to it:
+
+| Dragged radius | What you get |
+|---|---|
+| click (or a drag under 5 pixels) | as before: star 600, habitable world with moon, belt (reaches about 1020) |
+| under 20 | a world alone |
+| 20 to 96 | a world with one moon |
+| 96 to 373 | brown dwarf 595, habitable world, from about 270 a second planet |
+| 373 to about 905 | star 600, habitable world (moon from 402), inner planet; no belt |
+| from about 906 | star, habitable world with moon, 3 planets (4 from 2000, 5 from 5000, 6 from 10000) spread over the circle, belt at its edge |
+
+Proto-system (G): in circles under about 60 everything is lighter, so that nothing starts outside.
+
+- [x] Everything (planets, moons, belt, dust) starts inside the circle that is shown (H tool)
+- [x] A small drag makes what fits in it; the preview text names only what will be there
+- [x] Still stable over 50,000 time units, habitable world, moons and belt where they fit
 - [ ] Pictures approved by the user
 
 ## B. One scenario: Sol

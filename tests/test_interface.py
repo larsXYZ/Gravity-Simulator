@@ -147,22 +147,113 @@ def test_proto_system_tiny_drags_make_real_bodies(ui, wheel):
 
 def test_generate_system(ui):
     use(ui, "Generate system (H)")
-    drag_world(ui, 100, 0, 400, 0)
+    drag_world(ui, 100, 0, 600, 0)
     bodies = ui.objects()
     star = max(bodies, key=lambda o: o["mass"])
     assert star["type"] == "STAR" and len(bodies) > 1
     assert (star["x"], star["y"]) == pytest.approx((100, 0), abs=5)
 
 
+def generate(ui, seed, radius):
+    """Drag out a system of this radius around 0, 0 (0: a click). Returns centre, other bodies, dust."""
+    use(ui, "Generate system (H)")
+    ui.reset(seed=seed)
+    ui.cmd(f"CAM TO 0 0 {(radius or 300) * 1280 / 300} 0")
+    ui.move(640, 360)
+    ui.press()
+    if radius:
+        ui.move(940, 360)
+    ui.release()
+    ui.flush()
+    bodies = ui.objects()
+    centre = max(bodies, key=lambda o: o["mass"])
+    return centre, [o for o in bodies if o is not centre], ui.dump()["particles"]
+
+
+@pytest.mark.parametrize("radius", [1, 15, 50, 100, 150, 300, 400, 500, 1000, 2000, 4000])
+def test_a_generated_system_starts_inside_its_circle(ui, radius):
+    for seed in range(1, 6):
+        centre, others, dust = generate(ui, seed, radius)
+        for body in [centre, *others]:
+            assert math.hypot(body["x"], body["y"]) <= radius * 1.001 + body["radius"], (seed, body)
+        for p in dust:
+            assert math.hypot(p["x"], p["y"]) <= radius * 1.001, (seed, p)
+
+
+@pytest.mark.parametrize("radius", [1, 10, 30, 50])
+def test_a_small_proto_system_starts_inside_its_circle(ui, radius):
+    for seed in range(1, 6):
+        use(ui, "Proto-system (G)")
+        ui.reset(seed=seed)
+        ui.cmd(f"CAM TO 0 0 {radius * 1280 / 300} 0")
+        ui.drag(640, 360, 940, 360)
+        ui.flush()
+        for body in ui.objects():
+            assert math.hypot(body["x"], body["y"]) <= radius * 1.001 + body["radius"], (seed, body)
+
+
+def test_a_shaky_click_is_a_click(ui):
+    def system(tool, pixels):
+        use(ui, tool)
+        ui.reset(seed=5)
+        ui.cmd("CAM TO 0 0 1280 0")
+        ui.drag(640, 360, 640 + pixels, 360)
+        ui.flush()
+        return [(o["x"], o["y"], o["mass"]) for o in ui.objects()]
+
+    click = system("Generate system (H)", 0)
+    assert len(click) > 20 and system("Generate system (H)", 4) == click
+    assert system("Generate system (H)", 5) != click
+    assert system("Proto-system (G)", 4) == []
+    assert system("Proto-system (G)", 6) != []
+
+
+# How many planets a circle holds, spread over it, with the belt at its edge.
+@pytest.mark.parametrize("radius, planets", [(1000, 3), (1500, 3), (2100, 4), (4000, 4), (6100, 5), (10100, 6)])
+def test_a_big_circle_is_filled(ui, radius, planets):
+    for seed in range(1, 4):
+        star, others, dust = generate(ui, seed, radius)
+        apart = lambda a, b: math.hypot(a["x"] - b["x"], a["y"] - b["y"])
+        big = sorted((o for o in others if o["mass"] > 0.035), key=lambda o: -o["mass"])
+        found = []  # a moon is inside the Hill sphere of a planet already counted
+        for body in big:
+            if not any(apart(body, p) < 0.4 * apart(p, star) * (p["mass"] / (3 * star["mass"])) ** (1 / 3) for p in found):
+                found.append(body)
+        assert len(found) == planets, seed
+        assert max(apart(o, star) for o in others) > 0.9 * radius
+
+
+# What a circle holds: centre, how many bodies of at least mass 10 (habitable worlds) and belt.
+@pytest.mark.parametrize("radius, centre_type, bodies, habitable, belt", [
+    (1, "ROCKY", 0, False, False),
+    (15, "ROCKY", 0, False, False),
+    (50, "TERRESTRIAL", 1, False, False),
+    (150, "BROWNDWARF", 1, True, False),
+    (300, "BROWNDWARF", 2, True, False),
+    (400, "STAR", 2, True, False),
+    (500, "STAR", 3, True, False),
+    (1000, "STAR", 4, True, True),
+    (0, "STAR", 2, True, True),  # a click: the smallest complete system
+])
+def test_a_generated_system_fits_what_it_can(ui, radius, centre_type, bodies, habitable, belt):
+    centre, others, dust = generate(ui, 1, radius)
+    big = [o for o in others if o["mass"] > 0.035]  # not asteroids
+    assert (centre["type"], len(big)) == (centre_type, bodies)
+    worlds = [o for o in big if o["mass"] >= 10]
+    assert len(worlds) == habitable and all(w["temp"] == pytest.approx(298, abs=1) for w in worlds)
+    assert (len(others) - len(big), len(dust) > 0) == ((24, True) if belt else (0, False))
+
+
 SYSTEM_TOOLS = ["Proto-system (G)", "Generate system (H)"]
 
 
-def make_system(ui, tool, throw=None, before_drag=False, after=(), width=1280):
-    """Drag out a system 300 pixels wide in a fresh space. throw: pixels the mouse moves on with Ctrl held.
+def make_system(ui, tool, throw=None, before_drag=False, after=(), width=None):
+    """Drag out a system 300 pixels wide in a fresh space (width: of the view; the H tool gets room for a belt). throw: pixels the mouse moves on with Ctrl held.
     after: mouse moves in pixels once Ctrl is let go again (None keeps it held until the release).
     Returns its bodies and dust as (x, y, xv, yv, mass)."""
     use(ui, tool)  # before the seed is set: the New Object tool draws random numbers in every frame
     ui.reset(seed=5)
+    width = width or (4000 if tool.startswith("Generate") else 1280)
     ui.cmd(f"CAM TO 0 0 {width} 0")
     x, y = 500, 360
     if before_drag:
@@ -239,7 +330,7 @@ def test_two_thrown_systems_circle_each_other(ui):
         x, y = ui.world_to_window(side * 1863, 0)
         ui.move(x, y)
         ui.press()
-        ui.move(x + 85, y)  # 400 units: the smallest kind of system
+        ui.move(x + 85, y)  # 400 units: a small system, without belt
         with ui.hold_key("LCTRL"):
             ui.move(x + 85, y - side * 48)  # 0.024, one up and one down
             ui.release()
@@ -315,6 +406,29 @@ def test_info_tool_opens_and_closes_object_info(ui):
     assert "edit_button" in shown
     ui.ui_close("object_info")
     assert not {"object_info", "edit_button"} & set(ui.ui())
+
+
+def test_small_masses_are_shown_with_one_decimal(ui):
+    heavy = ui.add(-200, 0, 0, 0, 36.84, "GASGIANT")
+    small = ui.add(0, 0, 0, 0, 0.37, "ROCKY")
+    crumb = ui.add(200, 0, 0, 0, 0.01, "ROCKY")
+    use(ui, "Info (I)")
+    for x, text in ((-200, "36"), (0, "0.4"), (200, "<0.1")):
+        click_world(ui, x, 0)
+        shown = ui.ui()
+        rows = {shown[f"object_info_label_{i}"]["text"]: shown[f"object_info_value_{i}"]["text"] for i in range(1, 6)}
+        assert rows["Mass"] == text
+        ui.ui_close("object_info")
+    ui.ui_click("insight_button")
+    ui.flush()
+    # Heaviest first: sorted by the real mass, not by the text.
+    masses = [row.split("\t")[2] for row in ui.ui()["insight_table"]["items"]]
+    assert masses == ["36", "0.4", "<0.1"]
+    ui.ui_close("system_insight")
+    use(ui, "New Object (N)")
+    ui.ui_set("mass", 5)
+    ui.flush()
+    assert "5.0" in ui.ui()["tool_info"]["text"]
 
 
 def draw_bound(ui, *then):

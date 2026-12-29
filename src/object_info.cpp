@@ -6,6 +6,7 @@
 #include "Space.h"
 #include "diagnostics.h"
 #include "input.h"
+#include "physics_utils.h"
 #include <iomanip>
 #include <limits>
 #include <sstream>
@@ -502,7 +503,7 @@ void ObjectInfo::update_info_text()
 
 	statRows.push_back({ "Type", target->getDisplayName() });
 	statRows.push_back({ "Radius", std::to_string(static_cast<int>(target->getRadius())) });
-	statRows.push_back({ "Mass", std::to_string(static_cast<int>(target->getMass())) });
+	statRows.push_back({ "Mass", PhysicsUtils::massText(target->getMass()) });
 	{
 		std::ostringstream s;
 		s << std::fixed << std::setprecision(2) << std::hypot(target->getxv(), target->getyv());

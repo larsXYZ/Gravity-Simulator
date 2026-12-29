@@ -2,6 +2,8 @@
 #include <SFML/Graphics.hpp>
 #include <cmath>
 #include <algorithm>
+#include <cstdio>
+#include <string>
 #include "CONSTANTS.h"
 
 struct DistanceCalculationResult
@@ -19,6 +21,16 @@ struct Acceleration2D
 };
 
 namespace PhysicsUtils {
+
+// The mass of a body as the game shows it: one decimal under 10, whole numbers from there on.
+inline std::string massText(double mass)
+{
+    if (mass < 0.05) return "<0.1"; // would read as zero
+    if (mass >= 9.95) return std::to_string(std::max(10, static_cast<int>(mass)));
+    char text[16];
+    std::snprintf(text, sizeof text, "%.1f", mass);
+    return text;
+}
 
 template <typename T1, typename T2>
 DistanceCalculationResult calculateDistance(const T1& p1, const T2& p2)

@@ -432,7 +432,7 @@ def test_thread_count_does_not_matter(sim):
         assert run(other) == first
 
 
-@pytest.mark.parametrize("seed, radius", [(1, 300), (2, 1000), (3, 1800)])
+@pytest.mark.parametrize("seed, radius", [(4, 300), (1, 500), (2, 1000), (3, 1800)])
 def test_generated_worlds_keep_their_mass(sim, seed, radius):
     sim.reset(seed=seed)
     sim.cmd("CAM TO 0 0 5000 0")
@@ -446,7 +446,7 @@ def test_generated_worlds_keep_their_mass(sim, seed, radius):
     near = [o for o in before.values() if o not in (star, world)
             and math.hypot(o["x"] - world["x"], o["y"] - world["y"]) < 0.35 * math.hypot(world["x"] - star["x"], world["y"] - star["y"])
             * (world["mass"] / (3 * star["mass"])) ** (1 / 3)]
-    assert near, "the habitable world has a moon"
+    assert near or star["type"] == "BROWNDWARF", "the habitable world has a moon"
     for heavy in (star, world):  # also moons too light to be torn start outside the zone
         limit = 4.5 * 2 * heavy["mass"] ** (1 / 3)
         assert all(math.hypot(o["x"] - heavy["x"], o["y"] - heavy["y"]) > limit for o in before.values() if o["mass"] < heavy["mass"])
