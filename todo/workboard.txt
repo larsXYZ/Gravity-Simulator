@@ -14,7 +14,7 @@ Order: gfx-effects + play-fixes -> the list of the final update, top to bottom.
 One step at a time: the user plays and checks each step before the next one starts
 ("take your time, well do one step at a time and ill check your work gradually").
 [IN_PROGRESS] play-test-3   Generated systems stay inside the circle; one scenario, Sol -> play-test-3.md
-[IN_PROGRESS] lagrange-chk  Experiments: are the Lagrange points shown the mathematical ones, and do bodies stay there -> lagrange-check.md
+[READY_NEXT]  first-step    New and loaded bodies get a wrong first step: orbits a little oval, worse with each save -> first-step.md
 [IN_PROGRESS] composition   Worlds and atmospheres made of ingredients: water, ice, gold and diamond worlds; collisions mix them -> planet-composition.md
 [DESIGN]      planet-state  Core, surface, seas of many things, magnetic field, worlds that dry out or grow green; first in D:/Projects/Planet-Lab -> planet-state.md
 [PLANNED]     irregular     Asteroids and other small bodies are lumpy instead of round (with the looks of composition) -> irregular-shapes.md
@@ -29,6 +29,7 @@ One step at a time: the user plays and checks each step before the next one star
 [DESIGN]      temp-model    Holistic layered temperature model (core/surface/climate, no floor; companion to remnant-hz) -> temperature-model.md
 
 === DONE ========================================================================
+[DONE]        lagrange-chk  Experiments: the Lagrange points shown are the mathematical ones -> lagrange-check.md
 [DONE]        play-test-2   Menus (bound size, fuel burn 10x, own scenarios) and more light when a small star is torn apart -> play-test-2.md
 [DONE]        moving-systems Hold Ctrl while dragging H or G to give the system a speed -> moving-systems.md
 [DONE]        breakup-gap   A bursting body, its pieces, dust and streams are one torn shape -> roche-fixes.md
