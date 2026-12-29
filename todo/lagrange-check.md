@@ -136,3 +136,5 @@ No frame behind. Paused: 0.06 px from `LAGRANGE`. For scripts: while running, `S
 - Bodies heavy enough to disturb the pair themselves, magnetars, and pairs whose heavy body burns out.
 - Fault 1 with bodies placed by mouse or by the system generator; I measured only `ADD` and `LOAD`. The code path looks the same.
 - Sol's outer planets beyond 12 orbits, and Saturn and farther at all. That file is being rewritten anyway.
+
+Decision (user, 2026-12-29), fault 2 and 3: "Leave them". The crosses keep fading as they do.
