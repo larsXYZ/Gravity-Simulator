@@ -765,6 +765,22 @@ def test_object_editor(ui):
     assert "object_editor" not in ui.ui() and "object_info" in ui.ui()
 
 
+def test_moving_a_body_in_the_editor_moves_its_pull(ui):
+    ui.batch(["SET heat 0", "SET timestep 10"])
+    moved, light = ui.add(0, 0, 0, 0, 100), ui.add(100, 0, 0, 0, 0.001)
+    ui.step(1)
+    speed = ui.object(light)["xv"]
+    assert speed < 0
+    use(ui, "Info (I)")
+    click_world(ui, 0, 0)
+    ui.ui_click("edit_button")
+    ui.ui_set("edit_x", 200)
+    ui.step(1)
+    # Now pulled the other way, as strongly, from the first moment on.
+    assert abs(ui.object(light)["xv"]) < 0.01 * abs(speed)
+    ui.ui_click("edit_button")
+
+
 def test_clear_button_and_quit_dialog(ui):
     ui.add(0, 0, 0, 0, 30)
     ui.ui_click("clear_button")

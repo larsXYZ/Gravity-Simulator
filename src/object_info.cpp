@@ -281,6 +281,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 				try {
 					p->setMass(std::stod(val.toStdString()));
 					p->updateRadiAndType(); // Update radius and type based on mass
+					p->forgetAcceleration(); // the others feel another pull now
 				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Mass"); }
 			}
 		}
@@ -305,6 +306,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 					sf::Vector2f pos = p->getPosition();
 					pos.x = std::stod(val.toStdString());
 					p->setPosition(pos);
+					p->forgetAcceleration();
 				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Pos X"); }
 			}
 		}
@@ -318,6 +320,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 					sf::Vector2f pos = p->getPosition();
 					pos.y = std::stod(val.toStdString());
 					p->setPosition(pos);
+					p->forgetAcceleration();
 				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Pos Y"); }
 			}
 		}

@@ -10,6 +10,25 @@
 #include "roche_limit.h"
 #include "tidal_shape.h"
 
+namespace {
+// The way from one body to another, and the law of gravity along it.
+struct Separation
+{
+	double dx, dy, dist2, dist;
+
+	template <typename Body>
+	Separation(const Body& from, const Body& to)
+		: dx(static_cast<double>(to.x) - from.x)
+		, dy(static_cast<double>(to.y) - from.y)
+		, dist2(std::max(dx*dx + dy*dy, 0.01))
+		, dist(std::sqrt(dist2))
+	{}
+
+	// Times dx and dy: the acceleration towards a body with this G * mass.
+	double pull(double g_mass) const { return g_mass / (dist2 * dist); }
+};
+}
+
 Space::~Space() = default;
 
 Space::Space()
@@ -77,6 +96,7 @@ void Space::update()
 	if (planets.empty()) return;
 
 	prepareHotPlanets();
+	findAccelerations();
 	firstKickAndDrift();
 
 	std::vector<CollisionEvent> collision_events;
@@ -86,7 +106,9 @@ void Space::update()
 	applyContacts(collision_events, roche_events);
 	applyTides();
 
-	std::erase_if(planets, [](const Planet & planet) { return planet.isMarkedForRemoval(); });
+	const auto gone = std::erase_if(planets, [](const Planet & planet) { return planet.isMarkedForRemoval(); });
+	if (gone > 0 && !planets.empty())
+		planets.front().forgetAcceleration(); // findAccelerations: the pull of a merged body must not go on
 	
 	// Option slider/fuel/predictor config values are kept in sync by the
 	// Options-menu widget callbacks (see initSetup) and persisted on change.
@@ -134,6 +156,44 @@ void Space::prepareHotPlanets()
 		hot_planets[i].accumulatedHeat = 0;
 		
 		accelerations[i] = planets[i].getAcceleration();
+	}
+}
+
+// The first kick needs the acceleration at the present positions, normally known from the last update.
+// When a body has none yet, all are worked out again: the others do not know its pull either, and
+// momentum is only kept when both sides count. The same when a body is gone, else its pull would
+// go on for half a step. Same order and same law as in computeForcesAndContacts,
+// so a loaded scene goes on exactly as it would have without saving.
+void Space::findAccelerations()
+{
+	if (!config.gravity_enabled ||
+		std::all_of(planets.begin(), planets.end(), [](const Planet& planet) { return planet.hasAcceleration() && !planet.isMarkedForRemoval(); }))
+		return;
+
+	const int n_planets = static_cast<int>(planets.size());
+	#pragma omp parallel for if(n_planets > 50)
+	for (int i = 0; i < n_planets; ++i)
+	{
+		if (planets[i].isMarkedForRemoval()) continue;
+
+		const bool has_ignores = !planets[i].ignore_ids.empty();
+		double ax = 0.0;
+		double ay = 0.0;
+		for (int j = 0; j < n_planets; ++j)
+		{
+			if (i == j || planets[j].isMarkedForRemoval()) continue;
+			if (has_ignores && planets[i].isIgnoring(hot_planets[j].id)) continue;
+
+			// Bodies that already touch merge in this update. Their pull, huge when one is put into
+			// the middle of the other, would throw them apart first.
+			const Separation to(hot_planets[i], hot_planets[j]);
+			if (to.dist < hot_planets[i].radius + hot_planets[j].radius) continue;
+
+			const double factor = to.pull(hot_planets[j].g_mass);
+			ax += factor * to.dx;
+			ay += factor * to.dy;
+		}
+		accelerations[i] = { static_cast<float>(ax), static_cast<float>(ay) };
 	}
 }
 
@@ -187,8 +247,6 @@ void Space::computeForcesAndContacts(std::vector<CollisionEvent>& collision_even
 			int max_id = -1;
 			double total_heat = 0.0;
 
-			const float xi = hot_planets[i].x;
-			const float yi = hot_planets[i].y;
 			const double mi = hot_planets[i].mass;
 			const double ri = hot_planets[i].radius;
 			const double ri2 = hot_planets[i].radius_sq;
@@ -207,20 +265,18 @@ void Space::computeForcesAndContacts(std::vector<CollisionEvent>& collision_even
 					if (planets[i].isIgnoring(hot_planets[j].id)) continue;
 				}
 
-				const double dx = static_cast<double>(hot_planets[j].x) - xi;
-				const double dy = static_cast<double>(hot_planets[j].y) - yi;
-				const double dist2 = std::max(dx*dx + dy*dy, 0.01);
-				const double dist = std::sqrt(dist2);
+				const Separation to(hot_planets[i], hot_planets[j]);
+				const double dist = to.dist;
 				const double rad_dist = ri + hot_planets[j].radius;
 
 				// Gravity
 				if (config.gravity_enabled) {
 					const double g_mj = hot_planets[j].g_mass;
-					const double factor = g_mj / (dist2 * dist);
-					ax += factor * dx;
-					ay += factor * dy;
+					const double factor = to.pull(g_mj);
+					ax += factor * to.dx;
+					ay += factor * to.dy;
 
-					const double force_mag = g_mj / dist2;
+					const double force_mag = g_mj / to.dist2;
 					if (force_mag > max_force) {
 						max_force = force_mag;
 						max_id = hot_planets[j].id;
@@ -302,9 +358,11 @@ void Space::secondKick()
 			vel.x += accelerations[i].x * half_dt;
 			vel.y += accelerations[i].y * half_dt;
 			planets[i].setVelocity(vel);
+			planets[i].setAcceleration(accelerations[i]);
 		}
-		
-		planets[i].setAcceleration(accelerations[i]);
+		else
+			planets[i].forgetAcceleration(); // for when gravity is switched on again
+
 		planets[i].setStrongestAttractorStrength(hot_planets[i].strongestAttractorMag);
 		planets[i].setStrongestAttractorIdRef(hot_planets[i].strongestAttractorId);
 		

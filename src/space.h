@@ -237,6 +237,7 @@ private:
 
 	// The steps of update(), in the order they run.
 	void prepareHotPlanets();
+	void findAccelerations();
 	void firstKickAndDrift();
 	void computeForcesAndContacts(std::vector<CollisionEvent>& collision_events, std::vector<RocheEvent>& roche_events);
 	void secondKick();

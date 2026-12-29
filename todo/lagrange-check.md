@@ -143,5 +143,19 @@ Decision (user, 2026-12-29), fault 2 and 3: "Leave them". The crosses keep fadin
 
 Covered so far: leaving above the mass limit, leaving L1 to L3, leaving at 1:40 from 0.1% outside. Missing: a stable pair where bodies placed too far from L4 and L5 do *not* stay, so that "stays" proves something about the point.
 
-- [ ] Map for 1:100 and 1:1,000: start 1 to 40% away, along the orbit and towards or away from the star; where does staying end, compared with an independent calculation
-- [ ] Automatic test with both sides: close by stays, too far away leaves
+- [x] Map for 1:100 and 1:1,000: start 1 to 40% away, along the orbit and towards or away from the star; where does staying end, compared with an independent calculation
+- [x] Automatic test with both sides: close by stays, too far away leaves
+
+Result (2026-12-29, after the fix of the first step). Bodies of mass 1e-9, started at the speed of the turning frame, 100 orbits, timestep 10. How far from the point a body may start and still stay, as part of the distance star to planet:
+
+| | 1:100 | 1:1,000 |
+|---|---|---|
+| Along the orbit, towards the planet | 35% (from 40 degrees ahead of the planet) | 59% (from 26 degrees) |
+| Along the orbit, away from the planet | 49% (up to 88 degrees) | nearly to the far side of the star (about 166 degrees), then around both points |
+| Towards the star | 1.5% | 1.25% |
+| Away from the star | 1.25% | 1% |
+
+- The safe zones are long and thin: 2% too near or too far from the star is enough to leave, mostly after 5 to 13 orbits; at 10% within 2 orbits.
+- Just outside the zone at 1:1,000 some bodies go around both points (horseshoe). None do at 1:100.
+- The game and an independent double precision run put 127 of the 128 bodies of the list asked for in the same class (the other, 1:1,000 and 2% farther out: around both points for 100 orbits in the game, gone after 90 in the other), and all 578 of the map for 1:100. The map for 1:1,000 and the exact edges are from the double precision run alone.
+- Picture: `.review/l4_zones.png` (not in git). Test: `test_only_bodies_close_to_l4_and_l5_stay`.

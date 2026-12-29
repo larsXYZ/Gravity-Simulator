@@ -227,6 +227,7 @@ Floating light-themed `ChildWindow` listing every body from `Space::getPlanets()
 
 ### v1.4 simulation notes
 
+- **Steps** (leapfrog in `Space::update`): the first half kick uses the acceleration of the last update. When a body has none yet (new, loaded, moved or given another mass in the editor, gravity switched on again) or a body is gone (merged, removed), `Space::findAccelerations` works out those of all bodies first, so circular orbits stay round and saving and loading changes no orbit. It is not in save files.
 - **Colony ships**: use a Lambert orbital-transfer planner around the common central body (star, shared parent for moons, etc.) with a small N-body target predictor and receding-horizon guidance; timeout 80,000 time units; cadence/16-ship cap/retargeting/particle trail preserved.
 - **Player ship landing**: `SpaceShip` lands on `ROCKY`/`TERRESTRIAL` worlds below `TERRESTRIALLIMIT` when relative speed <= `maxCollisionSpeed` (0.5); it snaps to the surface and rides the planet, locks controls for ~60 frames, and `Up` takes off along the outward normal. Fast impacts/non-landable bodies keep the existing shield/explosion behavior.
 - **Remnant cooling**: `WHITEDWARF`/`NEUTRONSTAR` radiative cooling is divided by `REMNANT_COOLING_SLOWDOWN` (400; ~18-22 h time constant at 1x, no floor). Habitable distance is shown by the **Habitability** / **Temperature** layers — do NOT render goldilocks/HZ rings in Object Info or tool previews.

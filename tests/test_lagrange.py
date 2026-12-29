@@ -49,6 +49,42 @@ def test_light_body_stays_at_l4_and_l5(scene):
             assert distance(scene.object(body), points(scene)[name]) < 15, name
 
 
+def test_only_bodies_close_to_l4_and_l5_stay(sim):
+    """1:100. The safe zones are long along the orbit and thin across it; a double precision run gives the same."""
+    sim.reset(heat=0, timestep=10)
+    turning = math.sqrt(G * 1010 / 300 ** 3)
+    star_x = -300 * 10 / 1010
+    planet = sim.add(star_x + 300, 0, 0, turning * (star_x + 300), 10)
+    star = sim.add(star_x, 0, 0, turning * star_x, 1000, "STAR")
+
+    def add(side, degrees, distance):
+        """At rest in the turning frame, this far ahead of (or behind) the planet and from the star."""
+        x = star_x + distance * math.cos(math.radians(degrees))
+        y = side * distance * math.sin(math.radians(degrees))
+        return sim.add(x, y, -turning * y, turning * x, 1e-9)
+
+    places = {"stays": [(60, 300), (54, 300), (48, 300), (72, 300), (60, 301.5), (60, 298.5)],
+              "leaves": [(30, 300), (60, 315), (60, 285), (60, 330), (60, 270), (60, 390), (60, 210)]}
+    bodies = {kind: {(side, *place): add(side, *place) for side in (1, -1) for place in list_}
+              for kind, list_ in places.items()}
+    gone = set()
+    for _ in range(50):  # 25 orbits
+        sim.step(629)
+        now = {o["id"]: o for o in sim.objects()}
+        for kind, group in bodies.items():
+            for (side, *place), body in group.items():
+                if body not in now:
+                    gone.add(body)
+                    continue
+                s, p, b = now[star], now[planet], now[body]
+                ahead = side * (math.atan2(b["y"] - s["y"], b["x"] - s["x"]) - math.atan2(p["y"] - s["y"], p["x"] - s["x"]))
+                ahead = math.degrees(ahead) % 360
+                if not (20 < ahead < 180 and abs(distance(b, s) / 300 - 1) < 0.2):
+                    gone.add(body)
+    assert not [place for place, body in bodies["stays"].items() if body in gone]
+    assert not [place for place, body in bodies["leaves"].items() if body not in gone]
+
+
 def test_light_body_leaves_l1(scene):
     scene.cmd("SET timestep 10")
     body = add_at(scene, "L1")

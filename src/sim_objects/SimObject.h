@@ -8,6 +8,7 @@ protected:
     sf::Vector2f position;
     sf::Vector2f velocity;
     sf::Vector2f acceleration{0.f, 0.f};
+    bool has_acceleration = false; // not when new, loaded or moved by hand: Space works it out before the next step
     int id;
     double mass;
     double radius = 0.0;
@@ -22,6 +23,7 @@ public:
     [[nodiscard]] virtual sf::Vector2f getPosition() const { return position; }
     [[nodiscard]] virtual sf::Vector2f getVelocity() const { return velocity; }
     [[nodiscard]] virtual sf::Vector2f getAcceleration() const { return acceleration; }
+    [[nodiscard]] bool hasAcceleration() const noexcept { return has_acceleration; }
     [[nodiscard]] virtual int getId() const { return id; }
     [[nodiscard]] virtual double getMass() const { return mass; }
     [[nodiscard]] virtual double getRadius() const { return radius; }
@@ -52,7 +54,8 @@ public:
 
     virtual void setPosition(const sf::Vector2f& pos) { position = pos; }
     virtual void setVelocity(const sf::Vector2f& vel) { velocity = vel; }
-    virtual void setAcceleration(const sf::Vector2f& acc) { acceleration = acc; }
+    virtual void setAcceleration(const sf::Vector2f& acc) { acceleration = acc; has_acceleration = true; }
+    void forgetAcceleration() noexcept { has_acceleration = false; }
     virtual void setId(int id_) { id = id_; }
     virtual void setMass(double m) { mass = m; }
     virtual void setRadius(double r) { radius = r; }
