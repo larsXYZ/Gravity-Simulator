@@ -36,3 +36,9 @@ A world has one form at a time. What the world is made of decides which one can 
 
 - Asteroids are lumpy: [irregular-shapes.md](irregular-shapes.md). With life they have a few specks in its colour.
 - Land life of the three new forms has its own colour, chosen with pictures by the user; carbon-based keeps the colours by star.
+
+## Decided after the first version (user, 2026-12-29)
+
+- Colours approved: methane orange, sulphur pink, exotic turquoise. Exotic life covers the whole world like the others: "lets keep it simple no special rules here".
+- "Non-interplanetary life (civ stage) shall not be able to live on other worlds. In that case they die." Life brought to a world of another form dies at once.
+- Life on asteroids is not announced; that an asteroid brings life to a world is.
