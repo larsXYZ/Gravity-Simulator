@@ -29,3 +29,11 @@ Decided so far: ingredients are materials (rock, iron, water ...), not chemical 
 `D:/Projects/Planet-Lab` (own repository): `rules.js` has the rules, `README.md` explains them and lists what would change in the game, `check_values.json` is for testing the C++ version. 19 numbers per planet; new compared with the composition work are core heat, isotopes, methane, sulphur and greenness.
 
 Asked the user: pace, how long a good planet lives, whether life always starts, old scenes and saves, how much of the look goes into the game.
+
+## Words instead of percentages (decided 2026-12-29)
+
+User: "i see that you say 5 % of earth is water. does that match the real world?" (no: the oceans are 0.02 % of the mass; the game exaggerates on purpose) and "I think i really like using words instead of numbers yes".
+
+- What a world and its air are made of is shown in words, in Object Info and in the lab: "Made of: rock and iron, a little water", "Air: mostly nitrogen, some oxygen". Largest first, at most three or four, traces only when they matter (gold, isotopes).
+- Cover is shown as what one sees: "Ocean: covers 70%".
+- The shares stay as they are behind the scenes. The info text of Earth-like worlds (0.02 % water) then no longer contradicts anything.
