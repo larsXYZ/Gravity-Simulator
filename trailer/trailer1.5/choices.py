@@ -15,8 +15,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 OUT = cut.ROOT / "captures" / "choices"
 ALL = "ABCDE"
-NEW = {"3": "FGHIJ", "4": "EF", "5": "C", "6": "FGH", "9": "FGHIJ", "13": "FGH", "15": "FGH"}      # the second round, in videos of its own (--new)
-CHOSEN = {"1": "C", "2": "D", "3": "F", "4": "F", "5": "C", "6": "F", "7": "E", "8": "A", "9": "G", "10a": "E", "10b": "E", "11": "A", "12": "A", "13": "F", "14": "D", "15": "F"}      # by the user; 3, 4, 6, 13, 15 are still open
+NEW = {"3": "FGHIJ", "4": "EF", "5": "CK", "6": "FGH", "9": "FGHIJ", "13": "FGH", "15": "FGH"}      # the second round, in videos of its own (--new)
+CHOSEN = {"1": "C", "2": "D", "3": "F", "4": "F", "5": "K", "6": "F", "7": "E", "8": "A", "9": "G", "10a": "E", "10b": "E", "11": "A", "12": "A", "13": "F", "14": "D", "15": "F"}      # by the user; 3, 4, 6, 13, 15 are still open
 THEME = ("3", "4", "5")      # share a header
 THE_CUT = {"2": ("2_ice", "2_lava", "2_gold", "2_giant"), "15": ("15_methane", "15_sulphur", "15_gold")}      # clips of A, where takes.py has more
 
@@ -116,7 +116,7 @@ def overview(data, cuts, new=False):
 
 
 if __name__ == "__main__":
-    OUT.mkdir(parents=True, exist_ok=True); data = collect(); new = "--new" in sys.argv; cuts = plans(data, "CEFGHIJ", CHOSEN) if new else plans(data); shots = [a for a in sys.argv[1:] if not a.startswith("-")]
+    OUT.mkdir(parents=True, exist_ok=True); data = collect(); new = "--new" in sys.argv; cuts = plans(data, "CEFGHIJK", CHOSEN) if new else plans(data); shots = [a for a in sys.argv[1:] if not a.startswith("-")]
     if "--list" not in sys.argv:
         with Pool(8) as pool:
             for s in shots or (NEW if new else [str(n) for n in range(1, 16)]):

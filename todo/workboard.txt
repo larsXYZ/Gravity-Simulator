@@ -11,7 +11,7 @@ Order: planet-port -> clean-up -> trailer -> release.
 === v1.5, ROUND 3 ===============================================================
 
 === v1.5: LAST FEATURES, CLEAN-UP AND TRAILER (user, 2026-12-29) ===============
-[IN_PROGRESS] planet-port   Living planets in the game, on branch v15/planets; changes from the user's play test -> planet-port.md
+[BUILT]       planet-port   Living planets in the game, on branch v15/planets; test version in play_planets/, merge after the user's yes -> planet-port.md
 [BUILT]       life-forms    Forms of life, chance of life, asteroids that carry life -> life-forms.md
 [BUILT]       irregular     Asteroids and other small bodies are lumpy instead of round -> irregular-shapes.md
 [BUILT]       impacts       More dust, thrown up from the point of contact, when bodies collide -> impacts.md
@@ -20,7 +20,7 @@ Order: planet-port -> clean-up -> trailer -> release.
 [BUILT]       density       Size of a world depends on what it is made of -> density.md
 [BUILT]       info-texts    No texts that contradict their rows -> info-texts.md
 [PAUSED]      crash         Seen twice in hidden test games, not reproduced -> crash-0xC000041D.md
-[IN_PROGRESS] trailer-1.5   User has chosen; new versions of 3 4 6 9 13 15 wait for the last choice -> trailer-1.5.md
+[BUILT]       trailer-1.5   Final version rendered with the user's picks (trailer_1.5_final.mp4), waits for the last look -> trailer-1.5.md
 [BUILT]       world-texts   Plain texts about worlds, nothing about the real world -> world-texts.md, info-texts.md
 [PLANNED]     release-1.5   Clean-up, review, tests, installers, notes -> release-1.5.md
 

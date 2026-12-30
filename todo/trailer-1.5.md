@@ -143,3 +143,7 @@ Air first (2026-12-30): in `v15/planets` (`AIR_SHEDDING`); shot 9 is filmed agai
 New versions filmed (2026-12-30), waiting for the user: 3F-J, 4F, 5C with the new header, 6F-H, 9F-J, 13F-H, 15F-H (`captures/choices/new_shotNN.mp4`,
 `overview_new.png`). Whole cut: `captures/trailer/preview_choice.mp4` = 1C 2D 3F 4F 5C 6H 7E 8A 9G 10aE 10bE 11A 12A 13G 14D 15H.
 Open: the header over 7E lies on the glow of the star (check.py reports it).
+
+User (2026-12-30): "I love your version, but please tweak the world on 00:29 the small ocean is a bit confusing - otherwise that version looks great."
+-> 5K: as 5C, the desert has no lake before the impact. Final picks: 1C 2D 3F 4F 5K 6H 7E 8A 9G 10aE 10bE 11A 12A 13G 14D 15H.
+Rendered: `captures/trailer/trailer_1.5_final.mp4` (1080p60, 28 MB).

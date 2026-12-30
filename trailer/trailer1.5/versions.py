@@ -225,6 +225,8 @@ def crash(version, id, panel, spot, widths, world=(24, RUST, 262, {}), stone=(7.
 
 crash("B", 44, (2.75, (90, 90)), (.755, .37), [(0, 62), (3.1, 46), (4.5, 41), (10, 34)])                                       # window half as large again
 crash("C", 40, (2.4, (1110, 60)), (.30, .42), [(0, 66), (3.1, 46), (4.5, 40), (10, 32)], start=(-23, 25, .048, -.056), a=.47)     # mirrored
+crash("K", 40, (2.4, (1110, 60)), (.30, .42), [(0, 66), (3.1, 46), (4.5, 40), (10, 32)], start=(-23, 25, .048, -.056), a=.47,        # C without the last of its water (as rock), so no little frozen lake
+      world=(24, RUST.replace("rock=76 ", "rock=76.05 ").replace("water=0.05 ", ""), 262, {}))
 crash("D", 23, (2.4, (80, 80)), (.77, .40), [(0, 56), (3.1, 42), (4.5, 35), (10, 29)], start=(20, 28, -.042, -.062))               # closer, from below
 crash("E", 17, (2.4, (80, 60)), (.74, .40), [(0, 68), (3.1, 48), (4.5, 42), (10, 33)], world=(24, LIVING, 290, {}), stone=(7.5, MOON, 270), r=2050, name="Tide")      # a living world loses its life
 
@@ -706,7 +708,7 @@ def build():
 def names(args):
     out = []
     for a in args:
-        m = re.fullmatch(r"(\d+)([ab]?)([A-J]?)", a); found = [k for k in JOBS if f"{k[0]}_{k[1]}" == a or m and k[0].split("_")[0] == m[1] and m[3] in ("", k[1]) and (not m[2] or k[0].endswith("hole" if m[2] == "a" else "supernova"))]
+        m = re.fullmatch(r"(\d+)([ab]?)([A-K]?)", a); found = [k for k in JOBS if f"{k[0]}_{k[1]}" == a or m and k[0].split("_")[0] == m[1] and m[3] in ("", k[1]) and (not m[2] or k[0].endswith("hole" if m[2] == "a" else "supernova"))]
         if not found: raise SystemExit(f"nothing called {a}")
         out += [k for k in found if k not in out]
     return out

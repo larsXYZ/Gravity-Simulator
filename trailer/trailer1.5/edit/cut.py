@@ -102,8 +102,8 @@ def parse_picks(text):
     """'1B 2A 10aC 10D' -> {'1': 'B', '2': 'A', '10a': 'D', '10b': 'D'}"""
     picks = {}
     for w in text.split():
-        m = re.fullmatch(r"0*(\d+)([ab]?)([A-J])", w)
-        if not m: raise SystemExit(f"--pick: '{w}' is not a shot and a letter A to J")
+        m = re.fullmatch(r"0*(\d+)([ab]?)([A-K])", w)
+        if not m: raise SystemExit(f"--pick: '{w}' is not a shot and a letter A to K")
         for k in ([m[1] + m[2]] if m[1] != "10" or m[2] else ["10a", "10b"]): picks[k] = m[3]
     return picks
 
