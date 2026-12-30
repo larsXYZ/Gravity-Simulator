@@ -216,3 +216,5 @@ After the last small edit (a body lit by hand shines at once) only the unit, com
 
 BUILT (2026-12-31): points 1 and 2 on `v15/types` (f743d00), whole suite passed, in `play_planets/` for the user to play. Point 3, the trial of gas clouds, on `v15/clouds`.
 For the user: the text of a white dwarf ("left behind by a dying star") is not true for a crushed world.
+
+Gas clouds (user, 2026-12-31, after the first pictures: "It looks amazing"): they go into 1.5. "Gas cloud" in the list of objects to place ("sure"); proto-systems start as a field of gas clouds ("yes"), if stars and solid worlds still come out of them.
