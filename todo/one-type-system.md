@@ -1,6 +1,9 @@
 # One system for what an object is
 
-Status: DESIGN (2026-12-30), evaluated with a prototype, waits for the user's yes or no. Nothing is built into the game before that.
+Status: IN_PROGRESS (2026-12-30), branch `v15/types`. The user said yes ("Lets try this") to this package:
+1. The rule below (share of gas), with one change after "Irl would a solid world not collapse into something else before a black hole?": a solid world that reaches **600 becomes a white dwarf**, not a black hole at 3,300. The rules for white dwarfs and neutron stars do the rest.
+2. The bug fixes: "Fuel 2500%", stars that die twice (neutron star from 2,500), the typed mass and temperature, numbers not above 0 refused.
+3. As a trial, shown in pictures before it goes into the game: **gas clouds** ("introduce a gas gloud concept w very low density?"): a body below 5 that is mostly gas is a gas cloud instead of an asteroid: large, thin, drawn soft. Clouds merge into a gas dwarf, giant, star.
 
 User: "right now i feel there are two systems kind of overlapping, the composition based system and the mass based system".
 Idea of the manager, "Yes, i like this idea": composition says what it is, mass says how much of it there is.
@@ -210,3 +213,5 @@ Full test suite with the prototype: all pass but four.
 - `test_world_looks_as_its_sliders_say` also fails without the change, when the whole file runs; alone it passes in both.
 
 After the last small edit (a body lit by hand shines at once) only the unit, composition, planets and scenarios tests were run again.
+
+STOPPED (2026-12-30, about 17:45): the user turned the PC off. The half-done rule is the wip commit on `v15/types` (worktree `editor`, build folder `build_types`), not tested. To go on: finish the package at the top (rule, white dwarf at 600, bug fixes, tests, suite), refresh play_planets, then the gas cloud trial (pieces of torn bodies start dense and puff up slowly; measure proto-systems; pictures to the user first; ask whether "Gas cloud" goes in the list of objects to place). The user likes brief updates with images.
