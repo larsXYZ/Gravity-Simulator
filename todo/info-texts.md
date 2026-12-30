@@ -1,6 +1,6 @@
 # Info window: texts that contradict themselves
 
-Status: WAITS for the user's yes to the new wordings (2026-12-30). User: "Go through the info text and make sure that there are no
+Status: BUILT (2026-12-30), `v15/planets`: all of A and B after the user's yes ("All of them"). Ice world and star texts were reworded once more, shown to the user. User: "Go through the info text and make sure that there are no
 self-defeating illogical text". Checked with about 6,000 bodies in 33,600 snapshots of build b6c10a9. Nothing changed yet.
 
 ## A. New wording is enough

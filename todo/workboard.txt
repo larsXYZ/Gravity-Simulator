@@ -16,11 +16,12 @@ Order: planet-port -> clean-up -> trailer -> release.
 [BUILT]       irregular     Asteroids and other small bodies are lumpy instead of round -> irregular-shapes.md
 [BUILT]       impacts       More dust, thrown up from the point of contact, when bodies collide -> impacts.md
 [BUILT]       mass-limits   Asteroid below 5, rocky to 20, terrestrial to 120 -> mass-limits.md
-[IN_PROGRESS] contacts      Bodies collide slightly inside each other; opening and impact filmed again -> impacts.md
-[READY_NEXT]  density       Size of a world depends on what it is made of -> density.md
-[BLOCKED]     info-texts    Texts that contradict their rows: waits for the user's yes to the wordings -> info-texts.md
-[IN_PROGRESS] trailer-1.5   First cut made, the user likes it; impact shots filmed again -> trailer-1.5.md
-[READY_NEXT]  world-texts   Plain texts about worlds, nothing about the real world -> world-texts.md
+[BUILT]       contacts      Bodies collide slightly inside each other -> impacts.md
+[BUILT]       density       Size of a world depends on what it is made of -> density.md
+[BUILT]       info-texts    No texts that contradict their rows -> info-texts.md
+[PAUSED]      crash         Seen twice in hidden test games, not reproduced -> crash-0xC000041D.md
+[IN_PROGRESS] trailer-1.5   First cut made; five versions of every shot are filmed for the user to choose -> trailer-1.5.md
+[BUILT]       world-texts   Plain texts about worlds, nothing about the real world -> world-texts.md, info-texts.md
 [PLANNED]     release-1.5   Clean-up, review, tests, installers, notes -> release-1.5.md
 
 === v1.6 (user, 2026-12-29: improved "civ tech") ================================

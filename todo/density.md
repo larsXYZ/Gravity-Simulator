@@ -1,6 +1,7 @@
 # Size of a world depends on what it is made of
 
-Status: AGREED for v1.5 (user, 2026-12-30), starts when the collision depth is finished (same files), on `v15/planets`.
+Status: BUILT (2026-12-30), `v15/planets` 824d376. The user saw the sizes ("Perfect"). Gas-rich bodies keep their old size.
+Plays out differently: habitable worlds around brown dwarfs are no longer oceans (they would be torn there); the Moon in Sol is larger than Mars.
 
 User: "shouldnt the content of a planet impact the density?"; "a nice first version would be just a different size, i dont think thats too much".
 
