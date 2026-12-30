@@ -61,3 +61,10 @@ Object Editor, what a world is made of (user, 2026-12-30: "Okay, recipie method 
 - [x] List of kinds on top, one slider per ingredient below, from none to much. Only the slider that is dragged moves; the game works out the shares. Curve and weights so that small amounts of water, isotopes and gold can be set
 - [x] Picture of the panel shown to the user
 - Joined into `v15/planets` (48cc48b). Found, waits for the user: the info box of New Object cuts off its second line while dragging.
+
+Type transitions (user: "go through all object type transitions and evaluate if they make sense"): [type-transitions.md](type-transitions.md); one rule for types waits for the user: [one-type-system.md](one-type-system.md)
+- [ ] Typing a mass of 600 or more in the Object Editor makes the body explode (no fuel); 1,000,000 hangs the game; 0 and below are accepted
+- [ ] A giant that grows past 400 never becomes a brown dwarf
+- [ ] Stars of 2,500 to 2,866 die twice: their white dwarf is above its own limit
+- [ ] Object Info can show "Fuel 2500%"
+- [ ] Typing a mass changes the temperature
