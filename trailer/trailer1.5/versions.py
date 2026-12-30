@@ -133,7 +133,7 @@ world("2_giant", "E", NEPTUNE, 12, (.74, .44, 88, 77), r=2100, temp=280, mass=13
 
 # ---------------------------------------------------------------- 3, 4: change over time
 
-def freeze(version, id, stand, a=-.04, moon=None):
+def freeze(version, id, stand, a=-.04, moon=None, panel=None):
     file = f"v_3{version}.json"
     def build():
         s = Scene(); c = sun(s); p = s.orbit(c, "Tide", "TERRESTRIAL", 55, 2050, a, 292, LIVING, id=id); x, y = polar(1, a * 2 * math.pi)
@@ -148,7 +148,9 @@ def freeze(version, id, stand, a=-.04, moon=None):
         def frame(t, o):
             if o[id] and o[id]["sea"]["frozen"] > .985: f.mark("all ice")
             return updates(step(t)), lambda o: f.at(xy(o[id]), drift(t, 11, w0, w1), fx, fy)
-        f.film("shot03", 11, frame, [id])
+        if not panel: return f.film("shot03", 11, frame, [id])
+        with Panel("object_info", *panel) as p:
+            info(p, file, id, 20); until(p, c[0][1]); f.film("shot03", 11, frame, [id], over=p.lay(f))
     JOBS["3", version] = take, None
 
 
@@ -156,6 +158,16 @@ freeze("B", 17, (.74, .46, 27, 22))                     # close, much land
 freeze("C", 22, (.355, .46, 37, 29), a=.46)             # on the left, lit from the right
 freeze("D", 38, (.62, .44, 30, 45))                     # the camera draws back: a world left alone
 freeze("E", 9, (.67, .83, 24, 20))                       # a wide arc from below, cut off by the lower edge
+
+
+# F to J: with the info window in the empty space. In F, I, J there is room for the header below the window, where 5C has it; in G and H
+# the window is larger and the header below the world. (Life in the window goes from 3 to 6 lines while it freezes.)
+P = (1.93, (1250, 24))
+freeze("F", 22, (.30, .42, 37, 31), a=.46, panel=P)
+freeze("G", 17, (.285, .37, 46, 37.5), a=.46, panel=(2.4, (1125, 30)))
+freeze("H", 38, (.745, .37, 46, 37.5), panel=(2.4, (84, 30)))
+freeze("I", 9, (.30, .42, 30, 43), a=.46, panel=P)
+freeze("J", 27, (.245, .74, 34, 28), a=.46, panel=P)
 
 
 def melt(version, id, stand, a=-.03, r=1500, star=(3000, 15356), moon=None):
@@ -332,13 +344,16 @@ spread("E", (.58, .44), (.51, .44), [(0, 50), (1, 58), (3.2, 100), (5.5, 134), (
 
 # ---------------------------------------------------------------- 9, 10: destruction
 
-def tidal(version, build_, id, k, w, fx, fy, pace=None):
-    """k: share of the way from the giant to the world at which the camera looks; the rest as in take9."""
+def tidal(version, build_, id, k, w, fx, fy, air=False):
+    """k: share of the way from the giant to the world at which the camera looks; the rest as in take9.
+    air: slowest while the rim of air thins (from the first streams to about halfway to the breakup)."""
     file = f"v_9{version}.json"; BUILD.append(lambda: build_(file[:-5]))
     def take(f):
         def m(): return events(f, file, 1, ("SHEDDING", "BREAKUP")) | measured(f, file, 1, id, {"boils": lambda o: o["temp"] > 373, "glows": lambda o: o["temp"] > 800})
         T = times(f, file, "torn", m); a, b, sea = T["SHEDDING"], T["BREAKUP"], T["boils"]; f.scene(SC / file, 1); ghost = {}
-        c = [(0, sea - 75), (2, sea - 20), (3.4, sea - 2), (4.2, sea + 12), (5.3, T["glows"]), (6, max(a + 20, T["glows"] + 15)), (7.8, b), (9.2, b + 50), (10.5, b + 130), (12, b + 250)]; step = clock(c); until(f, c[0][1])
+        c = [(0, sea - 75), (2, sea - 20), (3.4, sea - 2), (4.2, sea + 12), (5.3, T["glows"]), (6, max(a + 20, T["glows"] + 15)), (7.8, b), (9.2, b + 50), (10.5, b + 130), (12, b + 250)]
+        if air: c = [(0, sea - 75), (2, sea - 15), (3, sea), (3.7, sea + 14), (4.5, T["glows"]), (4.95, a + 2), (6.8, a + .45 * (b - a)), (7.8, b)] + c[-4:][1:]
+        step = clock(c); until(f, c[0][1])
         def frame(t, o):
             dt = step(t); g = o[7]
             if o[id] and o[id]["mass"] > 40: ghost.update(p=[o[id][c] - g[c] for c in "xy"], v=[o[id][c + "v"] - g[c + "v"] for c in "xy"])
@@ -369,6 +384,15 @@ tidal("B", giant_and(id=17), 17, [(0, .80), (3, .97), (8.3, .98), (10.5, .72), (
 tidal("C", giant_and(id=22, flip=True), 22, [(0, .70), (3, .92), (8.3, .95), (10.5, .60), (12, .42)], [(0, 135), (2.5, 78), (5.5, 71), (7.6, 70), (9.2, 104), (10.6, 205), (12, 290)], [(0, .45), (4, .40), (12, .44)], [(0, .5), (8.5, .5), (10.5, .40), (12, .36)])
 tidal("D", giant_and(id=38), 38, [(0, .5), (6, .5), (8.5, .45), (12, .15)], [(0, 220), (3, 160), (7.6, 138), (9.2, 160), (10.6, 215), (12, 260)], [(0, .56), (8, .58), (12, .60)], [(0, .5), (8, .48), (12, .46)])
 tidal("E", giant_and(id=9, giant=NEPTUNE, turn=.42, gtemp=170), 9, [(0, .75), (3, .90), (8.3, .93), (10.5, .60), (12, .42)], [(0, 120), (2.5, 70), (5.5, 62), (7.6, 62), (9.2, 96), (10.6, 195), (12, 280)], [(0, .60), (4, .64), (12, .56)], [(0, .42), (8.5, .42), (10.5, .46), (12, .5)])
+
+
+# F to J: the framings of A to E with the game in which the air of a torn world goes first (captures/film_air), slower while its rim thins
+NINE = {"F": (giant_and(id=27), 27, [(0, .70), (3, .92), (8.3, .95), (10.5, .60), (12, .42)], [(0, 135), (2.5, 78), (5.5, 71), (7.6, 70), (9.2, 104), (10.6, 205), (12, 290)], [(0, .55), (4, .60), (12, .56)], [(0, .5), (8.5, .5), (10.5, .40), (12, .36)]),
+        "G": (giant_and(id=17), 17, [(0, .80), (3, .97), (8.3, .98), (10.5, .72), (12, .5)], [(0, 90), (2.5, 52), (5.5, 47), (7.6, 47), (9.2, 74), (10.6, 160), (12, 250)], [(0, .62), (4, .64), (12, .58)], [(0, .46), (8.5, .46), (10.5, .42), (12, .38)]),
+        "H": (giant_and(id=22, flip=True), 22, [(0, .70), (3, .92), (8.3, .95), (10.5, .60), (12, .42)], [(0, 135), (2.5, 78), (5.5, 71), (7.6, 70), (9.2, 104), (10.6, 205), (12, 290)], [(0, .45), (4, .40), (12, .44)], [(0, .5), (8.5, .5), (10.5, .40), (12, .36)]),
+        "I": (giant_and(id=38), 38, [(0, .5), (6, .5), (8.5, .45), (12, .15)], [(0, 220), (3, 160), (7.6, 138), (9.2, 160), (10.6, 215), (12, 260)], [(0, .56), (8, .58), (12, .60)], [(0, .5), (8, .48), (12, .46)]),
+        "J": (giant_and(id=9, giant=NEPTUNE, turn=.42, gtemp=170), 9, [(0, .75), (3, .90), (8.3, .93), (10.5, .60), (12, .42)], [(0, 120), (2.5, 70), (5.5, 62), (7.6, 62), (9.2, 96), (10.6, 195), (12, 280)], [(0, .60), (4, .64), (12, .56)], [(0, .42), (8.5, .42), (10.5, .46), (12, .5)])}
+for v, a in NINE.items(): tidal(v, *a, air=True)
 
 
 def eaten(version, w, fx, fy, star=(900, 3000), closest=80, turn=-.1, flip=False, after=((3, 90), (6, 340), (8, 368)), far=620):
@@ -539,6 +563,135 @@ forms15("D", dict(methane=(.66, .42, 33, 28), sulphur=(.72, .40, 30, 26), gold=(
 forms15("E", dict(methane=(.70, .42, 44, 38), sulphur=(.71, .45, 44, 38), gold=(.69, .42, 44, 38)), dict(methane=5, sulphur=27, gold=9), moon=dict(methane=SMALL(MOON, .45, 100), sulphur=SMALL(MOON, .45, 420), gold=SMALL(MOON, .45, 280)))      # with a smaller world beside them
 
 
+# ---------------------------------------------------------------- the second choice: 4F, 6F-H, 13F-H, 15F-H
+
+@scene
+def dry_mirrored():
+    """The world of 4E lit from the right."""
+    s = Scene(); c = sun(s); s.orbit(c, "Tide", "TERRESTRIAL", 55, 1930, .47, 295, LIVING.replace("core=5500", "core=300").replace("isotopes=0.25 ", ""), id=27); s.save("v_4F", timestep=20)
+
+
+@job("4", "F")
+def dries_info(f):
+    """4E with the info window at the place it has in 3F and 5C."""
+    step = clock([(0, 300), (2, 3000), (6, 19000), (9.5, 28000), (11, 31000)])
+    with Panel("object_info", 2.15, (1184, 24)) as p:
+        f.scene(SC / "v_4F.json", 20, 0); info(p, "v_4F.json", 27, 20); p.cmd("SET life_rate 0")
+        for g in (f, p): until(g, 300)
+        def frame(t, o):
+            for g in (f, p): g.cmd(f"SET life_rate {ramp(t, 5.2, 6.6, 0, 6) if t < 9.3 else 0:.4f}")
+            return updates(step(t)), lambda o: f.at(xy(o[27]), drift(t, 11, 36, 30), .30, .42)
+        f.film("shot04", 11, frame, [27], over=p.lay(f))
+
+
+# What the edit does with rows of the info window: frame: a green frame round them; dim: the other rows fade; lift: they are lifted out
+# and shown enlarged with their upper left corner at card (x, y, scale to the window), cut off after width (of the window's 298). beat: of the clip, on which it begins.
+EMPHASIS = {}
+
+
+def emphasis(shot, clips, rows, first, card, width=None):
+    for n, c in enumerate(clips):
+        for v, kind in (("F", "frame"), ("G", "dim"), ("H", "lift")): EMPHASIS[f"{shot}_{c}", v] = dict(kind=kind, rows=rows, beat=first if n == 0 else 0, **(dict(card=card, width=width) if kind == "lift" else {}))
+
+
+SAME = {}          # (clip, version) -> version whose take it uses
+P6, P15, P15H = (1.95, (110, 300)), (2.3, (1180, 30)), (1.9, (1275, 30))
+for v, stands in (("F", ((.69, .50, 34, 29), (.76, .36, 27, 23), (.78, .60, 48, 41))), ("H", ((.735, .365, 39, 34), (.735, .365, 46, 41), (.735, .365, 97, 86)))):
+    where(v, "ice", "Hollow", HOLLOW, 27, stands[0], P6, 4000, 150, mass=40)
+    where(v, "sea", "Brine", BRINE, 21, stands[1], P6, 2050, 292, a=.10)
+    where(v, "giant", "Billow", BILLOW, 12, stands[2], P6, 2500, 260, a=-.10, mass=130, kind="GASGIANT")
+emphasis(6, ("ice", "sea", "giant"), ("Life", "Kind of life", "Life is"), 1, (770, 812, 1.72))
+
+
+def kinds15(version, stands, panel):
+    """The worlds of 15C with names, people as the game makes them, and the info window."""
+    who = dict(methane=("Rime", "Ituqoids", "Tall insects", 19), sulphur=("Cinder", "Keraxish", "Armored worms", 24), gold=("Lustre", "Limusoids", "Slimy snails", 53))
+    for n, (name, people, looks, id) in who.items():
+        made, form, r, temp = dict(methane=(METHANE + LIFE, "methane", 7500, 103), sulphur=(SULPHUR + LIFE, "sulphur", 830, 450), gold=(GOLDSEA, "exotic", 1900, 290))[n]
+        def make(n=n, name=name, people=people, looks=looks, id=id, made=made, form=form, r=r, temp=temp):
+            file = f"v_15_{n}_{version}.json"
+            def build(): s = Scene(); c = sun(s); s.orbit(c, name, "TERRESTRIAL", 55, r, .45, temp, made, id=id, life_form=form, **PEOPLE | dict(civ_name=people, civ_desc=looks)); s.save(file[:-5])
+            BUILD.append(build)
+            def take(f):
+                f.scene(SC / file, 5, 0)
+                with Panel("object_info", *panel) as p:
+                    info(p, file, id, 5); p.cmd("SET life_rate 0")
+                    for g in (f, p): g.play(20, 1)
+                    still(f, f"shot15_{n}", id, stands[n], 5, 5, over=p.lay(f))
+            JOBS[f"15_{n}", version] = take, None
+        make()
+
+
+kinds15("F", dict(methane=(.29, .37, 43, 37), sulphur=(.28, .37, 43, 37), gold=(.29, .37, 34, 29)), P15)
+kinds15("H", dict(methane=(.29, .37, 43, 37), sulphur=(.28, .37, 43, 37), gold=(.29, .37, 34, 29)), P15H)
+emphasis(15, ("methane", "sulphur", "gold"), ("Kind of life",), 0, (880, 920, 2.5), 192)
+for c in ("6_ice", "6_sea", "6_giant", "15_methane", "15_sulphur", "15_gold"): SAME[c, "G"] = "F"
+
+
+def typist(p):
+    """Sends letters to the window of this hidden game alone, one at a time (UI SET would type them all at once and press Enter)."""
+    import ctypes; from ctypes import wintypes; U = ctypes.windll.user32; found = []
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def see(h, _):
+        d = wintypes.DWORD(); U.GetWindowThreadProcessId(h, ctypes.byref(d)); b = ctypes.create_unicode_buffer(60); U.GetClassNameW(h, b, 60)
+        if d.value == p.process.pid and b.value == "GravitySimulatorTest": found.append(h)
+        return True
+    U.EnumWindows(see, 0)
+    def letter(c):
+        for h in found: U.PostMessageW(h, 0x0102, ord(c), 0)      # WM_CHAR
+        p.flush()
+    return letter
+
+
+def saved(version, title, target="Earth", load="earth_people.json", row="scenario_sol", stand=(.25, .40), widths=((0, 290), (.4, 200), (1.3, 50), (5.7, 41)), rate=4, dialog=(2.3, (960, 60)), menu=2.4):
+    """The first clip is that of 13A (menu, a scenario is chosen on the fourth beat); then the scene is saved: button (beat 4), title,
+    Save (beat 6), and the mouse goes to the new row in the list."""
+    def take(f):
+        with Panel("scenarios", menu, (1210, 480), (1000, 800)) as p:
+            for n, t in (("layers", "Giant and moon"), ("tides", "Too close"), ("opening", "Desert star")): p.load(SC / f"{n}.json"); p.flush(); p.cmd(f"SCENARIO SAVE {t}")
+            p.scene(SC / "ringed.json", 4, gui=1); p.ui_click("scenario_button"); p.flush(); names = p.ui(); goal = p.place(row); own = p.place("scenario_Desert_star" if row == "scenario_sol" else "scenario_sol")
+            bottom = 480 + names["scenarios"]["height"] * menu; letter = typist(p); f.scene(SC / "ringed.json", 4); f.play(60, 1); click = 3.3; press, save = click + 2 / 3, click + 2; done = {}; s = {}
+            f_k = f.width / 1920; spots = {"scenarios": lambda u: (1210, bottom - u["height"] * menu, menu), "save_scenario": lambda u: (*dialog[1], dialog[0])}
+            def middle(name, inside, dx=0):
+                u = p.ui(); x, y, k = spots[inside](u[inside]); w, v = u[name], u[inside]; return x + (w["x"] - v["x"] + w["width"] / 2 + dx) * k, y + (w["y"] - v["y"] + w["height"] * .55) * k
+            start = [(0, own[0] + 60, own[1] + 130), (1.4, own[0] - 60, own[1]), (1.9, own[0] - 70, own[1]), (2.9, goal[0] - 90, goal[1] + 4), (click + .12, goal[0] - 90, goal[1] + 4)]; way = list(start)
+            def over(a, t):
+                ui = p.ui(); m = f.hand
+                for w in ("scenarios", "save_scenario"):      # the mouse of the second game stands over the same widget
+                    if w in ui:
+                        u = ui[w]; x, y, k = spots[w](u)
+                        if x <= m[0] <= x + u["width"] * k and y <= m[1] <= y + u["height"] * k: p.move(u["x"] + (m[0] - x) / k, u["y"] + (m[1] - y) / k)
+                from PIL import Image
+                q = Path(p.folder.name) / "panel.bmp"; p.cmd(f"SHOT {q.as_posix()}"); ui = p.ui(); shot = read_bmp(q); a = a.copy()
+                for w in ("scenarios", "save_scenario"):
+                    if w not in ui: continue
+                    u = ui[w]; x, y, k = spots[w](u); c = shot[int(u["y"]):math.ceil(u["y"] + u["height"]), int(u["x"]):math.ceil(u["x"] + u["width"])]
+                    im = np.asarray(Image.fromarray(np.ascontiguousarray(c)).resize((round(c.shape[1] * k * f_k), round(c.shape[0] * k * f_k)), Image.Resampling.LANCZOS)); x, y = round(x * f_k), round(y * f_k); a[y:y + im.shape[0], x:x + im.shape[1]] = im[:a.shape[0] - y, :a.shape[1] - x]
+                return a
+            def frame(t, o):
+                if t >= click and "load" not in done:
+                    done["load"] = 1; f.mark("click"); f.load(SC / load); f.used.append(SC / load); f.batch(["PAUSE", "SET gui 0", "SET layer_roche 0", "SET layer_trails 0", "CAM STOP", "SET life_rate 0"]); f.flush(); s.update({b["name"]: b["id"] for b in f.objects()})
+                    p.load(SC / load); p.batch(["PAUSE", "SET gui 1", "CAM STOP"]); p.flush()
+                    if "scenarios" not in p.ui(): p.ui_click("scenario_button"); p.flush()
+                    way.append((press - .06, *middle("save_scenario_button", "scenarios", -40)))
+                if t >= press and "press" not in done: done["press"] = 1; p.ui_click("save_scenario_button"); p.flush(); f.mark("save button"); way.append((press + .12, *way[-1][1:])); way.append((press + .6, *middle("save_scenario_ok", "save_scenario")))
+                if "press" in done and "save" not in done:
+                    want = min(len(title), int((t - press - .15) / (save - press - .45) * len(title)))
+                    while done.get("typed", 0) < want: letter(title[done.get("typed", 0)]); done["typed"] = done.get("typed", 0) + 1
+                if t >= save and "save" not in done:
+                    done["save"] = 1; p.ui_click("save_scenario_ok"); p.flush(); f.mark("saved"); new = "scenario_" + title.replace(" ", "_"); assert new in p.ui(), p.ui().keys(); way.append((save + .15, *way[-1][1:])); way.append((save + .6, *middle(new, "scenarios", -40)))
+                f.hand = hand(t, way); f.mouse = f.hand; f.down = any(m - .08 < t < m + .05 for m in (click, press, save))
+                if t < click: return updates(4), lambda o: f.at(xy(f.object(7)), drift(t, click, 330, 300), .36, .46)
+                return updates(rate), lambda _: f.at(xy(f.object(s[target])), path(t - click, widths, log=True), ramp(t, click - .4, click + 1.4, .40, stand[0]), stand[1])
+            f.film("shot13", 9, frame, over=over)
+    JOBS["13", version] = take, None
+
+
+saved("F", "Green Earth", widths=((0, 290), (.4, 200), (1.3, 44), (5.7, 35)))
+saved("G", "City world", target="Dune", load="v_14B.json", row="scenario_Desert_star", rate=1.5, widths=((0, 290), (.4, 200), (1.3, 60), (5.7, 48)))
+saved("H", "Wide ring", target="Saturn", load="sol_alive.json", rate=10, widths=((0, 900), (.4, 620), (1.3, 230), (5.7, 185)), stand=(.24, .42))
+
+
 # ----------------------------------------------------------------
 
 def build():
@@ -553,7 +706,7 @@ def build():
 def names(args):
     out = []
     for a in args:
-        m = re.fullmatch(r"(\d+)([ab]?)([A-E]?)", a); found = [k for k in JOBS if f"{k[0]}_{k[1]}" == a or m and k[0].split("_")[0] == m[1] and m[3] in ("", k[1]) and (not m[2] or k[0].endswith("hole" if m[2] == "a" else "supernova"))]
+        m = re.fullmatch(r"(\d+)([ab]?)([A-J]?)", a); found = [k for k in JOBS if f"{k[0]}_{k[1]}" == a or m and k[0].split("_")[0] == m[1] and m[3] in ("", k[1]) and (not m[2] or k[0].endswith("hole" if m[2] == "a" else "supernova"))]
         if not found: raise SystemExit(f"nothing called {a}")
         out += [k for k in found if k not in out]
     return out

@@ -89,7 +89,7 @@ class Studio(Film):
     """A hidden game with a film camera. quick: half the size, to try things out."""
     def __init__(s, quick=False, size=None, **k):
         w, h = size or ((960, 540) if quick else (1920, 1080)); super().__init__(w, h, **k); s.quick = quick; s.pixel = 1 if quick else 1920 / w      # a smaller window is enlarged to 1920x1080
-        s.mouse, s.down = None, False; s.version = None      # A to E: written behind the name of the take (versions.py)
+        s.mouse, s.down = None, False; s.version, s.extra = None, {}      # A to E: written behind the name of the take (versions.py)
 
     def scene(s, path, *a, **k):
         super().scene(path, *a, **k); s.used = [Path(path)]; s.seed = k.get("seed")
@@ -159,7 +159,7 @@ class Studio(Film):
                 a = s.picture()
                 if over is not None: a = over(a, t)
                 enc.write(a)
-                rows.append(dict(t=round(t, 4), ts=ts, updates=k, cam=cam, mouse=s.mouse and [c * s.pixel for c in s.mouse], down=s.down, bodies={i: dict(x=b["x"], y=b["y"], temp=round(b["temp"], 1), mass=b["mass"], level=b.get("life_level")) for i, b in o.items() if b}))
+                rows.append(dict(t=round(t, 4), ts=ts, updates=k, cam=cam, mouse=s.mouse and [c * s.pixel for c in s.mouse], down=s.down, bodies={i: dict(x=b["x"], y=b["y"], temp=round(b["temp"], 1), mass=b["mass"], level=b.get("life_level")) for i, b in o.items() if b}, **s.extra))
         finally:
             if enc: enc.close()
         if dry: return marks
@@ -183,7 +183,7 @@ class Panel(Film):
     def picture(s):
         """The window of the interface alone, enlarged."""
         from PIL import Image
-        p = Path(s.folder.name) / "panel.bmp"; s.cmd(f"SHOT {p.as_posix()}"); u = s.ui()[s.widget]; a = read_bmp(p)
+        p = Path(s.folder.name) / "panel.bmp"; s.cmd(f"SHOT {p.as_posix()}"); s.seen = s.ui(); u = s.seen[s.widget]; a = read_bmp(p)
         a = a[int(u["y"]):math.ceil(u["y"] + u["height"]), int(u["x"]):math.ceil(u["x"] + u["width"]), ::-1]; im = Image.fromarray(np.ascontiguousarray(a))
         return np.asarray(im.resize((round(im.width * s.k), round(im.height * s.k)), Image.Resampling.LANCZOS))[:, :, ::-1]
 
@@ -192,8 +192,19 @@ class Panel(Film):
         s.k = s.scale * film.width / 1920; x, y = (round(c * film.width / 1920) for c in s.corner)
         def over(a, t):
             if film.moved: s.batch(film.moved)
-            p = s.picture(); a = a.copy(); h, w = min(p.shape[0], a.shape[0] - y), min(p.shape[1], a.shape[1] - x); a[y:y + h, x:x + w] = p[:h, :w]; return a
+            p = s.picture(); a = a.copy(); h, w = min(p.shape[0], a.shape[0] - y), min(p.shape[1], a.shape[1] - x); a[y:y + h, x:x + w] = p[:h, :w]
+            if s.widget == "object_info": film.extra = dict(window=s.box(s.widget), rows=s.rows())
+            return a
         return over
+
+    def box(s, *names):
+        """Widgets of the last picture as x, y, width, height in the finished 1920x1080 picture."""
+        v = s.seen[s.widget]; q = [s.seen[n] for n in names]; x, y = min(u["x"] for u in q), min(u["y"] for u in q); X, Y = max(u["x"] + u["width"] for u in q), max(u["y"] + u["height"] for u in q)
+        return [round(c, 1) for c in (s.corner[0] + (x - v["x"]) * s.scale, s.corner[1] + (y - v["y"]) * s.scale, (X - x) * s.scale, (Y - y) * s.scale)]
+
+    def rows(s):
+        """The rows of the info window: name -> box. For the edit, which emphasises some of them."""
+        return {s.seen[k]["text"]: s.box(k, k.replace("label", "value")) for k in s.seen if k.startswith("object_info_label_")}
 
     def place(s, name):
         """Middle of a widget in the finished 1920x1080 picture."""

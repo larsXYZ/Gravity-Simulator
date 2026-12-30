@@ -102,8 +102,8 @@ def parse_picks(text):
     """'1B 2A 10aC 10D' -> {'1': 'B', '2': 'A', '10a': 'D', '10b': 'D'}"""
     picks = {}
     for w in text.split():
-        m = re.fullmatch(r"0*(\d+)([ab]?)([A-E])", w)
-        if not m: raise SystemExit(f"--pick: '{w}' is not a shot and a letter A to E")
+        m = re.fullmatch(r"0*(\d+)([ab]?)([A-J])", w)
+        if not m: raise SystemExit(f"--pick: '{w}' is not a shot and a letter A to J")
         for k in ([m[1] + m[2]] if m[1] != "10" or m[2] else ["10a", "10b"]): picks[k] = m[3]
     return picks
 
@@ -112,7 +112,7 @@ def plan(picks=None):
     """[segment]: beats b0..b1 of the film, take, source keys [(seconds in the segment, source second)], options.
     picks: shot -> version of choices.json (without: best.json, the first cut)."""
     T = {k: Take(*v) for k, v in takes().items()}
-    segs, notes = [], []
+    segs, notes, marked = [], [], {}
     choices = json.loads(CHOICES.read_text(encoding="utf8")) if picks is not None else {}
     if set(picks or ()) - set(choices): raise SystemExit(f"no versions of shot {set(picks) - set(choices)} in choices.json")
 
@@ -120,12 +120,12 @@ def plan(picks=None):
         """The clips of a shot in their order: of the picked version, else these."""
         if shot not in choices: return names
         found = []
-        for e in choices[shot][picks.get(shot, "A")]["clips"]: k = key(e["take"]); T[k] = Take(e["take"], e.get("moments", {})); found.append(k)
+        for e in choices[shot][picks.get(shot, "A")]["clips"]: k = key(e["take"]); k += "/" + picks.get(shot, "A"); T[k] = Take(e["take"], e.get("moments", {})); found.append(k); marked[k] = e.get("emphasis")
         return found
 
     def seg(b0, b1, clip, keys, shot, **o):
         t = T[clip]; length = (frame_of(b1) if b1 else 0) / FPS - frame_of(b0) / FPS
-        segs.append(dict(b0=b0, b1=b1, take=t.stem, keys=keys, shot=shot, dur=t.dur, **o))
+        segs.append(dict(b0=b0, b1=b1, take=t.stem, keys=keys, shot=shot, dur=t.dur, emphasis=marked.get(clip), **o))
 
     def real(b0, b1, clip, start, shot, speed=1.0, **o):
         length = (b1 - b0) * BEAT; t = T[clip]; start = t.marks.get("start", start)      # a version can say itself which part is used
@@ -194,8 +194,9 @@ small = lambda t: (t, SMALL, GREY)
 you = lambda t: [small("You can now"), big(t)]
 HEADERS = [
     (20, 28, [big("Planets"), small("have been reworked")], "bl tl br tr"),
-    (28, 44, [big("Worlds now change"), big("over time")], "bl tl br tr"),
-    (44, 56, you("read the story of every world"), "br* bl* tr br tl"),
+    (28, 36, [big("Worlds now change"), big("over time")], "bl tl br br* bl* tr"),      # one theme: freezing, drying or melting, an impact
+    (36, 44, [big("Worlds now change"), big("over time")], "bl tl br br* bl* tr"),
+    (44, 56, [big("Worlds now change"), big("over time")], "bl tl br br* bl* tr"),
     (56, 64, [big("Life can now start"), big("in many places")], "tl bl tr br"),
     (64, 68, [big("Life takes its colour"), big("from its star")], "bl br tr tl"),
     (68, 74, [big("Life now comes"), big("in different forms")], "bl tl br tr"),
@@ -207,7 +208,8 @@ HEADERS = [
     (112, 120, you("throw whole systems"), "tl bl tr br"),
     (123, 128, you("save your own scenarios"), "tl bl tr br"),
 ]
-HEAD_GROUPS = [(20,), (28,), (44,), (56,), (64,), (68,), (77,), (84,), (103, 106, 109), (112,), (123,)]   # one place each
+HEAD_GROUPS = [(20,), (28, 36, 44), (56,), (64,), (68,), (77,), (84,), (103, 106, 109), (112,), (123,)]   # one place each
+FOLLOWS = {36: 28, 44: 36, 106: 103, 109: 106}      # the same header goes on: it does not leave, unless its place changes
 TITLE = (16, 20)               # beats
 PAD, EDGE_X, EDGE_Y = 24, 120, 70
 
@@ -274,14 +276,15 @@ def small_frames(s, step=.25):
 
 
 def places(segs, pool):
-    """For each header the first of its places where the picture is dark and empty (else the emptiest)."""
+    """For each header the first of its places where the picture is dark and empty (else the emptiest). Headers of a group share one
+    place; if the pictures of the theme at beat 28 leave none free, each of its shots gets its own."""
     frames = dict(zip(range(len(segs)), pool.map(small_frames, segs)))
     result = {}; report = []
-    for group in HEAD_GROUPS:
-        hs = [h for h in HEADERS if h[0] in group]
+
+    def find(hs):
         w = max(size_of(h[2])[0] for h in hs); hh = max(size_of(h[2])[1] for h in hs)
         span = [i for i, s in enumerate(segs) if any(s["b0"] < h[1] and (s["b1"] or 999) > h[0] for h in hs)]
-        if not span: continue                                # only some of the shots are asked for
+        if not span: return None                             # only some of the shots are asked for
         scores = {}
         for where in hs[0][3].split():
             x, y = corner(where, w, hh); pad = 8 if where.endswith("*") else PAD
@@ -295,8 +298,16 @@ def places(segs, pool):
             scores[where] = max(float((f[box] > 20).mean()) for f in pics)
             if scores[where] < .004: break
         where = min(scores, key=lambda k: (round(scores[k], 2), hs[0][3].index(k)))
-        for h in hs: result[h[0]] = where
-        report.append(dict(text=" ".join(l[0] for l in hs[0][2]), beat=group[0], place=where, covered=round(scores[where], 3)))
+        return where, scores[where]
+
+    for group in HEAD_GROUPS:
+        hs = [h for h in HEADERS if h[0] in group]; found = find(hs); parts = [hs]
+        if found and found[1] > .03 and group[0] == 28: parts = [[h] for h in hs]
+        for part in parts:
+            found = find(part)
+            if not found: continue
+            for h in part: result[h[0]] = found[0]
+            report.append(dict(text=" ".join(l[0] for l in part[0][2]), beat=part[0][0], place=found[0], covered=round(found[1], 3)))
     return result, report
 
 
@@ -332,6 +343,28 @@ def arrow(K):
     return im.resize((round(26 * K), round(40 * K)), Image.Resampling.LANCZOS)
 
 
+def emphasise(img, row, e, t, K):
+    """Draws attention to some rows of the info window (see EMPHASIS in versions.py); their places come from the game, picture by picture."""
+    k = smooth(ramp(t, e["beat"] * BEAT, e["beat"] * BEAT + .3)); q = [row["rows"][n] for n in e["rows"] if n in row["rows"]]
+    if k <= 0 or not q: return img
+    S = row["window"][2] / 298      # size of the window compared with the game
+    x0, y0, x1, y1 = min(r[0] for r in q) - 5 * S, min(r[1] for r in q) - 1.5 * S, max(r[0] + r[2] for r in q) + 5 * S, max(r[1] + r[3] for r in q) + 2 * S
+    if e.get("width"): x1 = x0 + e["width"] * S
+    at_ = lambda *c: [round(v * K) for v in c]
+    if e["kind"] == "dim":
+        X, Y, W_, H_ = row["window"]; a, b, c, d = at_(X + 3 * S, Y + 21 * S, X + W_ - 3 * S, Y + H_ - 3 * S); l, u, r, o = at_(x0, y0, x1, y1)
+        part = img[b:d, a:c].astype(np.float32); keep = np.zeros(part.shape[:2], bool); keep[max(0, u - b):o - b, max(0, l - a):r - a] = True
+        faded = part + (228 - part) * .74 * k; faded[keep] = part[keep]; img[b:d, a:c] = (faded + .5).astype(np.uint8); return img
+    im = Image.fromarray(img)
+    if e["kind"] == "frame":
+        g = (1 - k) * 26; line = max(2, round(6 * K)); over = im.copy()
+        ImageDraw.Draw(over).rectangle(at_(x0 - g, y0 - g, x1 + g, y1 + g), outline=GREEN, width=line); return np.asarray(Image.blend(im, over, k)).copy()
+    # lift: the rows as they are, on their way from the window to their card
+    l, u, r, o = at_(x0, y0, x1, y1); X, Y, Z = e["card"]; w, h = (x1 - x0) * (1 + (Z - 1) * k), (y1 - y0) * (1 + (Z - 1) * k)
+    x, y = x0 + (X - x0) * k, y0 + (Y - y0) * k; a, b, c, d = at_(x, y, x + w, y + h); card = im.crop((l, u, r, o)).resize((c - a, d - b), Image.Resampling.LANCZOS)
+    im.paste(card, (a, b)); ImageDraw.Draw(im).rectangle((a - 1, b - 1, c, d), outline=GREEN, width=max(2, round(5 * K * k))); return np.asarray(im).copy()
+
+
 def render(job):
     n, s, f0, f1, where, total, PRE, path = job
     W, H = (1280, 720) if PRE == 720 else (960, 540) if PRE else (1920, 1080); K = W / 1920
@@ -343,21 +376,22 @@ def render(job):
     lays = []
     for b0, b1, lines, _ in HEADERS:
         a, z = frame_of(b0) / FPS, frame_of(b1) / FPS
-        if f0 / FPS < z and f1 / FPS > a:
+        if b0 in where and f0 / FPS < z and f1 / FPS > a:
             # the layer names change without the header leaving
-            hard_in = b0 in (106, 109); hard_out = b0 in (103, 106)
+            hard_in = b0 in FOLLOWS and where.get(FOLLOWS[b0]) == where[b0]; hard_out = any(p == b0 and where.get(n) == where[b0] for n, p in FOLLOWS.items())
             lays.append((header(lines, where[b0], W, H), a, z, hard_in, hard_out))
     ta, tz = frame_of(TITLE[0]) / FPS, frame_of(TITLE[1]) / FPS
     ttl = title(W, H) if (f0 / FPS < tz and f1 / FPS > ta) or s["shot"] == 14 else None
-    rows = json.loads((RAW / f"{s['take']}.frames.json").read_text())["frames"] if s.get("mouse") else None
+    rows = json.loads((RAW / f"{s['take']}.frames.json").read_text())["frames"] if s.get("mouse") or s.get("emphasis") else None
     label = s.get("label") and layer(lambda g: g.text((26 * K, 16 * K), s["label"], font=font(38, K), fill=WHITE + (255,)), W, H, K)      # only in the videos to choose from
-    hand = arrow(K) if rows else None; total_s = total / FPS
+    hand = arrow(K) if rows and s.get("mouse") else None; total_s = total / FPS
     for f in range(f0, f1):
         T = f / FPS; src = source(s, T - start); i = min(round(src * FPS), round(s["dur"] * FPS) - 1)
         img = r.get(i)
-        if rows and rows[i]["mouse"]:
+        if hand and rows[i]["mouse"]:
             im = Image.fromarray(img); im.paste(hand, tuple(round(c * K) - 1 for c in rows[i]["mouse"]), hand); img = np.asarray(im)
         img = img.copy()
+        if s.get("emphasis"): img = emphasise(img, rows[i], s["emphasis"], T - start, K)
         for lay, a, z, hard_in, hard_out in lays:
             if a <= T < z:
                 op = smooth((1 if hard_in else ramp(T, a + .08, a + .33)) * (1 if hard_out else 1 - ramp(T, z - .3, z - .03)))

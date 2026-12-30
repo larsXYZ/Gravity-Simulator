@@ -19,7 +19,7 @@ however long a picture takes (about 0.1 s each, 0.3 with four games at once; all
   below 5, giants from 120), shot 1 hits at 6.6 s and has its lights at 12 s, so it can be used from its first picture; in 5 the icy moon weighs 7.5
   (above 30% of the dry world, else tides tear it first) and both start so that the merged world stays on a round orbit and its sea open; 8 shows the
   neighbour before it lights up; 9 keeps the whole arc in the picture.
-  The fifth round (`versions.py`, five versions of each shot) uses 824d376, now the default: the size of a world depends on what it is made of.
+  The fifth round (`versions.py`, five versions of each shot) uses 824d376, kept in `captures/film_final`, now the default: the size of a world depends on what it is made of.
 - **Which take to use**: `captures/broll15/best.json` (clip, take, length, seconds of useful moments). `takes.py` can run several times at once
   (3 or 4), one clip each; two runs must not film the same clip.
 - **What makes a take**: its file in `scenes/` and `takes.py` (seed, timestep, life rate, camera, mouse, length). Each clip
@@ -51,3 +51,10 @@ Shot 10 is two: `10a` the hole, `10b` the supernova. Takes are called `<clip>_<v
 For another build: `takes.py --measure`, `PLAN`, `takes.py --prepare`, `versions.py --scenes`; the times in the scenes of B to E are measured by
 themselves and kept in `scenes/v_times.json`. A world that stands close to another needs more than 30% of its mass, else tides tear it.
 Without `--pick`, `cut.py` works with `best.json` as before.
+
+Second round, after the user's choice: 3F-J, 4F (info window in the empty space), 6F-H and 15F-H (rows of the info window emphasised), 13F-H (saving a
+scenario): `choices.py --new` makes `new_shot03.mp4` ... and `overview_new.png`. Shots 3, 4 and 5 now share the header "Worlds now change over time",
+which stays in one place when their pictures allow it. The emphasis (`EMPHASIS` in `versions.py`: a green frame, other rows faded, rows lifted out and
+enlarged) is made in the edit only; `cut.py` takes the places of the rows from `rows` in the `.frames.json`, where the take writes them for every picture.
+In 13F-H the title is typed letter by letter in the second hidden game, by messages to its own window.
+9F-J (the framings of 9A-E) are filmed with `captures/film_air`, where the air of a torn world goes first: `TRAILER_GAME=.../captures/film_air`.

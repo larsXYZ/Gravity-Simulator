@@ -127,3 +127,19 @@ To cut a choice: `python trailer/trailer1.5/edit/cut.py --pick "1C 2E 10aB" --na
 - 11: L4 or L5 is close to the edge in some versions.
 - The game used for filming is kept in `captures/film_final` (not in git); `common.py` looks for it in the scratchpad unless `TRAILER_GAME` is set.
 - `captures/broll15/quick` (3.6 GB) holds only small tries and can go once the trailer is done; `raw/` has 18 GB.
+
+## The user's choice (2026-12-30)
+
+Chosen: 1C 2D 6A 7E 8A 10aE 10bE 11A 12A 14D, 4E, 5C. To make or film again:
+- 3: five more versions with the info window in the empty space.
+- 4E: also a version with the info window.
+- 5C becomes part of the theme of 3 and 4: header "Worlds now change over time" instead of "read the story of every world".
+- 6A and 15: info window shown, the rows about life (15: the kind of life) emphasised. Only in the edit, not in the game.
+- 9: the air of a world that is losing mass must go first (change in the game, asked for by the user); then film again.
+- 13: the menu clip stays; the second clip shows the window for saving a scenario being used.
+
+Air first (2026-12-30): in `v15/planets` (`AIR_SHEDDING`); shot 9 is filmed again with `captures/film_air`. `play_planets/` has it too.
+
+New versions filmed (2026-12-30), waiting for the user: 3F-J, 4F, 5C with the new header, 6F-H, 9F-J, 13F-H, 15F-H (`captures/choices/new_shotNN.mp4`,
+`overview_new.png`). Whole cut: `captures/trailer/preview_choice.mp4` = 1C 2D 3F 4F 5C 6H 7E 8A 9G 10aE 10bE 11A 12A 13G 14D 15H.
+Open: the header over 7E lies on the glow of the star (check.py reports it).

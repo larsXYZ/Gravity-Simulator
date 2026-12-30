@@ -5,7 +5,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 RAW = HERE / "captures" / "storyboard15" / "raw"
 # A game that works on its own (exe, dlls, resources) and the tests/sim.py that belongs to it.
-GAME = Path(os.environ.get("TRAILER_GAME", "C:/Users/thehu/AppData/Local/Temp/claude/s/688122020586/scratchpad/film_final"))
+GAME = Path(os.environ.get("TRAILER_GAME", HERE / "captures" / "film_final"))
 os.environ.setdefault("GRAVITY_EXE", str(GAME / "game" / "Gravity-Simulator.exe"))
 sys.path.insert(0, str(GAME / "tests"))
 from sim import Sim, G  # noqa: E402

@@ -20,7 +20,7 @@ Order: planet-port -> clean-up -> trailer -> release.
 [BUILT]       density       Size of a world depends on what it is made of -> density.md
 [BUILT]       info-texts    No texts that contradict their rows -> info-texts.md
 [PAUSED]      crash         Seen twice in hidden test games, not reproduced -> crash-0xC000041D.md
-[IN_PROGRESS] trailer-1.5   Five versions of every shot are ready; waiting for the user to choose -> trailer-1.5.md
+[IN_PROGRESS] trailer-1.5   User has chosen; new versions of 3 4 6 9 13 15 wait for the last choice -> trailer-1.5.md
 [BUILT]       world-texts   Plain texts about worlds, nothing about the real world -> world-texts.md, info-texts.md
 [PLANNED]     release-1.5   Clean-up, review, tests, installers, notes -> release-1.5.md
 

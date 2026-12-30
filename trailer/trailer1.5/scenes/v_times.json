@@ -182,5 +182,55 @@
  },
  "opening.json seed 12509ac3 ee6515b0179a 473d1bb63337": 1,
  "v_1D.json seed ee025df6 5072e99bce06 473d1bb63337": 1,
- "v_1E.json seed 5f1a2f7d c4c78c7549b7 473d1bb63337": 1
+ "v_1E.json seed 5f1a2f7d c4c78c7549b7 473d1bb63337": 1,
+ "v_3H.json ice 3a1406245266 473d1bb63337": {
+  "half": 4820,
+  "shut": 9620
+ },
+ "v_3F.json ice 522febb97353 473d1bb63337": {
+  "half": 4820,
+  "shut": 9620
+ },
+ "v_3G.json ice 191a5bd648e7 473d1bb63337": {
+  "half": 4820,
+  "shut": 9620
+ },
+ "v_3I.json ice 8d96a78c235e 473d1bb63337": {
+  "half": 4820,
+  "shut": 9620
+ },
+ "v_3J.json ice f04f83edd010 473d1bb63337": {
+  "half": 4820,
+  "shut": 9620
+ },
+ "v_9I.json torn 014a72375d7e 13906aee54f1": {
+  "SHEDDING": 591,
+  "BREAKUP": 727,
+  "boils": 527,
+  "glows": 570
+ },
+ "v_9F.json torn 42e3f43781c2 13906aee54f1": {
+  "SHEDDING": 591,
+  "BREAKUP": 727,
+  "boils": 527,
+  "glows": 570
+ },
+ "v_9G.json torn f1b6e52005b0 13906aee54f1": {
+  "SHEDDING": 591,
+  "BREAKUP": 727,
+  "boils": 527,
+  "glows": 570
+ },
+ "v_9H.json torn 0a81d7f35dad 13906aee54f1": {
+  "SHEDDING": 592,
+  "BREAKUP": 727,
+  "boils": 528,
+  "glows": 570
+ },
+ "v_9J.json torn 8ded44170837 13906aee54f1": {
+  "SHEDDING": 592,
+  "BREAKUP": 727,
+  "boils": 527,
+  "glows": 570
+ }
 }
