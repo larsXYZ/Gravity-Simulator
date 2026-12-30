@@ -1,11 +1,12 @@
 * Living planets: Planets are now made of rock, iron, water, gas and more, which decides how big they are and what they become: Earth-like, ocean, desert, ice, lava, gold and many others
 * Worlds change over time: Seas freeze over or boil away, ground melts, air comes and goes, and impacts leave their mark
+* Choose what a new world is made of: Rock, iron, ocean, gold, diamond, ruby and more, in a new list when you place rocky and terrestrial worlds
 * Life in many places: Life can start in the ground, in the ocean, under the ice, on land or in the atmosphere, and spread from there. On land it takes its colour from its star
 * Different forms of life: Life can be based on carbon, methane, sulphur or something more exotic, depending on the world
 * Asteroids: Small bodies are now lumpy and turn. Some carry dormant life that can wake up on the world they hit
 * Improved tidal forces: Objects that come too close to something heavy are stretched, heat up, lose their air and stream dust from both ends before they are torn apart
 * New layers: See the orbit of an object (F12), its Lagrange points (F11), and the Roche limit, where objects are torn apart
-* Scenarios: Save your own scenarios and open them from the new menu, which also comes with Sol, a small version of our solar system
+* Scenarios: Save your own scenarios and open them from the new menu. Four come with the game: Sol, a small version of our solar system, an asteroid that brings life to a desert, a civilization with worlds to settle, and a black hole that tears worlds apart
 * Throw whole systems: Hold Ctrl while dragging with the system tools to give a new system a speed
 * New graphics: Smooth edges, day and night sides, and new looks for black holes, explosions and trails
 * Object Info rework: Reads the state of a world in plain words, from its core to its air and the life on it

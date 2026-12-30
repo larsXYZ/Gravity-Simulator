@@ -26,7 +26,7 @@ Features are closed (user, 2026-12-29: "this is enough features we have now, let
 
 Found while filming:
 - [ ] The land changes colour in one frame when people appear
-- [ ] A torn world or star loses its glow and changes colour in one frame
+- [x] A torn world or star loses its glow and changes colour in one frame
 - [ ] The yellow dot of the common centre has a fixed world size: a large disc close up
 - [ ] A moon that is mostly water looks brown instead of icy
 - [ ] Timesteps below 1 give no core heat (`static_cast<int>(timestep)` in `space.cpp`)
@@ -38,5 +38,21 @@ Found while filming:
 
 Found while filming the five versions:
 - [ ] The dust of a torn blue star is blue, but its glow is orange-brown
-- [ ] With gravity switched off, tides still stretch worlds and pull dust off them
+- [x] With gravity switched off, tides still stretch worlds and pull dust off them
 - [ ] With the HUD hidden, letting go of a system throw at the far left did not register (seen once; maybe the hidden tool list catches the mouse)
+
+## Last additions and fixes (user, 2026-12-30)
+
+- [x] Choose what a new world is made of: a dropdown at the tools N, O and A ("yes")
+- [x] Three more scenarios, four in all: "keep it below 5 and make sure that the scenarios that are made actually are unique and useful"
+- [x] A torn world loses its glow in one frame: "Double check that this is the case and then fix it"
+- [x] No tides with gravity switched off: "Fix it"
+- [x] One press of . or , is one step: "Fix it if it's an easy fix" (it is)
+- Left as they are (user): land colour when people appear, white blobs of belt dust close up, corners of the selection ring, the Moon larger than Mars
+- Trailer and changelog: "Okay"
+- All of it is on `v15/planets` and in `play_planets/` for the user to play. Open idea: a scenario that opens zoomed in, following its main world; the user decides after playing.
+- The trailer keeps its menu with only Sol: "doesnt matter".
+
+Found on the way, not changed:
+- [ ] With gravity off, the predicted path still bends as if there were gravity
+- [ ] With gravity off, the orbit tool still draws the danger rings
