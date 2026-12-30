@@ -1,0 +1,186 @@
+{
+ "opening.json hit 13775c2acf19 a1f994704755": 1902,
+ "opening.json seed 557e3606 13775c2acf19 a1f994704755": 1,
+ "opening.json seed e2087880 13775c2acf19 a1f994704755": 1,
+ "opening.json seed 453ea235 13775c2acf19 a1f994704755": 1,
+ "v_1E.json hit 842f01d61ef0 a1f994704755": 1902,
+ "v_1E.json seed 3ffcab84 842f01d61ef0 a1f994704755": 1,
+ "v_5C.json hit 8cb49d186786 a1f994704755": {
+  "hit": 230,
+  "sea": 50045
+ },
+ "v_5D.json hit 5a5ff23ae4cf a1f994704755": {
+  "hit": 228,
+  "sea": 50403
+ },
+ "v_5B.json hit 521954b16133 a1f994704755": {
+  "hit": 228,
+  "sea": 51173
+ },
+ "v_8B.json seed 2.4 a7331bc172b4 a1f994704755": 1,
+ "v_8C.json seed 2.4 68f5b4cd405b a1f994704755": 1,
+ "v_8D.json seed 2.4 c02699e008e9 a1f994704755": 1,
+ "v_9B.json torn f1b6e52005b0 a1f994704755": {
+  "SHEDDING": 591,
+  "BREAKUP": 717,
+  "boils": 527,
+  "glows": 570
+ },
+ "v_9C.json torn 0a81d7f35dad a1f994704755": {
+  "SHEDDING": 591,
+  "BREAKUP": 716,
+  "boils": 527,
+  "glows": 570
+ },
+ "v_8E.json seed 2.4 0fa52edb5b32 a1f994704755": 1,
+ "v_9D.json torn 014a72375d7e a1f994704755": {
+  "SHEDDING": 591,
+  "BREAKUP": 717,
+  "boils": 527,
+  "glows": 570
+ },
+ "v_9E.json torn 8ded44170837 a1f994704755": {
+  "SHEDDING": 591,
+  "BREAKUP": 717,
+  "boils": 527,
+  "glows": 570
+ },
+ "v_5E.json hit d7564e95584b a1f994704755": {
+  "hit": 228,
+  "sea": 136808
+ },
+ "v_10_hole_B.json torn 111de540c957 a1f994704755": {
+  "BREAKUP": 585
+ },
+ "v_10_hole_C.json torn 0a6af682badd a1f994704755": {
+  "BREAKUP": 347
+ },
+ "v_10_supernova_B.json death 697edb750baa a1f994704755": {
+  "death": 47790
+ },
+ "v_1E.json hit c4c78c7549b7 473d1bb63337": 1902,
+ "v_1D.json hit 5072e99bce06 473d1bb63337": 1902,
+ "opening.json hit ee6515b0179a 473d1bb63337": 1902,
+ "opening.json seed 37e91f01 ee6515b0179a 473d1bb63337": 1,
+ "v_1D.json seed 312086ed 5072e99bce06 473d1bb63337": 1,
+ "v_1E.json seed 39f3a4ff c4c78c7549b7 473d1bb63337": 1,
+ "v_8B.json seed 2.4 418449e195dc 473d1bb63337": 1,
+ "v_5C.json hit 0dbea9fbd773 473d1bb63337": {
+  "hit": 226,
+  "sea": 47151
+ },
+ "v_8C.json seed 2.4 0cbc3e0a9b1f 473d1bb63337": 1,
+ "v_5E.json hit d7564e95584b 473d1bb63337": {
+  "hit": 226,
+  "sea": 126231
+ },
+ "v_8D.json seed 2.4 a947360adc77 473d1bb63337": 1,
+ "v_8E.json seed 2.4 b97b5abdee51 473d1bb63337": 1,
+ "opening.json seed 8c23d263 ee6515b0179a 473d1bb63337": 1,
+ "v_9B.json torn f1b6e52005b0 473d1bb63337": {
+  "SHEDDING": 591,
+  "BREAKUP": 727,
+  "boils": 527,
+  "glows": 570
+ },
+ "v_9C.json torn 0a81d7f35dad 473d1bb63337": {
+  "SHEDDING": 592,
+  "BREAKUP": 727,
+  "boils": 528,
+  "glows": 570
+ },
+ "v_9D.json torn 014a72375d7e 473d1bb63337": {
+  "SHEDDING": 591,
+  "BREAKUP": 727,
+  "boils": 527,
+  "glows": 570
+ },
+ "v_9E.json torn 8ded44170837 473d1bb63337": {
+  "SHEDDING": 592,
+  "BREAKUP": 727,
+  "boils": 527,
+  "glows": 570
+ },
+ "v_10_hole_B.json torn 111de540c957 473d1bb63337": {
+  "BREAKUP": 585
+ },
+ "v_10_hole_C.json torn 0a6af682badd 473d1bb63337": {
+  "BREAKUP": 347
+ },
+ "v_10_hole_D.json torn 77a576c79ad7 473d1bb63337": {
+  "BREAKUP": 585
+ },
+ "v_8D.json seed 2.4 c8a5bf21b2a5 473d1bb63337": 1,
+ "v_10_hole_E.json torn 111de540c957 473d1bb63337": {
+  "BREAKUP": 585
+ },
+ "opening.json seed 2df47ba3 ee6515b0179a 473d1bb63337": 1,
+ "v_10_supernova_B.json death 697edb750baa 473d1bb63337": {
+  "death": 47790
+ },
+ "v_10_supernova_C.json death d259866b69fa 473d1bb63337": {
+  "death": 47790
+ },
+ "v_10_supernova_D.json death f9f03b752ea9 473d1bb63337": {
+  "death": 96620
+ },
+ "v_10_supernova_E.json death a731473a7ad6 473d1bb63337": {
+  "death": 3130
+ },
+ "v_5E.json hit edd0b6fb7d9b 473d1bb63337": {
+  "hit": 226,
+  "sea": 126231
+ },
+ "v_3B.json ice a5fe0cf181f5 473d1bb63337": {
+  "half": 4820,
+  "shut": 9620
+ },
+ "v_3C.json ice 522febb97353 473d1bb63337": {
+  "half": 4820,
+  "shut": 9620
+ },
+ "v_3D.json ice 3a1406245266 473d1bb63337": {
+  "half": 4820,
+  "shut": 9620
+ },
+ "v_3E.json ice 6f03ea6b2bdd 473d1bb63337": {
+  "half": 4820,
+  "shut": 9620
+ },
+ "v_4B.json melt e113d1c0c3e7 473d1bb63337": {
+  "boils": 420,
+  "dry": 630,
+  "brown": 1850,
+  "dead": 3780,
+  "melts": 9270
+ },
+ "v_4C.json melt dbcb00d34f6e 473d1bb63337": {
+  "boils": 420,
+  "dry": 630,
+  "brown": 1850,
+  "dead": 3780,
+  "melts": 9270
+ },
+ "v_5B.json hit 521954b16133 473d1bb63337": {
+  "hit": 226,
+  "sea": 48326
+ },
+ "v_4D.json melt ebb4e7ebb755 473d1bb63337": {
+  "boils": 420,
+  "dry": 630,
+  "brown": 1850,
+  "dead": 3780,
+  "melts": 9270
+ },
+ "v_5D.json hit 718989f22255 473d1bb63337": {
+  "hit": 228,
+  "sea": 47058
+ },
+ "v_3E.json ice 16987e3f78cb 473d1bb63337": {
+  "half": 4820,
+  "shut": 9620
+ },
+ "opening.json seed 12509ac3 ee6515b0179a 473d1bb63337": 1,
+ "v_1D.json seed ee025df6 5072e99bce06 473d1bb63337": 1,
+ "v_1E.json seed 5f1a2f7d c4c78c7549b7 473d1bb63337": 1
+}

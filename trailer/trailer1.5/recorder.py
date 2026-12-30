@@ -11,7 +11,7 @@ from common import *
 
 CAP = HERE / "captures" / "broll15"
 FPS = 60
-CODE = {p.replace(".", "_"): hashlib.sha256((HERE / p).read_bytes()).hexdigest()[:16] for p in ("takes.py", "recorder.py")}      # as they are when the take starts
+CODE = {p.replace(".", "_"): hashlib.sha256((HERE / p).read_bytes()).hexdigest()[:16] for p in ("takes.py", "recorder.py", "versions.py")}      # as they are when the take starts
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -89,7 +89,7 @@ class Studio(Film):
     """A hidden game with a film camera. quick: half the size, to try things out."""
     def __init__(s, quick=False, size=None, **k):
         w, h = size or ((960, 540) if quick else (1920, 1080)); super().__init__(w, h, **k); s.quick = quick; s.pixel = 1 if quick else 1920 / w      # a smaller window is enlarged to 1920x1080
-        s.mouse, s.down = None, False
+        s.mouse, s.down = None, False; s.version = None      # A to E: written behind the name of the take (versions.py)
 
     def scene(s, path, *a, **k):
         super().scene(path, *a, **k); s.used = [Path(path)]; s.seed = k.get("seed")
@@ -133,6 +133,7 @@ class Studio(Film):
         """Records. frame(t, o) is called once per picture with the time and the bodies (id -> OBJECT, None when gone) as they
         are at the last picture (dry: no pictures, only the marks), and returns the timestep for this one (or (timestep, updates); 0 to stand still) and a
         function that gives the camera from the bodies as they are after it. over(picture, t): changes the finished picture."""
+        if s.version: name = f"{name}_{s.version}"
         if s.quick: out = CAP / "quick" / f"{name}.mkv"
         else: out = next(p for n in range(1, 1000) if not (p := CAP / "raw" / f"{name}_take{n}.mkv").exists())      # never over an older one
         s.settings = {k: s.cmd(f"GET {k}") for k in ("seed", "gravity", "heat", "bloom", "fuel_burn", "max_particles", "autobound") + tuple("layer_" + l for l in ("trails", "orbit", "roche", "lagrange", "life"))}
@@ -216,6 +217,7 @@ class Drawing(Film):
             x, y, w = film.cam; s.cmd(f"CAM TO {x:.6f} {y:.6f} {w:.6f} 0")
             for i in (other, s.body): o = s.object(i); s.click(*s.world_to_window(o["x"], o["y"]))
             s.cmd(f"SET layer_{s.layer} 0"); without = s.picture(); s.cmd(f"SET layer_{s.layer} 1"); d = np.clip(s.picture() - without, 0, 255).astype(np.uint8)
+            if s.layer == "orbit": hidden = d[:, :, 2] > 1.2 * d[:, :, 0].astype(np.int16) + 6; d[hidden] = d[hidden][:, 2:3]      # where the trail lies on the line its blue and green are missing (BGR)
             d = np.asarray(Image.fromarray(np.ascontiguousarray(d)).resize((a.shape[1], a.shape[0]), Image.Resampling.LANCZOS)).astype(np.int16)
             return np.clip(a + d, 0, 255).astype(np.uint8)
         return lay

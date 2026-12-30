@@ -15,10 +15,11 @@ however long a picture takes (about 0.1 s each, 0.3 with four games at once; all
   `commit.txt` with its commit) and `<folder>/tests/sim.py` from the same commit. The first takes use ca6ec13, those from the
   reshoot (4, 4b, 5, 9, 11, 13) 9bed4f0, with which shot 1 still came out the same picture for picture;
   the third round (new 1, 5, 6, 8, 15) uses 86c7612, with which all other shots look the same.
-  The fourth round (all shots, for the first cut) uses b6c10a9, now the default in `common.py`. New in it: worlds of the new mass limits (no round world
+  The fourth round (all shots, for the first cut) uses b6c10a9. New in it: worlds of the new mass limits (no round world
   below 5, giants from 120), shot 1 hits at 6.6 s and has its lights at 12 s, so it can be used from its first picture; in 5 the icy moon weighs 7.5
   (above 30% of the dry world, else tides tear it first) and both start so that the merged world stays on a round orbit and its sea open; 8 shows the
   neighbour before it lights up; 9 keeps the whole arc in the picture.
+  The fifth round (`versions.py`, five versions of each shot) uses 824d376, now the default: the size of a world depends on what it is made of.
 - **Which take to use**: `captures/broll15/best.json` (clip, take, length, seconds of useful moments). `takes.py` can run several times at once
   (3 or 4), one clip each; two runs must not film the same clip.
 - **What makes a take**: its file in `scenes/` and `takes.py` (seed, timestep, life rate, camera, mouse, length). Each clip
@@ -37,3 +38,16 @@ however long a picture takes (about 0.1 s each, 0.3 with four games at once; all
   layer less one without it, enlarged and added, so the lines the game draws for the selected body are left out.
 - Two takes with the same files are the same picture for picture (tested with shot 1). With a black hole a few pictures differ by
   up to 6 of 255: the glow around it fades per drawn picture, not per update. The simulation is the same.
+
+## Five versions of each shot, to choose from
+
+    python trailer/trailer1.5/versions.py -j 4 5B 8         films version B of shot 5 and all of shot 8 (four at a time); --list, --quick, --scenes
+    python trailer/trailer1.5/choices.py [5 8]              captures/broll15/choices.json, a video of A to E per shot and overview.png in captures/choices/
+    python trailer/trailer1.5/edit/cut.py --pick "1C 2E 10aE 10bB" --name preview_mine --preview       the cut with these versions, A for the rest
+    python trailer/trailer1.5/edit/check.py --name preview_mine
+
+A is the shot of the first cut, B to E are slightly different with the same moments at the same seconds (what is different: `choices_text.json`).
+Shot 10 is two: `10a` the hole, `10b` the supernova. Takes are called `<clip>_<version>_take<n>`; the newest finished one counts.
+For another build: `takes.py --measure`, `PLAN`, `takes.py --prepare`, `versions.py --scenes`; the times in the scenes of B to E are measured by
+themselves and kept in `scenes/v_times.json`. A world that stands close to another needs more than 30% of its mass, else tides tear it.
+Without `--pick`, `cut.py` works with `best.json` as before.

@@ -7,21 +7,21 @@ from common import *
 DUNE = 34          # the id decides where the seas of a world lie
 
 
-def opening():
+def opening(name="opening", id=DUNE, moon=None, speed=.9, side=147, course=141, radius=None):
     """Shots 1 and 8: a yellow star, five worlds, a belt; the third world is a desert with two small lakes, and without luck: life
     does not start there by itself. A dark asteroid with life in its ground is on its way to it, through the belt."""
     s = Scene()
     c = sun(s)
     s.orbit(c, "Ember", "ROCKY", 14, 380, .62, 740, "rock=60 iron=40 core=1500", ccw=-1, id=1)
     s.orbit(c, "Haze", "TERRESTRIAL", 24, 620, .35, 690, "rock=68 iron=32 co2=300 n2=10 core=2700 isotopes=0.1", ccw=-1, id=2)
-    d = s.orbit(c, "Dune", "TERRESTRIAL", 55, 1960, .97, 284, DESERT.replace("n2=45", "n2=78") + " luck=0.01", ccw=-1, id=DUNE, life_level=0, civ_r=0, civ_g=50, civ_b=0)    # the colour of its people tints the land: hardly any change
-    s.moon(d, "Cairn", "ROCKY", 6, 170, CAIRN, 270, MOON, id=5)    # so far that no ship gets there before the title
+    d = s.orbit(c, "Dune", "TERRESTRIAL", 55, 1960, .97, 284, DESERT.replace("n2=45", "n2=78") + " luck=0.01", ccw=-1, id=id, life_level=0, civ_r=0, civ_g=50, civ_b=0)    # the colour of its people tints the land: hardly any change
+    s.moon(d, "Cairn", "ROCKY", 6, 170, CAIRN if moon is None else moon, 270, MOON, id=5)    # so far that no ship gets there before the title
     g = s.orbit(c, "Goliath", "GASGIANT", 125, 2800, .05, 170, "gas=90 water=4 rock=4 iron=2 h2=199 ch4=1 core=6000 isotopes=0.3", ccw=-1, id=7)
     s.ring(g, 27, 50, 2500, 1.4, 250)
     s.orbit(c, "Mist", "GASGIANT", 60, 3150, .94, 160, "water=60 rock=18 gas=17 iron=5 h2=195 ch4=5 core=4000 isotopes=0.3", ccw=-1, id=8)
     s.ring(c, 1060, 1260, 7000, 4.5, 250, ccw=-1)
-    s.rest(); incoming(s, d, FLIGHT, .9, 147, 141)
-    s.save("opening", timestep=5, life_rate=1, max_particles=20000)
+    s.rest(); miss = incoming(s, d, FLIGHT, speed, side, course, radius or RADIUS)
+    s.save(name, timestep=5, life_rate=1, max_particles=20000); return miss
 
 
 CAIRN = .306       # where the moon starts, so that the asteroid just misses it
@@ -29,7 +29,7 @@ FLIGHT = 1900      # simulated time until the asteroid of shot 1 hits
 SPORE = "rock=57 iron=8 carbon=35 core=200 life_ground=0.8 life_light=5680 luck=0.01"      # a dark asteroid, no ice
 
 
-def incoming(s, target, T, speed, side, course):
+def incoming(s, target, T, speed, side, course, radius):
     """An asteroid that hits the target after the time T with this speed: found by going back from the impact. side: where on the
     target, course: where it comes from (degrees, 0 right, 90 down, both seen from the target)."""
     b = [[q["x"], q["y"], q["xv"], q["yv"], q["mass"]] for q in s.bodies]; dt = .5; k = s.bodies.index(target)
@@ -45,16 +45,16 @@ def incoming(s, target, T, speed, side, course):
             if _ == 0:
                 for q in b: q[0] += q[2] * h; q[1] += q[3] * h
     for _ in range(round(T / dt)): move(dt)
-    q = b[k]; r = RADIUS + .02; a, c = math.radians(side), math.radians(course)
+    q = b[k]; r = radius + .02; a, c = math.radians(side), math.radians(course)
     x, y, u, v = q[0] + r * math.cos(a), q[1] + r * math.sin(a), q[2] - speed * math.cos(c), q[3] - speed * math.sin(c)
     m = next(i for i, q in enumerate(s.bodies) if q["name"] == "Cairn"); miss = []
     for n in range(round(T / dt)):
         miss.append((math.hypot(x - b[m][0], y - b[m][1]), n * dt, (x - b[m][0]) * v - (y - b[m][1]) * u))
         ax, ay = pull(x, y); u -= ax * dt / 2; v -= ay * dt / 2; x -= u * dt; y -= v * dt; move(-dt); ax, ay = pull(x, y); u -= ax * dt / 2; v -= ay * dt / 2
-    s.add("Seed", "ROCKY", .0099, (x, y), (u, v), 240, SPORE, id=9); print("asteroid from", round(x), round(y), "at", round(math.hypot(u, v), 2), "misses the moon by", round(min(miss)[0], 1), "at", min(miss)[1], "before the hit, side", round(min(miss)[2], 1))
+    s.add("Seed", "ROCKY", .0099, (x, y), (u, v), 240, SPORE, id=9); print("asteroid from", round(x), round(y), "at", round(math.hypot(u, v), 2), "misses the moon by", round(min(miss)[0], 1), "at", min(miss)[1], "before the hit, side", round(min(miss)[2], 1)); return min(miss)
 
 
-RADIUS = 7.606     # of Dune: an asteroid this small hits when its middle is at the edge
+RADIUS = 7.699     # of Dune: an asteroid this small hits when its middle is at the edge
 
 
 def sun(s, mass=1750, temp=5680): return s.add("Sun", "STAR", mass, (0, 0), (0, 0), temp, id=0)

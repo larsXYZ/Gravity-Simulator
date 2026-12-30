@@ -21,13 +21,13 @@ xy = lambda o: (o["x"], o["y"])
 
 
 # When things happen in the scenes (simulated time) and the seeds with which they happen at the right moment: python takes.py --measure
-PLAN = {      # game b6c10a9, 1 and 5: with bodies that collide inside each other
+PLAN = {      # game 824d376
     "1": {"seed": 1, "hit": 1902, "fast": 190},
-    "3": {"half": 4820, "shut": 9600},
-    "4": {"boils": 420, "dry": 630, "brown": 1840, "dead": 3770, "melts": 9080},
-    "5": {"hit": 228, "sea": 51173},
+    "3": {"half": 4820, "shut": 9620},
+    "4": {"boils": 420, "dry": 630, "brown": 1850, "dead": 3780, "melts": 9270},
+    "5": {"hit": 226, "sea": 48326},
     "8": {"seed": 1},
-    "9": {"SHEDDING": 591, "BREAKUP": 717, "boils": 527, "glows": 570},
+    "9": {"SHEDDING": 591, "BREAKUP": 727, "boils": 527, "glows": 570},
     "10": {"SHEDDING": 331, "BREAKUP": 585, "death": 47790},
 }
 
@@ -37,16 +37,18 @@ def between(a, b, k): return a["x"] * (1 - k) + b["x"] * k, a["y"] * (1 - k) + b
 
 # ---------------------------------------------------------------- 1: the opening
 
-def opening(f, seed, dry=False):
-    """The camera follows an asteroid with life through the system until it hits the desert; then it stays with the world."""
-    f.scene(SC / "opening.json", 5, 1, seed=seed); f.play(6, 1); H = PLAN["1"]["hit"]; at = 6.7; seen = {}; state = dict(rate=1.0, land=0.0, tribe=None, city=None)
+def opening(f, seed, dry=False, scene="opening.json", world=DUNE, H=None, times=None, widths=None, spot=(.655, .5), lead=(.43, .44), follow=(.7, 3.3), turn=2.2, early=0.0):
+    """The camera follows an asteroid with life through the system until it hits the desert; then it stays with the world.
+    times: (second, time before the hit); widths: of the picture; spot: place of the world; lead: of the asteroid, reached during follow; turn: s before the hit at which the camera starts to go from one to the other, early: s before the hit at which it is there."""
+    f.scene(SC / scene, 5, 1, seed=seed); f.play(6, 1); H = H or PLAN["1"]["hit"]; at = 6.7; seen = {}; state = dict(rate=1.0, land=0.0, tribe=None, city=None)
     a0, sun0 = f.object(9), f.object(0); w0 = 4300; fx0, fy0 = .33 + (a0["x"] - sun0["x"]) / w0, .46 + (a0["y"] - sun0["y"]) / w0 * 16 / 9
     # Fast through the system, slower as the asteroid just misses the moon (189 before the hit), slow motion at the impact, then years in seconds.
-    step = clock([(0, 30), (2.6, H - 950), (3.5, H - 400), (4.0, H - 211), (4.7, H - 165), (5.1, H - 82), (5.8, H - 23), (at, H), (7.4, H + 14), (7.9, H + 45)])
+    step = clock([(0, 30)] + [(t, H - b) for t, b in times or [(2.6, 950), (3.5, 400), (4.0, 211), (4.7, 165), (5.1, 82), (5.8, 23)]] + [(at, H), (7.4, H + 14), (7.9, H + 45)])
+    widths = widths or [(0, w0), (.8, 4000), (1.4, 3300), (2.6, 420), (3.3, 11), (3.8, 7), (4.4, 21), (5.1, 42), (5.8, 45), (at, 41), (9.7, 39.5), (17.7, 34)]
     want = [(8.6, .02), (9.4, .5), (10.4, 1.5), (11.1, 2.15), (11.5, 2.4)]
 
     def frame(t, o):
-        d = o[DUNE]; land = d["life"]["land"]; level = d["life_level"]
+        d = o[world]; land = d["life"]["land"]; level = d["life_level"]
         if o[9]: seen.update(x=o[9]["x"], y=o[9]["y"], xv=o[9]["xv"], yv=o[9]["yv"])
         else: f.mark("impact")
         for n in (4, 5, 6):
@@ -64,16 +66,16 @@ def opening(f, seed, dry=False):
         state["rate"] = rate = min(10.0, max(0.0, rate)); state["land"] = land; f.cmd(f"SET life_rate {rate:.4f}")
         ts = step(t) if t < 7.85 else ramp(t, 7.85, 8.6, step(7.8), PLAN["1"]["fast"])
         if state["city"] is not None: ts = ramp(t, state["city"], state["city"] + .35, ts, 2)
-        w = path(t, [(0, w0), (.8, 4000), (1.4, 3300), (2.6, 420), (3.3, 11), (3.8, 7), (4.4, 21), (5.1, 42), (5.8, 45), (at, 41), (9.7, 39.5), (17.7, 34)], log=True)
-        k, near = ease((t - .7) / 2.6), ease((t - at + 2.2) / 2.2)
-        fx, fy = fx0 * (1 - k) + .43 * k, fy0 * (1 - k) + .44 * k
+        w = path(t, widths, log=True)
+        k, near = ease((t - follow[0]) / (follow[1] - follow[0])), ease((t - at + turn) / (turn - early))
+        fx, fy = fx0 * (1 - k) + lead[0] * k, fy0 * (1 - k) + lead[1] * k
 
         def camera(o):
-            planet = f.at(xy(o[DUNE]), w, .655, .5)
+            planet = f.at(xy(o[world]), w, *spot)
             if near >= 1 or not o[9]: return planet
             seed = f.at(xy(o[9]), w, fx, fy); return seed[0] * (1 - near) + planet[0] * near, seed[1] * (1 - near) + planet[1] * near, w
         return updates(ts), camera
-    return f.film("shot01", 18, frame, [DUNE, 9], dry=dry)
+    return f.film("shot01", 18, frame, [world, 9], dry=dry)
 
 
 def take1(f): opening(f, PLAN["1"]["seed"])
@@ -163,7 +165,7 @@ def take5(f):
     with Panel(**INFO) as p:
         info(p, "strike.json", 44, 2)
         for g in (f, p): until(g, c[0][1])
-        f.film("shot05", 10, lambda t, o: (updates(step(t)), lambda o: f.at(xy(o[44]), path(t, [(0, 70), (3.1, 50), (4.5, 44), (10, 34)], log=True), .70, .52)), [44], over=p.lay(f))
+        f.film("shot05", 10, lambda t, o: (updates(step(t)), lambda o: f.at(xy(o[44]), path(t, [(0, 70), (3.1, 50), (4.5, 44), (10, 34)], log=True), .70, .50)), [44], over=p.lay(f))
 
 
 # ---------------------------------------------------------------- 6-8: life

@@ -116,9 +116,14 @@ alternatives. Give me 5 of each shot." The first cut "looks great" otherwise.
 - To choose: one video per shot with A to E one after the other, letter in the corner, and one overview picture.
 - Rules as before: no static start, golden section, no panels or layers unless they are the subject, no new texts, no changes of the game.
 
-INTERRUPTED (2026-12-30, night, the user restarts the PC). To go on:
-1. `v15/planets`: sizes (705db0c) and texts (0a0c239) joined. Half done: gas-rich bodies keep today's size (pure gas = density 0.5), then the whole suite
-   and the Release build in `build_contact`.
-2. Copy that build to a `film_final` game folder, measure, film versions A to E of every shot (rules above), videos to choose from.
-3. `v15/texts` (worktree impacts): search for the crash 0xC000041D (seen twice with many games at once) and for lost clicks and keys; its last commit may hold unreviewed work.
-4. Refresh play_planets, morning report.
+Done (2026-12-30, build 824d376), waiting for the user's choice. In `trailer/trailer1.5/captures/`: `choices/shot01.mp4` to `shot15.mp4`,
+`choices/overview.png`, `trailer/preview_A.mp4` (all A) and `trailer/preview_mine.mp4` (our picks). Shot 10 is chosen in two parts, 10a (hole) and 10b (supernova).
+Our picks: 1C 2E 3B 4B 5B 6B 7B 8D 9B 10aB 10bC 11D 12E 13E 14D 15C.
+
+To cut a choice: `python trailer/trailer1.5/edit/cut.py --pick "1C 2E 10aB" --name NAME [--preview]` (A for the rest), then `edit/check.py --name NAME`.
+
+- The desert of 1D and 1E has other lakes than the world in 8, 13E and 14B: with those, use 1A, 1B or 1C.
+- 7: only A and E show the stars, with small worlds; 7E fails the header check (header on grey starlight).
+- 11: L4 or L5 is close to the edge in some versions.
+- The game used for filming is kept in `captures/film_final` (not in git); `common.py` looks for it in the scratchpad unless `TRAILER_GAME` is set.
+- `captures/broll15/quick` (3.6 GB) holds only small tries and can go once the trailer is done; `raw/` has 18 GB.

@@ -31,7 +31,12 @@ Found while filming:
 - [ ] A moon that is mostly water looks brown instead of icy
 - [ ] Timesteps below 1 give no core heat (`static_cast<int>(timestep)` in `space.cpp`)
 - [ ] Bodies in a save file without `id` all get the same uninitialised id; a dying star there multiplies its pieces until the game hangs
-- [ ] `test_exploded_world_leaves_all_it_was_made_of` fails about 1 in 3 times when run alone (also before the dormant life change): the click of the Explode tool does nothing. Find out whether the test or the game loses the click
+- [x] `test_exploded_world_leaves_all_it_was_made_of` fails about 1 in 3 times when run alone (also before the dormant life change): real window events reached hidden games (fixed in v15/planets)
 - [ ] A giant turns from beige to red-brown within half a second just before a planet close to it breaks (trailer shot 9)
-- [ ] The info window says "covered by one deep sea" while its ocean row says 75% (trailer shot 6)
-- [ ] Hotkey tests fail now and then, also in older builds: test_every_hotkey_works_with_one_press, test_hotkeys_work_after_using_the_panels, test_typing_does_not_use_hotkeys. Maybe the same cause as the lost click above
+- [x] The info window says "covered by one deep sea" while its ocean row says 75% (trailer shot 6)
+- [x] Hotkey tests fail now and then, also in older builds: test_every_hotkey_works_with_one_press, test_hotkeys_work_after_using_the_panels, test_typing_does_not_use_hotkeys. Same cause, fixed
+
+Found while filming the five versions:
+- [ ] The dust of a torn blue star is blue, but its glow is orange-brown
+- [ ] With gravity switched off, tides still stretch worlds and pull dust off them
+- [ ] With the HUD hidden, letting go of a system throw at the far left did not register (seen once; maybe the hidden tool list catches the mouse)

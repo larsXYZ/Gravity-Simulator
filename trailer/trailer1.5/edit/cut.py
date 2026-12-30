@@ -2,9 +2,11 @@
 
     python trailer/trailer1.5/edit/cut.py --preview    960x540  -> trailer/trailer1.5/captures/trailer/preview.mp4
     python trailer/trailer1.5/edit/cut.py              1920x1080 @ 60 -> .../captures/trailer/trailer_1.5.mp4
-    python trailer/trailer1.5/edit/check.py [--preview]        checks and contact sheet
+    python trailer/trailer1.5/edit/cut.py --pick "1B 2A 10aC" --name preview_mine --preview     with these versions of the shots (all others A)
+    python trailer/trailer1.5/edit/check.py [--preview] [--name preview_mine]        checks and contact sheet
 
 Takes: captures/broll15/best.json names the take of a clip; without an entry the newest finished one is used.
+With --pick the takes come from captures/broll15/choices.json instead (five versions A to E of each shot, see choices.py; 10a hole, 10b supernova).
 Moments (impact, breakup, flash, click ...) are read from the take itself, so a new take only needs this to be run again.
 Places in the song and the film are counted in beats (4 = 1 bar = 2.667 s).
 """
@@ -17,6 +19,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = Path(__file__).resolve().parents[1]; REPO = ROOT.parents[1]
 RAW = ROOT / "captures" / "broll15" / "raw"
 BEST = RAW.parent / "best.json"
+CHOICES = RAW.parent / "choices.json"
 OUT = ROOT / "captures" / "trailer"
 SONG = ROOT / "bensound-cozycoffeehouse.mp3"
 FPS = 60
@@ -95,17 +98,37 @@ class Take:
 
 # ---------------------------------------------------------------- the cut
 
-def plan():
-    """[segment]: beats b0..b1 of the film, take, source keys [(seconds in the segment, source second)], options."""
+def parse_picks(text):
+    """'1B 2A 10aC 10D' -> {'1': 'B', '2': 'A', '10a': 'D', '10b': 'D'}"""
+    picks = {}
+    for w in text.split():
+        m = re.fullmatch(r"0*(\d+)([ab]?)([A-E])", w)
+        if not m: raise SystemExit(f"--pick: '{w}' is not a shot and a letter A to E")
+        for k in ([m[1] + m[2]] if m[1] != "10" or m[2] else ["10a", "10b"]): picks[k] = m[3]
+    return picks
+
+
+def plan(picks=None):
+    """[segment]: beats b0..b1 of the film, take, source keys [(seconds in the segment, source second)], options.
+    picks: shot -> version of choices.json (without: best.json, the first cut)."""
     T = {k: Take(*v) for k, v in takes().items()}
     segs, notes = [], []
+    choices = json.loads(CHOICES.read_text(encoding="utf8")) if picks is not None else {}
+    if set(picks or ()) - set(choices): raise SystemExit(f"no versions of shot {set(picks) - set(choices)} in choices.json")
+
+    def clips(shot, *names):
+        """The clips of a shot in their order: of the picked version, else these."""
+        if shot not in choices: return names
+        found = []
+        for e in choices[shot][picks.get(shot, "A")]["clips"]: k = key(e["take"]); T[k] = Take(e["take"], e.get("moments", {})); found.append(k)
+        return found
 
     def seg(b0, b1, clip, keys, shot, **o):
         t = T[clip]; length = (frame_of(b1) if b1 else 0) / FPS - frame_of(b0) / FPS
         segs.append(dict(b0=b0, b1=b1, take=t.stem, keys=keys, shot=shot, dur=t.dur, **o))
 
     def real(b0, b1, clip, start, shot, speed=1.0, **o):
-        length = (b1 - b0) * BEAT; t = T[clip]
+        length = (b1 - b0) * BEAT; t = T[clip]; start = t.marks.get("start", start)      # a version can say itself which part is used
         s0 = max(0.0, min(start, t.dur - length * speed - .02))
         if t.dur < length * speed + .02: speed = (t.dur - .02) / length; notes.append(f"{t.stem} too short: played at {speed:.2f}x")
         seg(b0, b1, clip, [(0, s0), (length, s0 + length * speed)], shot, **o)
@@ -117,7 +140,7 @@ def plan():
         real(b0, b1, clip, s0, shot, **o)
 
     # 1: the opening. Impact on a beat; the flight before it may run up to 1.2x so that the whole system is seen
-    t = T["1"]; hit = t.moment("impact", 6.7)
+    c, = clips("1", "1"); t = T[c]; hit = t.moment("impact", 6.7)
     bi = min(range(9, 13), key=lambda b: abs(hit - at(b))) if hit < 7.5 else 10
     # stretches of the flight with next to nothing in the picture run three times as fast as the rest
     step = .1; pics = small_frames(dict(take=t.stem, keys=[(0, 0), (hit, hit)]), step); n = int(round(hit / step))
@@ -127,36 +150,36 @@ def plan():
     flight = [(float((c - skip) / speed), float(q)) for c, q in zip(total_w, src) if c > skip]
     end = frame_of(20) / FPS; rest = hit + (end - at(bi))
     if rest > t.dur - .02: notes.append(f"{t.stem} too short for the opening")
-    seg(0, 20, "1", [(0, s0)] + flight + [(end, min(rest, t.dur - .02))], 1)
+    seg(0, 20, c, [(0, s0)] + flight + [(end, min(rest, t.dur - .02))], 1)
     # 2: four worlds, two beats each
-    for i, c in enumerate(("2_ice", "2_lava", "2_gold", "2_giant")): real(20 + 2 * i, 22 + 2 * i, c, 1.5, 2)
+    for i, c in enumerate(clips("2", "2_ice", "2_lava", "2_gold", "2_giant")): real(20 + 2 * i, 22 + 2 * i, c, 1.5, 2)
     # 3, 4: freezing and melting (4 runs a little fast, from the sea to the glow)
-    ice = T["3"].marks.get("all ice", 9.13)                  # ends just after the sea has closed
-    real(28, 36, "3", ice + .2 - 8 * BEAT, 3)
-    real(36, 44, "4", 1.8, 4, speed=1.22)
+    c, = clips("3", "3"); ice = T[c].marks.get("all ice", 9.13)                  # ends just after the sea has closed
+    real(28, 36, c, ice + .2 - 8 * BEAT, 3)
+    c, = clips("4", "4"); real(36, 44, c, 1.8, 4, speed=1.22)
     # 5: impact with the info window
-    on_beat(44, 56, "5", T["5"].moment("impact", 3.07, "hit"), 4, 5)
+    c, = clips("5", "5"); on_beat(44, 56, c, T[c].moment("impact", 3.07, "hit"), 4, 5)
     # 6: life in the ice, the sea, the clouds
-    for b0, b1, c in ((56, 59, "6_ice"), (59, 62, "6_sea"), (62, 64, "6_giant")): real(b0, b1, c, 1.2, 6)
+    for (b0, b1), c in zip(((56, 59), (59, 62), (62, 64)), clips("6", "6_ice", "6_sea", "6_giant")): real(b0, b1, c, 1.2, 6)
     # 7: colours, one beat each
-    for i, c in enumerate(("7_purple", "7_olive", "7_green", "7_red")): real(64 + i, 65 + i, c, 1.5, 7)
+    for i, c in enumerate(clips("7", "7_purple", "7_olive", "7_green", "7_red")): real(64 + i, 65 + i, c, 1.5, 7)
     # 15: forms of life, two beats each
-    for i, c in enumerate(("15_methane", "15_sulphur", "15_gold")): real(68 + 2 * i, 70 + 2 * i, c, 1.2, 15)
+    for i, c in enumerate(clips("15", "15_methane", "15_sulphur", "15_gold")): real(68 + 2 * i, 70 + 2 * i, c, 1.2, 15)
     # 8: colonies; the ship lands on bar 20
-    on_beat(74, 84, "8", T["8"].moment("colony", 6.97), 6, 8)
+    c, = clips("8", "8"); on_beat(74, 84, c, T[c].moment("colony", 6.97), 6, 8)
     # 9: torn apart, on bar 23
-    on_beat(84, 96, "9", T["9"].moment("torn", 7.77, "breakup"), 8, 9)
+    c, = clips("9", "9"); on_beat(84, 96, c, T[c].moment("torn", 7.77, "breakup"), 8, 9)
     # 10: star at the black hole, then the supernova: the burst on bar 25
-    real(96, 99, "10_hole", 3.8, 10)
-    on_beat(99, 103, "10_supernova", T["10_supernova"].moment("death", 2.98, "flash", "supernova", "burst"), 1, 10, flash=1)
+    c, = clips("10a", "10_hole"); real(96, 99, c, 3.8, 10)
+    c, = clips("10b", "10_supernova"); on_beat(99, 103, c, T[c].moment("death", 2.98, "flash", "supernova", "burst"), 1, 10, flash=1)
     # 11: one system, one layer after the other, without a jump in the motion
-    for i, c in enumerate(("11_orbit", "11_roche", "11_lagrange")): real(103 + 3 * i, 106 + 3 * i, c, 1.0 + 3 * i * BEAT, 11)
+    for i, c in enumerate(clips("11", "11_orbit", "11_roche", "11_lagrange")): real(103 + 3 * i, 106 + 3 * i, c, 1.0 + 3 * i * BEAT, 11)
     # 12: the throw: let go on the fourth beat
-    on_beat(112, 120, "12", T["12"].moment("thrown", 2.65), 3, 12, mouse=True)
+    c, = clips("12", "12"); on_beat(112, 120, c, T[c].moment("thrown", 2.65), 3, 12, mouse=True)
     # 13: the menu click on the fourth beat
-    on_beat(120, 128, "13", T["13"].moment("click", 3.3), 3, 13, mouse=True)
+    c, = clips("13", "13"); on_beat(120, 128, c, T[c].moment("click", 3.3), 3, 13, mouse=True)
     # 14: end card
-    t = T["14"]; length = min(END_MAX, t.dur - .02)
+    c, = clips("14", "14"); t = T[c]; length = min(END_MAX, t.dur - .02)
     end_f = round((at(END_BEAT) + length) * FPS)
     segs.append(dict(b0=END_BEAT, b1=None, take=t.stem, keys=[(0, 0), (length, length)], shot=14, dur=t.dur))
     for s in segs: s["f0"] = frame_of(s["b0"]); s["f1"] = end_f if s["b1"] is None else frame_of(s["b1"])
@@ -258,6 +281,7 @@ def places(segs, pool):
         hs = [h for h in HEADERS if h[0] in group]
         w = max(size_of(h[2])[0] for h in hs); hh = max(size_of(h[2])[1] for h in hs)
         span = [i for i, s in enumerate(segs) if any(s["b0"] < h[1] and (s["b1"] or 999) > h[0] for h in hs)]
+        if not span: continue                                # only some of the shots are asked for
         scores = {}
         for where in hs[0][3].split():
             x, y = corner(where, w, hh); pad = 8 if where.endswith("*") else PAD
@@ -310,7 +334,7 @@ def arrow(K):
 
 def render(job):
     n, s, f0, f1, where, total, PRE, path = job
-    W, H = (960, 540) if PRE else (1920, 1080); K = W / 1920
+    W, H = (1280, 720) if PRE == 720 else (960, 540) if PRE else (1920, 1080); K = W / 1920
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
         "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
         "-c:v", "libx264", "-preset", "veryfast" if PRE else "slow", "-crf", "20" if PRE else "15", "-threads", "2" if PRE else "4", str(path)], stdin=subprocess.PIPE)
@@ -326,6 +350,7 @@ def render(job):
     ta, tz = frame_of(TITLE[0]) / FPS, frame_of(TITLE[1]) / FPS
     ttl = title(W, H) if (f0 / FPS < tz and f1 / FPS > ta) or s["shot"] == 14 else None
     rows = json.loads((RAW / f"{s['take']}.frames.json").read_text())["frames"] if s.get("mouse") else None
+    label = s.get("label") and layer(lambda g: g.text((26 * K, 16 * K), s["label"], font=font(38, K), fill=WHITE + (255,)), W, H, K)      # only in the videos to choose from
     hand = arrow(K) if rows else None; total_s = total / FPS
     for f in range(f0, f1):
         T = f / FPS; src = source(s, T - start); i = min(round(src * FPS), round(s["dur"] * FPS) - 1)
@@ -340,6 +365,7 @@ def render(job):
         if ttl:
             if s["shot"] == 14: put(img, ttl, smooth(ramp(T, start + .05, start + .5)))
             else: put(img, ttl, smooth(ramp(T, ta, ta + .15) * (1 - ramp(T, tz - .3, tz - .02))))
+        if label: put(img, label, 1)
         fade = smooth(ramp(T, 0, .5)) * (1 - smooth(ramp(T, total_s - 1.2, total_s - .05)) if s["shot"] == 14 else 1)
         if fade < 1: img = (img * fade + .5).astype(np.uint8)
         enc.stdin.write(img.tobytes())
@@ -362,9 +388,9 @@ def music(end):
     return wav, f"volume={-14 - lufs:.2f}dB,alimiter=limit=0.82:attack=2:release=60:level=false"
 
 
-def main(PRE):
-    t0 = time.time(); OUT.mkdir(parents=True, exist_ok=True); tag = "preview" if PRE else "trailer_1.5"
-    segs, notes, total = plan()
+def main(PRE, picks=None, name=None):
+    t0 = time.time(); OUT.mkdir(parents=True, exist_ok=True); tag = name or ("preview" if PRE else "trailer_1.5")
+    segs, notes, total = plan(picks)
     parts = OUT / f"_parts_{tag}"; parts.mkdir(exist_ok=True)
     with Pool(10 if PRE else 4) as pool:
         where, heads = places(segs, pool); print(f"headers placed, {time.time() - t0:.0f} s", flush=True)
@@ -389,4 +415,5 @@ def main(PRE):
 
 
 if __name__ == "__main__":
-    main("--preview" in sys.argv)
+    option = lambda n: sys.argv[sys.argv.index(n) + 1] if n in sys.argv else None
+    main("--preview" in sys.argv, parse_picks(option("--pick")) if "--pick" in sys.argv else None, option("--name"))

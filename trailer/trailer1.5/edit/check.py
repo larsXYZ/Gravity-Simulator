@@ -6,9 +6,9 @@ import json, re, subprocess, sys
 import cv2, numpy as np, librosa
 from cut import OUT, FPS, BEAT, ZERO, at, frame_of, HEADERS, HEAD_GROUPS, JOINS, LAST_NOTE, END_BEAT, TITLE
 
-tag = "preview" if "--preview" in sys.argv else "trailer_1.5"
+tag = sys.argv[sys.argv.index("--name") + 1] if "--name" in sys.argv else "preview" if "--preview" in sys.argv else "trailer_1.5"
 V = OUT / f"{tag}.mp4"; plan = json.loads((OUT / f"plan_{tag}.json").read_text()); segs = plan["segments"]
-bad = []
+SHEET = f"sheet_{tag}.png" if "--name" in sys.argv else "sheet.png"; bad = []
 
 
 def check(ok, text):
@@ -105,7 +105,7 @@ for s in segs:
         i = min(N - 1, s["f0"] + int(k * (s["f1"] - s["f0"]))); f = fr[i].copy()
         cv2.putText(f, f"{i / FPS:.2f}s b{s['b0']:g} {s['take']}", (4, 12), 0, .36, (0, 220, 255), 1); cv2.rectangle(f, (0, 0), (479, 269), (70, 70, 70), 1); cells.append(f)
 while len(cells) % 6: cells.append(cells[0] * 0)
-cv2.imwrite(str(OUT / "sheet.png"), np.vstack([np.hstack(cells[i:i + 6]) for i in range(0, len(cells), 6)]))
+cv2.imwrite(str(OUT / SHEET), np.vstack([np.hstack(cells[i:i + 6]) for i in range(0, len(cells), 6)]))
 for n in plan["notes"]: print("note ", n)
-print(f"\n{len(bad)} failed; contact sheet {OUT / 'sheet.png'}")
+print(f"\n{len(bad)} failed; contact sheet {OUT / SHEET}")
 sys.exit(1 if bad else 0)
