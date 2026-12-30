@@ -103,3 +103,22 @@ First cut made (2026-12-30): `python trailer/trailer1.5/edit/cut.py [--preview]`
 (`captures/broll15/best.json`). Changed from the table: shot 15 has methane, sulphur and gold, two beats each (ruby looks grey), shot 8 bars 18.5-21,
 hole 2 s, supernova burst on bar 25, the three layers 2 s each.
 User: no text about asteroids carrying life in the opening ("nope").
+
+## Five versions of each shot (user, 2026-12-30, for the night)
+
+User: "prepare a few differtent takes of the shots well use in the trailer, then ill select the best ones ... slight alterations between the
+alternatives. Give me 5 of each shot." The first cut "looks great" otherwise.
+
+- A is the shot of the first cut, filmed again with the newest build (collisions inside, sizes by content). B to E differ slightly: camera
+  (closer, wider, other side, another drift), the world (pattern of its seas, colours, moon), timing, or place of the event. Same idea, same header,
+  same length, moments on the same beats, so every version fits into the cut.
+- Shots with several clips (2, 6, 7, 11, 15): a version is a whole set.
+- To choose: one video per shot with A to E one after the other, letter in the corner, and one overview picture.
+- Rules as before: no static start, golden section, no panels or layers unless they are the subject, no new texts, no changes of the game.
+
+INTERRUPTED (2026-12-30, night, the user restarts the PC). To go on:
+1. `v15/planets`: sizes (705db0c) and texts (0a0c239) joined. Half done: gas-rich bodies keep today's size (pure gas = density 0.5), then the whole suite
+   and the Release build in `build_contact`.
+2. Copy that build to a `film_final` game folder, measure, film versions A to E of every shot (rules above), videos to choose from.
+3. `v15/texts` (worktree impacts): search for the crash 0xC000041D (seen twice with many games at once) and for lost clicks and keys; its last commit may hold unreviewed work.
+4. Refresh play_planets, morning report.

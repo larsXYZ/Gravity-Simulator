@@ -21,11 +21,11 @@ xy = lambda o: (o["x"], o["y"])
 
 
 # When things happen in the scenes (simulated time) and the seeds with which they happen at the right moment: python takes.py --measure
-PLAN = {      # game b6c10a9
+PLAN = {      # game b6c10a9, 1 and 5: with bodies that collide inside each other
     "1": {"seed": 1, "hit": 1902, "fast": 190},
     "3": {"half": 4820, "shut": 9600},
     "4": {"boils": 420, "dry": 630, "brown": 1840, "dead": 3770, "melts": 9080},
-    "5": {"hit": 222, "sea": 47622},
+    "5": {"hit": 228, "sea": 51173},
     "8": {"seed": 1},
     "9": {"SHEDDING": 591, "BREAKUP": 717, "boils": 527, "glows": 570},
     "10": {"SHEDDING": 331, "BREAKUP": 585, "death": 47790},

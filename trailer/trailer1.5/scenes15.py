@@ -45,7 +45,7 @@ def incoming(s, target, T, speed, side, course):
             if _ == 0:
                 for q in b: q[0] += q[2] * h; q[1] += q[3] * h
     for _ in range(round(T / dt)): move(dt)
-    q = b[k]; r = RADIUS + .45; a, c = math.radians(side), math.radians(course)
+    q = b[k]; r = RADIUS + .02; a, c = math.radians(side), math.radians(course)
     x, y, u, v = q[0] + r * math.cos(a), q[1] + r * math.sin(a), q[2] - speed * math.cos(c), q[3] - speed * math.sin(c)
     m = next(i for i, q in enumerate(s.bodies) if q["name"] == "Cairn"); miss = []
     for n in range(round(T / dt)):
@@ -54,7 +54,7 @@ def incoming(s, target, T, speed, side, course):
     s.add("Seed", "ROCKY", .0099, (x, y), (u, v), 240, SPORE, id=9); print("asteroid from", round(x), round(y), "at", round(math.hypot(u, v), 2), "misses the moon by", round(min(miss)[0], 1), "at", min(miss)[1], "before the hit, side", round(min(miss)[2], 1))
 
 
-RADIUS = 7.606     # of Dune
+RADIUS = 7.606     # of Dune: an asteroid this small hits when its middle is at the edge
 
 
 def sun(s, mass=1750, temp=5680): return s.add("Sun", "STAR", mass, (0, 0), (0, 0), temp, id=0)

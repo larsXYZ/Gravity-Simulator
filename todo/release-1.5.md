@@ -34,3 +34,4 @@ Found while filming:
 - [ ] `test_exploded_world_leaves_all_it_was_made_of` fails about 1 in 3 times when run alone (also before the dormant life change): the click of the Explode tool does nothing. Find out whether the test or the game loses the click
 - [ ] A giant turns from beige to red-brown within half a second just before a planet close to it breaks (trailer shot 9)
 - [ ] The info window says "covered by one deep sea" while its ocean row says 75% (trailer shot 6)
+- [ ] Hotkey tests fail now and then, also in older builds: test_every_hotkey_works_with_one_press, test_hotkeys_work_after_using_the_panels, test_typing_does_not_use_hotkeys. Maybe the same cause as the lost click above
