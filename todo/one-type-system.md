@@ -214,4 +214,5 @@ Full test suite with the prototype: all pass but four.
 
 After the last small edit (a body lit by hand shines at once) only the unit, composition, planets and scenarios tests were run again.
 
-STOPPED (2026-12-30, about 17:45): the user turned the PC off. The half-done rule is the wip commit on `v15/types` (worktree `editor`, build folder `build_types`), not tested. To go on: finish the package at the top (rule, white dwarf at 600, bug fixes, tests, suite), refresh play_planets, then the gas cloud trial (pieces of torn bodies start dense and puff up slowly; measure proto-systems; pictures to the user first; ask whether "Gas cloud" goes in the list of objects to place). The user likes brief updates with images.
+BUILT (2026-12-31): points 1 and 2 on `v15/types` (f743d00), whole suite passed, in `play_planets/` for the user to play. Point 3, the trial of gas clouds, on `v15/clouds`.
+For the user: the text of a white dwarf ("left behind by a dying star") is not true for a crushed world.
