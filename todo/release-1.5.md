@@ -54,5 +54,10 @@ Found while filming the five versions:
 - The trailer keeps its menu with only Sol: "doesnt matter".
 
 Found on the way, not changed:
-- [ ] With gravity off, the predicted path still bends as if there were gravity
-- [ ] With gravity off, the orbit tool still draws the danger rings
+- [x] With gravity off, the predicted path still bends as if there were gravity
+- [x] With gravity off, the orbit tool still draws the danger rings
+
+Object Editor, what a world is made of (user, 2026-12-30: "Okay, recipie method sliding from none to much. And you tweakthe weighing so it makes sense"), branch `v15/editor`:
+- [x] List of kinds on top, one slider per ingredient below, from none to much. Only the slider that is dragged moves; the game works out the shares. Curve and weights so that small amounts of water, isotopes and gold can be set
+- [x] Picture of the panel shown to the user
+- Joined into `v15/planets` (48cc48b). Found, waits for the user: the info box of New Object cuts off its second line while dragging.

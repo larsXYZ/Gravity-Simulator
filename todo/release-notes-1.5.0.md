@@ -1,6 +1,6 @@
 * Living planets: Planets are now made of rock, iron, water, gas and more, which decides how big they are and what they become: Earth-like, ocean, desert, ice, lava, gold and many others
 * Worlds change over time: Seas freeze over or boil away, ground melts, air comes and goes, and impacts leave their mark
-* Choose what a new world is made of: Rock, iron, ocean, gold, diamond, ruby and more, in a new list when you place rocky and terrestrial worlds
+* Choose what a new world is made of: Rock, iron, ocean, gold, diamond, ruby and more, in a new list when you place rocky and terrestrial worlds. Mix your own with the sliders in the Object Editor
 * Life in many places: Life can start in the ground, in the ocean, under the ice, on land or in the atmosphere, and spread from there. On land it takes its colour from its star
 * Different forms of life: Life can be based on carbon, methane, sulphur or something more exotic, depending on the world
 * Asteroids: Small bodies are now lumpy and turn. Some carry dormant life that can wake up on the world they hit
