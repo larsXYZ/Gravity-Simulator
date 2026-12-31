@@ -106,3 +106,4 @@ Found by the viewport sketch, reproduced, not changed (ask the user):
 - [x] Edit panel: closed with its X it stays closed. The three small fixes and this are joined in `v15/planets` (737c6cd) and in `play_planets/`
 - [x] The unit check `predictorAgreesAboutCollisions` failed now and then: the test predicted for another size than the body got (its mix is rolled when it is placed). Test corrected, 0 of 200 seeds fail. In the game the preview has the same small gap with "Random"
 - [ ] Waits for the user: closing Object Info while the editor is open, the editor returns with the next object; should that end the editing too?
+- [ ] User: "Yes to both": the proto-system text says "Objects" instead of "Planets"; closing Object Info also ends the editing (in work, `v15/speedbuttons`)
