@@ -152,3 +152,6 @@ Rendered: `captures/trailer/trailer_1.5_final.mp4` (1080p60, 28 MB).
 
 User: "If you have more time before tomorrow you can begin reshooting the trailer, and decide if we need more shots for the new features".
 After clouds on worlds, gas clouds and the fixes are joined and tested: film the chosen versions again with that game (1C 2D 3F 4F 5K 6H 7E 8A 9G 10aE 10bE 11A 12A 13G 14D 15H), same framing and beats. Candidates for new shots: gas clouds merging into a star; choosing and mixing what a world is made of (list and sliders). The first final version (`trailer_1.5_final.mp4`) stays.
+
+Filmed again (2026-12-31, game 519c1e8, `captures/film_15`): `captures/trailer/trailer_1.5_new.mp4`, 104.3 s, `preview_new.mp4`; takes with the suffix 2 (1C2 ...). New: 16C "Gas clouds now grow into giants and stars" after the supernova, 17B "You can now make your own worlds" after the layers; the throw is two beats shorter. Better 17C (list, then sliders) once the click on the list works. Only the header over 7E fails the check (accepted by the user).
+Waits for the user: `trailer_1.5_final.mp4` (approved, 93.6 s, without clouds) or the new one.
