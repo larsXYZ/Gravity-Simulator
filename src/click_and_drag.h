@@ -1,6 +1,7 @@
 #pragma once
 
 #include <SFML/Graphics.hpp>
+#include <cmath>
 
 class ClickAndDragHandler
 {
@@ -78,6 +79,16 @@ public:
 				break;
 			}
 		}
+	}
+
+	// How far a MouseMoved event is from where the view is held, in pixels; 0 for other events or without a drag.
+	float drag_distance(const sf::Event& event) const
+	{
+		if (!is_dragging || event.type != sf::Event::MouseMoved)
+			return 0.f;
+		const float x = static_cast<float>(event.mouseMove.x) - last_mouse_pos_window.x;
+		const float y = static_cast<float>(event.mouseMove.y) - last_mouse_pos_window.y;
+		return std::sqrt(x * x + y * y);
 	}
 
 	void reset()

@@ -35,6 +35,139 @@ void setupBottomRightIconButton(tgui::BitmapButton::Ptr& button, sf::Texture& te
 	button->getRenderer()->setBackgroundColorHover(sf::Color(255, 255, 255, 50));
 	button->setImageScaling(1.0f);
 }
+
+// The timesteps of the speed buttons after pause: slow, play, fast, fastest.
+const float SPEEDS[] = { 2.f, TIMESTEP_VALUE_START, 20.f, MAX_TIMESTEP };
+
+// How far apart two speeds are. Exact, so that 10, as far from play as from fast, stays with play.
+float ratio(float a, float b) { return std::max(a / b, b / a); }
+
+constexpr unsigned FACE_WIDTH = 25, FACE_HEIGHT = 19;
+const sf::Color SPEED_DARK(60, 60, 60);
+
+// The face of a speed button: its colour and its symbol, one to one in pixels. Bars and the
+// upright sides of triangles lie on whole pixels, the slopes are smoothed.
+tgui::Texture speedFace(int button, sf::Color background, sf::Color ink)
+{
+	constexpr float top = 5.f, height = 9.f, middle = top + height / 2;
+	struct Shape { float x, width; bool triangle; };
+	const std::vector<Shape> symbols[] = {
+		{ { 9, 2, false }, { 14, 2, false } },						// pause
+		{ { 7, 2, false }, { 11, 7, true } },						// slow
+		{ { 10, 7, true } },										// play
+		{ { 7, 6, true }, { 13, 6, true } },						// fast
+		{ { 4, 6, true }, { 10, 6, true }, { 16, 6, true } } };	// fastest
+
+	sf::Image face;
+	face.create(FACE_WIDTH, FACE_HEIGHT, background);
+	constexpr int SAMPLES = 8;
+	for (unsigned py = 0; py < FACE_HEIGHT; ++py)
+		for (unsigned px = 0; px < FACE_WIDTH; ++px)
+		{
+			int inside = 0;
+			for (int sy = 0; sy < SAMPLES; ++sy)
+				for (int sx = 0; sx < SAMPLES; ++sx)
+				{
+					const float x = px + (sx + 0.5f) / SAMPLES, y = py + (sy + 0.5f) / SAMPLES;
+					if (y < top || y > top + height)
+						continue;
+					for (const Shape& shape : symbols[button])
+					{
+						const float wide = shape.triangle ? shape.width * (1 - std::abs(y - middle) / (height / 2)) : shape.width;
+						if (x >= shape.x && x < shape.x + wide)
+						{
+							++inside;
+							break;
+						}
+					}
+				}
+			const float share = static_cast<float>(inside) / (SAMPLES * SAMPLES);
+			const auto mix = [share](sf::Uint8 from, sf::Uint8 to) {
+				return static_cast<sf::Uint8>(std::lround(from + (to - from) * share)); };
+			face.setPixel(px, py, sf::Color(mix(background.r, ink.r), mix(background.g, ink.g), mix(background.b, ink.b)));
+		}
+	tgui::Texture texture;
+	texture.loadFromPixelData({ FACE_WIDTH, FACE_HEIGHT }, face.getPixelsPtr());
+	return texture;
+}
+}
+
+void Space::setupSpeedButtons()
+{
+	// The strip is dark and shows between the buttons as thin lines.
+	speedStrip->setSize(SPEED_BUTTONS * (FACE_WIDTH + 1) + 1, FACE_HEIGHT + 2);
+	speedStrip->setPosition("100% - " + tgui::String(SPEED_BUTTONS * (FACE_WIDTH + 1) + 11), 5);
+	speedStrip->getRenderer()->setBackgroundColor(SPEED_DARK);
+	speedStrip->getRenderer()->setBorders(0);
+	speedStrip->getRenderer()->setPadding(0);
+
+	const sf::Color white(244, 244, 244);
+	const char* const names[SPEED_BUTTONS] = { "speed_pause", "speed_slow", "speed_play", "speed_fast", "speed_fastest" };
+	for (int i = 0; i < SPEED_BUTTONS; ++i)
+	{
+		speedFaces[i][static_cast<int>(SpeedFace::Plain)] = speedFace(i, white, SPEED_DARK);
+		speedFaces[i][static_cast<int>(SpeedFace::Chosen)] = speedFace(i, sf::Color(75, 75, 75), sf::Color::White);
+		speedFaces[i][static_cast<int>(SpeedFace::Paused)] = speedFace(i, sf::Color(204, 30, 30), sf::Color::White);
+		speedFaces[i][static_cast<int>(SpeedFace::Back)] = speedFace(i, sf::Color(204, 204, 204), SPEED_DARK);
+
+		speedButtons[i] = tgui::Picture::create(speedFaces[i][static_cast<int>(SpeedFace::Plain)]);
+		speedButtons[i]->setPosition(1 + i * (FACE_WIDTH + 1), 1);
+		speedButtons[i]->onClick([this, i]() {
+			if (i == 0)
+				config.paused = !config.paused;
+			else
+			{
+				config.timestep_slider_value = SPEEDS[i - 1];
+				config.paused = false;
+			}
+			updateSpeedButtons();
+		});
+		speedStrip->add(speedButtons[i], names[i]);
+	}
+}
+
+void Space::updateSpeedButtons()
+{
+	// The speed nearest to the timestep by ratio; none when it stands still.
+	int nearest = 0;
+	const float timestep_set = config.timestep_slider_value;
+	for (int i = 1; i < SPEED_BUTTONS && timestep_set > 0.f; ++i)
+		if (!nearest || ratio(timestep_set, SPEEDS[i - 1]) < ratio(timestep_set, SPEEDS[nearest - 1]))
+			nearest = i;
+
+	for (int i = 0; i < SPEED_BUTTONS; ++i)
+	{
+		const SpeedFace face = i == 0 && config.paused ? SpeedFace::Paused
+			: i != nearest || i == 0 ? SpeedFace::Plain
+			: config.paused ? SpeedFace::Back : SpeedFace::Chosen;
+		const char* const lit[] = { "", "chosen", "paused", "back" };	// for UI LIST
+		const tgui::String name = lit[static_cast<int>(face)];
+		if (speedButtons[i]->hasUserData() && speedButtons[i]->getUserData<tgui::String>() == name)
+			continue;
+		speedButtons[i]->setUserData(name);
+		speedButtons[i]->getRenderer()->setTexture(speedFaces[i][static_cast<int>(face)]);
+	}
+}
+
+void Space::stepSpeed(int direction)
+{
+	const float now = std::min(config.timestep_slider_value, MAX_TIMESTEP);
+	if (direction > 0)
+	{
+		for (const float speed : SPEEDS)
+			if (speed > now)
+			{
+				config.timestep_slider_value = speed;
+				return;
+			}
+	}
+	else
+		for (auto speed = std::rbegin(SPEEDS); speed != std::rend(SPEEDS); ++speed)
+			if (*speed < now)
+			{
+				config.timestep_slider_value = *speed;
+				return;
+			}
 }
 
 void Space::refreshOptionLabels()
@@ -42,7 +175,12 @@ void Space::refreshOptionLabels()
 	{
 		std::stringstream ss;
 		ss << std::fixed << std::setprecision(1) << config.fuel_burn_rate;
-		fuelBurnLabel->setText("Fuel burn: " + ss.str() + "x");
+		fuelBurnLabel->setText("Fusion rate: " + ss.str() + "x");
+	}
+	{
+		std::stringstream ss;
+		ss << std::fixed << std::setprecision(1) << config.life_rate;
+		lifeRateLabel->setText("Life rate: " + ss.str() + "x");
 	}
 	autoBoundSizeLabel->setText("Auto bound size: " + std::to_string(config.autobound_size));
 	{
@@ -87,8 +225,8 @@ void Space::syncConfigToWidgets()
 	lagrangeLayerCheckBox->setChecked(config.layer_lagrange);
 	autoBound->setChecked(config.autobound);
 	autoBoundSizeSlider->setValue(static_cast<float>(config.autobound_size));
-	timeStepSlider->setValue(config.timestep_slider_value);
 	fuelBurnSlider->setValue(static_cast<float>(config.fuel_burn_rate * 10.0));
+	lifeRateSlider->setValue(static_cast<float>(config.life_rate * 10.0));
 	predBodiesSlider->setValue(static_cast<float>(config.predictor_max_bodies));
 	predMassRatioSlider->setValue(static_cast<float>(config.predictor_mass_ratio * 100.0));
 	predCorridorSlider->setValue(static_cast<float>(config.predictor_corridor_factor * 10.0));
@@ -116,11 +254,10 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 		return;
 	}
 
-	if (input::wasKeyDown(sf::Keyboard::Comma) && timeStepSlider->getValue() > timeStepSlider->getMinimum())
-		timeStepSlider->setValue(std::max(timeStepSlider->getValue() - 1, timeStepSlider->getMinimum()));
-
-	if (input::wasKeyDown(sf::Keyboard::Period) && timeStepSlider->getValue() < timeStepSlider->getMaximum())
-		timeStepSlider->setValue(std::min(timeStepSlider->getValue() + 1, timeStepSlider->getMaximum()));
+	// Holding a key sends KeyPressed again and again.
+	const auto pressed = event.type == sf::Event::KeyPressed ? event.key.code : sf::Keyboard::Unknown;
+	if ((pressed == sf::Keyboard::Comma || pressed == sf::Keyboard::Period) && !input::isRepeat())
+		stepSpeed(pressed == sf::Keyboard::Period ? 1 : -1);
 
 	setFunctionGUIFromHotkeys(functions, event);
 
@@ -138,6 +275,9 @@ void Space::hotkeys(sf::Event event, sf::View & view, const sf::RenderWindow& wi
 			}
 			else
 				quitDialog->setVisible(true);
+			break;
+		case sf::Keyboard::F:
+			object_info.toggleFollow();
 			break;
 		case sf::Keyboard::R:
 			full_reset(view, window);
@@ -242,7 +382,7 @@ void Space::updateInfoBox()
 		"\nParticles: " + std::to_string(particles->size()) +
 		"\nZoom: " + zoomStr.str());
 
-	pausedInfo->setVisible(config.paused);
+	updateSpeedButtons();
 	saveScenarioButton->setEnabled(!planets.empty());
 
 	// Event ticker: age events, fade out over ~30s, show newest 3.
@@ -300,12 +440,6 @@ void Space::initSetup()
 	saveStateInfo->setTextSize(12);
 	saveStateInfo->getRenderer()->setTextColor(sf::Color::Red);
 	saveStateInfo->setText("");
-
-	pausedInfo->setSize(70, 18);
-	pausedInfo->setTextSize(12);
-	pausedInfo->getRenderer()->setTextColor(sf::Color::Red);
-	pausedInfo->setText("PAUSED");
-	pausedInfo->setVisible(false);
 
 	for (int i = 0; i < 3; ++i) {
 		auto& lbl = eventLabels[i];
@@ -368,61 +502,45 @@ void Space::initSetup()
 	newPlanetInfo->setPosition(5, tgui::bindBottom(functions) + 2 * UI_SEPERATION_DISTANCE);
 	newPlanetInfo->setTextSize(14);
 
+	objectTypeSelector->addItem(StringConstants::PLANET_ASTEROID);
+	objectTypeSelector->addItem(StringConstants::PLANET_GAS_CLOUD);
 	objectTypeSelector->addItem(StringConstants::PLANET_ROCKY);
 	objectTypeSelector->addItem(StringConstants::PLANET_TERRESTRIAL);
 	objectTypeSelector->addItem(StringConstants::PLANET_GAS_GIANT);
 	objectTypeSelector->addItem(StringConstants::PLANET_BROWN_DWARF);
 	objectTypeSelector->addItem(StringConstants::PLANET_STAR);
-	objectTypeSelector->setSelectedItem(StringConstants::PLANET_ROCKY);
 	objectTypeSelector->setPosition(5, tgui::bindBottom(newPlanetInfo) + UI_SEPERATION_DISTANCE);
 	objectTypeSelector->setSize(140, 20);
 	objectTypeSelector->setVisible(true);
 
-	objectTypeSelector->onItemSelect([this](const tgui::String& item) {
-		if (item == "Rocky") {
-			massSlider->setMinimum(1);
-			massSlider->setMaximum(ROCKYLIMIT - 1);
-		}
-		else if (item == "Terrestrial") {
-			massSlider->setMinimum(ROCKYLIMIT);
-			massSlider->setMaximum(TERRESTRIALLIMIT - 1);
-		}
-		else if (item == "Gas Giant") {
-			massSlider->setMinimum(TERRESTRIALLIMIT);
-			massSlider->setMaximum(BROWNDWARFLIMIT - 1);
-		}
-		else if (item == "Brown Dwarf") {
-			massSlider->setMinimum(BROWNDWARFLIMIT);
-			massSlider->setMaximum(GASGIANTLIMIT - 1);
-		}
-		else if (item == "Star") {
-			massSlider->setMinimum(GASGIANTLIMIT);
-			massSlider->setMaximum(STARLIMIT - 1);
-		}
+	// Each type goes up to the last step before the next one.
+	objectTypeSelector->onItemSelect([this](int type) {
+		constexpr double LIMITS[] = { 0.0, ASTEROID_LIMIT, ROCKYLIMIT, TERRESTRIALLIMIT, BROWNDWARFLIMIT, GASGIANTLIMIT, STARLIMIT };
+		type = std::max(type - 1, std::min(type, 0)); // gas clouds, the second, weigh what asteroids do
+		if (type < 0 || type + 1 >= static_cast<int>(std::size(LIMITS)))
+			return;
+		const double step = LIMITS[type] < 1 ? 0.01 : LIMITS[type] < 10 ? 0.1 : 1.0;
+		massSlider->setStep(static_cast<float>(step));
+		massSlider->setMinimum(static_cast<float>(std::max(LIMITS[type], step)));
+		massSlider->setMaximum(static_cast<float>(LIMITS[type + 1] - step));
 		massSlider->setValue(massSlider->getMinimum());
 	});
+	objectTypeSelector->setSelectedItem(StringConstants::PLANET_ROCKY);
 
+	objectMadeOfSelector->addItem("Random");
+	for (const WorldClass kind : MADE_OF_KINDS)
+		objectMadeOfSelector->addItem(className(kind));
+	objectMadeOfSelector->setSelectedItemByIndex(0);
+	objectMadeOfSelector->setItemsToDisplay(objectMadeOfSelector->getItemCount());
+	objectMadeOfSelector->setPosition(5, tgui::bindBottom(objectTypeSelector) + UI_SEPERATION_DISTANCE);
+	objectMadeOfSelector->setSize(140, 20);
+	objectMadeOfSelector->setVisible(false);
 
 	massSlider->setPosition(5, tgui::bindBottom(objectTypeSelector) + UI_SEPERATION_DISTANCE);
 	massSlider->setSize(140, 10);
-	massSlider->setValue(1);
-	massSlider->setMinimum(1);
-	massSlider->setMaximum(ROCKYLIMIT - 1);
 
 
-	timeStepLabel->setText("Timestep");
-	timeStepLabel->setTextSize(14);
-	timeStepLabel->getRenderer()->setTextColor(sf::Color::White);
-	timeStepLabel->setPosition("100% - 250", 5);
-
-	timeStepSlider->setPosition(tgui::bindRight(timeStepLabel) + 10, 8);
-	timeStepSlider->setSize(160, 10);
-	timeStepSlider->setValue(TIMESTEP_VALUE_START);
-	timeStepSlider->setMinimum(0);
-	timeStepSlider->setMaximum(MAX_TIMESTEP);
-
-	// Keep the PAUSED indicator beside the timestep controls (left of the "Timestep" label).
-	pausedInfo->setPosition(tgui::bindLeft(timeStepLabel) - 80, 5);
+	setupSpeedButtons();
 
 	temperatureUnitSelector->add("K");
 	temperatureUnitSelector->add("°C");
@@ -644,21 +762,38 @@ void Space::initSetup()
 	});
 	optionsMenu->add(fuelBurnSlider);
 
+	lifeRateLabel->setPosition(kLeftX, 202);
+	lifeRateLabel->setTextSize(12);
+	lifeRateLabel->getRenderer()->setTextColor(sf::Color::Black);
+	optionsMenu->add(lifeRateLabel);
+
+	lifeRateSlider->setPosition(kLeftX, 220);
+	lifeRateSlider->setSize(kControlW, 16);
+	lifeRateSlider->setMinimum(0);
+	lifeRateSlider->setMaximum(static_cast<float>(LIFE_RATE_MAX * 10.0));
+	lifeRateSlider->setValue(static_cast<float>(config.life_rate * 10.0));
+	lifeRateSlider->onValueChange([this](float value) {
+		config.life_rate = value / 10.0;
+		refreshOptionLabels();
+		saveOptions();
+	});
+	optionsMenu->add(lifeRateSlider);
+
 	temperatureUnitLabel->setText("Temperature unit:");
-	temperatureUnitLabel->setPosition(kLeftX, 202);
+	temperatureUnitLabel->setPosition(kLeftX, 244);
 	temperatureUnitLabel->setTextSize(12);
 	temperatureUnitLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(temperatureUnitLabel);
 
-	temperatureUnitSelector->setPosition(kLeftX, 220);
+	temperatureUnitSelector->setPosition(kLeftX, 262);
 	optionsMenu->add(temperatureUnitSelector);
 
-	maxParticlesLabel->setPosition(kLeftX, 248);
+	maxParticlesLabel->setPosition(kLeftX, 290);
 	maxParticlesLabel->setTextSize(12);
 	maxParticlesLabel->getRenderer()->setTextColor(sf::Color::Black);
 	optionsMenu->add(maxParticlesLabel);
 
-	maxParticlesSlider->setPosition(kLeftX, 266);
+	maxParticlesSlider->setPosition(kLeftX, 308);
 	maxParticlesSlider->setSize(kControlW, 16);
 	maxParticlesSlider->setMinimum(MAX_PARTICLES_MIN);
 	maxParticlesSlider->setMaximum(MAX_PARTICLES_MAX);
@@ -673,7 +808,7 @@ void Space::initSetup()
 
 	// Opens the Diagnostics log window (the "Show console window" toggle lives
 	// inside that window rather than in the Options menu).
-	diagnosticsButton->setPosition(kLeftX, 296);
+	diagnosticsButton->setPosition(kLeftX, 338);
 	diagnosticsButton->setSize(kControlW, 24);
 	diagnosticsButton->setTextSize(12);
 	diagnosticsButton->onPress([this]() {

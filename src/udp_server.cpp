@@ -285,6 +285,79 @@ static bool parseCameraTiming(std::istringstream& iss, double& seconds, CameraEa
     return !(iss >> token);
 }
 
+// COMPOSE <id> <class name>  or  COMPOSE <id> rock=60 iron=40 [co2=95 n2=5] [core=5500 luck=0.9] [life_ocean=1.5 life_form=carbon]
+// Ingredients are shares and replace the old ones together; so do gases (kPa), and life in all places. Life without a
+// form has the one that suits the world.
+static std::string composeCommand(std::istringstream& iss, Space& space)
+{
+    int id;
+    if (!(iss >> id)) return "ERR invalid args";
+    Planet* body = space.findPlanetPtr(id);
+    if (!body) return "ERR not found";
+    if (body->isCompactRemnant()) return "ERR remnants have no composition";
+
+    std::string text;
+    std::getline(iss >> std::ws, text);
+    PlanetState planet = body->getPlanet();
+    if (const auto named = classFromName(text))
+    {
+        PlanetRules::makeOf(planet, *named);
+        body->remake(planet);
+        return std::string("OK ") + className(body->getWorldClass());
+    }
+
+    Composition parts;
+    std::array<double, PLACES> life{};
+    std::optional<Form> form;
+    bool newBody = false, newAir = false, newLife = false, any = false;
+    std::istringstream words(text);
+    for (std::string word; words >> word; any = true)
+    {
+        const size_t equals = word.find('=');
+        const std::string name = word.substr(0, equals);
+        std::istringstream number(equals == std::string::npos ? "" : word.substr(equals + 1));
+        double amount;
+        if (name == "life_form" && equals != std::string::npos)
+        {
+            const auto found = std::find(PlanetRules::FORM_NAMES.begin(), PlanetRules::FORM_NAMES.end(), word.substr(equals + 1));
+            if (found == PlanetRules::FORM_NAMES.end()) return "ERR unknown form of life " + word;
+            form = static_cast<Form>(found - PlanetRules::FORM_NAMES.begin());
+            continue;
+        }
+        if (!(number >> amount) || !number.eof() || !std::isfinite(amount) || amount < 0.0)
+            return "ERR expected a class name or name=amount, not " + word;
+        const auto indexIn = [&name](const auto& names, const std::string& prefix) {
+            for (size_t i = 0; i < names.size(); ++i)
+                if (prefix + names[i] == name) return static_cast<int>(i);
+            return -1;
+        };
+        if (const int part = indexIn(Composition::PART_NAMES, ""); part >= 0) parts.body[part] = amount, newBody = true;
+        else if (const int gas = indexIn(Composition::AIR_NAMES, ""); gas >= 0) parts.air[gas] = amount, newAir = true;
+        else if (const int place = indexIn(PlanetRules::PLACE_NAMES, "life_"); place >= 0) life[place] = std::min(amount, 3.0), newLife = true;
+        else if (name == "core") planet.core = amount;
+        else if (name == "luck") planet.luck = std::min(amount, 1.0);
+        else if (name == "life_light") planet.light = amount;
+        else return "ERR unknown ingredient " + name;
+    }
+    if (!any) return "ERR nothing given";
+    if (newBody && !parts.known()) return "ERR no ingredients";
+    if (newBody)
+    {
+        parts.normalize();
+        planet.made.body = parts.body;
+    }
+    if (newAir) planet.made.air = parts.air;
+    if (newLife)
+    {
+        planet.life = life;
+        planet.form = PlanetRules::formOf(planet);
+        if (planet.light <= 0.0) planet.light = body->getStarlight();
+    }
+    if (form) planet.form = *form;
+    body->remake(planet);
+    return std::string("OK ") + className(body->getWorldClass());
+}
+
 static std::string handleCameraCommand(std::istringstream& iss, Space& space, const sf::View& view)
 {
     const std::string timingError = "ERR expected [seconds 0..3600] [SMOOTH|LINEAR|IN|OUT]";
@@ -395,7 +468,12 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         // Never in a normal game: nothing may take over the user's session.
         if (!testmode::isEnabled())
             return "ERR only in --test";
-        return cmd == "UI" ? uicontrol::uiCommand(iss, gui, space.config.show_gui) : uicontrol::inputCommand(cmd, iss);
+        {
+            if (cmd != "UI")
+                return uicontrol::inputCommand(cmd, iss);
+            space.updateSpeedButtons(); // an earlier line of this packet may have changed what is lit
+            return uicontrol::uiCommand(iss, gui, space.config.show_gui);
+        }
     }
     else if (cmd == "METRICS")
     {
@@ -432,6 +510,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         Planet p(mass, x, y, xv, yv);
 
         // Optional type override: ADD <x> <y> <xv> <yv> <mass> [TYPE]
+        bool solid = false;
         std::string typeName;
         if (iss >> typeName)
         {
@@ -439,7 +518,14 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
             if (!parseBodyType(typeName, type))
                 return "ERR unknown type";
             p.setType(type);
-            p.updateRadiAndType();
+            solid = type <= TERRESTRIAL && mass >= TERRESTRIALLIMIT;
+            if (solid) // the mass alone would make it a giant or a star: it is made of what such worlds are made of
+            {
+                p.setFuel(0.0);
+                p.setTemp(0.0);
+            }
+            else
+                p.updateRadiAndType();
             // Force-seed remnant temperatures: masses that initially classify as
             // STAR/BROWNDWARF already have a non-zero temperature, which the
             // conditional (<1 K) initialization would leave unchanged.
@@ -457,7 +543,13 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         }
 
         int id = space.addPlanet(std::move(p));
+        if (Planet* added = solid ? space.findPlanetPtr(id) : nullptr)
+            added->remake(added->getPlanet());
         return "OK " + std::to_string(id);
+    }
+    else if (cmd == "COMPOSE")
+    {
+        return composeCommand(iss, space);
     }
     else if (cmd == "REMOVE")
     {
@@ -659,11 +751,13 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         auto& c = space.config;
         if (key == "gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.gravity_enabled = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "heat") { int v; if (!(iss >> v)) return "ERR missing value"; c.heat_enabled = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "clouds" && testmode::isEnabled()) { int v; if (!(iss >> v)) return "ERR missing value"; testmode::showClouds(v != 0); return "OK"; }
         if (key == "bloom") { int v; if (!(iss >> v)) return "ERR missing value"; c.bloom_enabled = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "gui") { int v; if (!(iss >> v)) return "ERR missing value"; c.show_gui = (v != 0); return "OK"; }
         if (key == "system_insight") { int v; if (!(iss >> v)) return "ERR missing value"; c.system_insight = (v != 0); return "OK"; }
         if (key == "autobound") { int v; if (!(iss >> v)) return "ERR missing value"; c.autobound = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "fuel_burn") { double v; if (!(iss >> v)) return "ERR missing value"; c.fuel_burn_rate = std::clamp(v, 0.0, FUEL_BURN_MAX); space.saveOptions(); return "OK"; }
+        if (key == "life_rate") { double v; if (!(iss >> v)) return "ERR missing value"; c.life_rate = std::clamp(v, 0.0, LIFE_RATE_MAX); space.saveOptions(); return "OK"; }
         if (key == "autobound_size") { double v; if (!(iss >> v)) return "ERR missing value"; c.autobound_size = autoboundSize(v); space.saveOptions(); return "OK"; }
         if (key == "layer_gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "layer_temp" || key == "layer_temperature") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_temperature = (v != 0); space.saveOptions(); return "OK"; }
@@ -702,6 +796,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "system_insight") return std::to_string(c.system_insight ? 1 : 0);
         if (key == "autobound") return std::to_string(c.autobound ? 1 : 0);
         if (key == "autobound_size") return std::to_string(c.autobound_size);
+        if (key == "life_rate") { std::ostringstream out; out << c.life_rate; return out.str(); }
         if (key == "fuel_burn") { std::ostringstream out; out << c.fuel_burn_rate; return out.str(); }
         if (key == "layer_gravity") return std::to_string(c.layer_gravity ? 1 : 0);
         if (key == "layer_temp" || key == "layer_temperature") return std::to_string(c.layer_temperature ? 1 : 0);

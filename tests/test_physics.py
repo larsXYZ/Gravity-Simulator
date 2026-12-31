@@ -67,6 +67,48 @@ def test_collision_keeps_mass_and_momentum(sim):
     assert (event["id"], event["other"]) == (b, a), "the lighter body is absorbed"
 
 
+@pytest.mark.parametrize("heavy, light, depth", [(55, 0.01, 0.43), (55, 1, 1), (15, 7.5, 1), (4, 4, 1), (0.01, 0.01, 0.43), (1000, 3, 1)])
+def test_bodies_collide_a_little_inside_each_other(sim, heavy, light, depth):
+    """Not as soon as their circles touch: at a fixed depth, for tiny ones when the middle of one is at the edge of the other."""
+    sim.cmd("SET gravity 0")
+    sim.cmd("SET timestep 1")
+    a = sim.add(0, 0, 0, 0, heavy, "STAR" if heavy == 1000 else "")
+    sim.flush()
+    b = sim.add(sim.object(a)["radius"] + 2 * light ** (1 / 3) + 0.5, 0, -0.02, 0, light)
+    sim.flush()
+    touching = sim.object(a)["radius"] + sim.object(b)["radius"]
+    while not sim.history("COLLISION"):
+        last = separation(sim, a, b)
+        assert last > touching - depth - 0.03, "too deep"
+        sim.step(1)
+    assert last == pytest.approx(touching - depth, abs=0.03)
+    assert len(sim.objects()) == 1
+
+
+@pytest.mark.parametrize("light, speed, timestep", [(1, 0.05, 1), (0.01, 0.05, 1), (1, 2, 10), (0.01, 1, 10)])
+def test_what_only_grazes_collides_too(sim, light, speed, timestep):
+    """Less deep than bodies collide otherwise, and at a high speed."""
+    sim.batch(["SET gravity 0", f"SET timestep {timestep}"])
+    radius = 2 * light ** (1 / 3)
+    for i in range(10):  # each a little further on, so that it does not depend on where an update ends
+        sim.add(0, 100 * i, 0, 0, 55)
+        sim.add(-40 + speed * timestep * i / 10, 100 * i + 7.606 + 0.8 * radius, speed, 0, light)
+    sim.flush()
+    # Those that overlap in no update were never seen to touch: only some of the fast ones.
+    chord = 2 * math.sqrt((7.606 + radius) ** 2 - (7.606 + 0.8 * radius) ** 2)
+    sim.step(int(80 / (speed * timestep)))
+    assert len(sim.history("COLLISION")) >= math.floor(10 * min(1, chord / (speed * timestep)))
+
+
+def test_nothing_circles_inside_the_ground(sim):
+    sim.cmd("SET timestep 1")
+    world = sim.add(0, 0, 0, 0, 55)
+    sim.flush()
+    sim.add_orbiting(world, sim.object(world)["radius"] + 1.5, 1)  # radius 2: half a unit deep
+    sim.step(20)
+    assert [o["id"] for o in sim.objects()] == [world]
+
+
 def test_star_warms_near_planet_more(sim):
     sim.cmd("SET gravity 0")
     sim.add(0, 0, 0, 0, 1000, "STAR")
@@ -84,7 +126,7 @@ def test_no_forces_without_gravity(sim, bodies):
         assert (body["xv"], body["yv"]) == (0, 0.5) and body["y"] == pytest.approx(50, abs=0.01)
 
 
-@pytest.mark.parametrize("timestep", [1, 10, 50])
+@pytest.mark.parametrize("timestep", [1, 10, 50, 75])
 @pytest.mark.parametrize("heavy, distance, light", [(1000, 300, 1), (60, 40, 1)], ids=["planet", "moon"])
 def test_new_circular_orbit_is_round(sim, heavy, distance, light, timestep):
     """Without the first half kick it would be oval by turning * timestep, from the nearest to the farthest point."""
@@ -181,3 +223,20 @@ def test_body_put_into_another_merges(sim):
         sim.add(offset, 0, 0, 0, 3)
         sim.step(1)
         assert [(o["id"], o["mass"]) for o in sim.objects()] == [(star, 1003)]
+
+
+@pytest.mark.parametrize("heavy, kind, light", [(1000, "STAR", 40), (1000, "STAR", 250), (60, "", 10), (2000, "BLACKHOLE", 1000)])
+def test_body_put_into_a_much_heavier_one_does_not_hurl_it_away(sim, heavy, kind, light):
+    """It breaks up in there instead of merging, after a pull from almost no distance."""
+    for timestep in (1, 10, 50):
+        for offset in (0.01, 1):
+            sim.reset(heat=0, timestep=timestep)
+            sim.add(0, 0, 0, 0, heavy, kind)
+            sim.step(1)
+            sim.add(offset, 0, 0, 0, light)
+            sim.step(20)
+            biggest = max(sim.objects(), key=lambda o: o["mass"])
+            assert math.hypot(biggest["xv"], biggest["yv"]) < 0.05, (timestep, offset)
+            after = sim.metrics()
+            assert after["mass"] == pytest.approx(heavy + light)
+            assert math.hypot(after["momentum_x"], after["momentum_y"]) < 0.1

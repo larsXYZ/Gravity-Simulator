@@ -4,6 +4,7 @@
 #include <cmath>
 #include <numeric>
 #include <unordered_set>
+#include "cloud_feeding.h"
 #include "diagnostics_ui.h"
 #include "particles/particle_container.h"
 #include "rng.h"
@@ -26,7 +27,24 @@ struct Separation
 
 	// Times dx and dy: the acceleration towards a body with this G * mass.
 	double pull(double g_mass) const { return g_mass / (dist2 * dist); }
+
+	// The same for bodies with these radii. Inside each other the pull falls to nothing in the middle, as inside
+	// a real body. Else one that breaks up there, instead of merging, would hurl the other away.
+	double pull(double g_mass, double radius_a, double radius_b) const
+	{
+		if (dist >= radius_a + radius_b) return pull(g_mass);
+		const double nearest = std::max(dist, PhysicsUtils::contactDistance(radius_a, radius_b));
+		return g_mass / (nearest * nearest * nearest);
+	}
 };
+
+// Pieces of the same explosion or breakup, and what is left of the star, take no notice of each other at first.
+// Always both or neither: a body pulled by one that does not feel it would be driven away by it. Each knows the
+// other from the start and forgets all at once, so b still ignores a as long as it ignores any.
+bool ignoreEachOther(const Planet& a, const Planet& b)
+{
+	return b.isIgnoringAny() && a.isIgnoring(b.getId());
+}
 }
 
 Space::~Space() = default;
@@ -105,6 +123,7 @@ void Space::update()
 	secondKick();
 	applyContacts(collision_events, roche_events);
 	applyTides();
+	feedClouds();
 
 	const auto gone = std::erase_if(planets, [](const Planet & planet) { return planet.isMarkedForRemoval(); });
 	if (gone > 0 && !planets.empty())
@@ -113,8 +132,7 @@ void Space::update()
 	// Option slider/fuel/predictor config values are kept in sync by the
 	// Options-menu widget callbacks (see initSetup) and persisted on change.
 
-	for (auto & planet : planets)
-		planet.update_planet_sim(timestep, config.heat_enabled, config.fuel_burn_rate);
+	updatePlanets();
 
 	killBurntOutStars();
 	checkChandrasekharLimit();
@@ -124,10 +142,56 @@ void Space::update()
 	applyBounds();
 
 	flushPlanets();
+	updateRareWorlds();
 	total_mass = std::accumulate(planets.begin(), planets.end(), 0.0, [](auto v, const auto & p) {return v + p.getMass(); });
 
 	launchMissiles();
 	updateMissiles();
+}
+
+// Stars burn, and every world lives by its own rules.
+void Space::updatePlanets()
+{
+	updateStarlight();
+	const int n_planets = static_cast<int>(planets.size());
+	#pragma omp parallel for if(n_planets > 50)
+	for (int i = 0; i < n_planets; ++i)
+		planets[i].update_planet_sim(timestep, config.heat_enabled, config.fuel_burn_rate, config.life_rate);
+
+	for (auto& planet : planets)
+	{
+		planet.updatePeople(timestep, config.life_rate); // draws random numbers, so one after the other
+		if (planet.getLife().hasCivilization() && planet.getLife().getId() < 0)
+			planet.life.giveId(next_people_id++);
+	}
+}
+
+// Which star shines on a world changes slowly, so only some worlds are looked at in each update.
+void Space::updateStarlight()
+{
+	constexpr int EVERY = 32;	// updates
+	for (int i = 0; i < static_cast<int>(planets.size()); ++i)
+		if (planets[i].isWorld() && (!planets[i].knowsStarlight() || (i + iteration) % EVERY == 0))
+			findStarlight(planets[i]);
+}
+
+void Space::findStarlight(Planet& planet) const
+{
+	constexpr double LEAST = 5.0;	// K of warmth from it, or it is no more than a light in the sky
+	double most = LEAST * SBconst / tempConstTwo, light = 0.0;
+	for (const auto* bodies : { &planets, &pending_planets })
+		for (const Planet& star : *bodies)
+		{
+			if (star.isWorld() || star.isMarkedForRemoval())
+				continue;
+			const double heat = star.giveThermalEnergy(1) / std::max(planet.getDist(star), 1.0);
+			if (heat > most)
+			{
+				most = heat;
+				light = star.getTemp();
+			}
+		}
+	planet.setStarlight(light);
 }
 
 // Prepare Hot Data and Accelerations
@@ -152,6 +216,7 @@ void Space::prepareHotPlanets()
 		hot_planets[i].thermalEnergyOutput = (config.heat_enabled && planets[i].emitsHeat()) ? planets[i].giveThermalEnergy(1) : 0.0;
 		hot_planets[i].strongestAttractorMag = 0;
 		hot_planets[i].strongestAttractorId = -1;
+		hot_planets[i].strongestAttractorIdx = -1;
 		hot_planets[i].mass_cbrt = static_cast<float>(std::cbrt(hot_planets[i].mass));
 		hot_planets[i].accumulatedHeat = 0;
 		
@@ -176,18 +241,17 @@ void Space::findAccelerations()
 	{
 		if (planets[i].isMarkedForRemoval()) continue;
 
-		const bool has_ignores = !planets[i].ignore_ids.empty();
 		double ax = 0.0;
 		double ay = 0.0;
 		for (int j = 0; j < n_planets; ++j)
 		{
 			if (i == j || planets[j].isMarkedForRemoval()) continue;
-			if (has_ignores && planets[i].isIgnoring(hot_planets[j].id)) continue;
+			if (ignoreEachOther(planets[i], planets[j])) continue;
 
 			// Bodies that already touch merge in this update. Their pull, huge when one is put into
 			// the middle of the other, would throw them apart first.
 			const Separation to(hot_planets[i], hot_planets[j]);
-			if (to.dist < hot_planets[i].radius + hot_planets[j].radius) continue;
+			if (to.dist < PhysicsUtils::contactDistance(hot_planets[i].radius, hot_planets[j].radius)) continue;
 
 			const double factor = to.pull(hot_planets[j].g_mass);
 			ax += factor * to.dx;
@@ -245,6 +309,7 @@ void Space::computeForcesAndContacts(std::vector<CollisionEvent>& collision_even
 			double ay = 0.0;
 			double max_force = 0.0;
 			int max_id = -1;
+			int max_idx = -1;
 			double total_heat = 0.0;
 
 			const double mi = hot_planets[i].mass;
@@ -252,8 +317,8 @@ void Space::computeForcesAndContacts(std::vector<CollisionEvent>& collision_even
 			const double ri2 = hot_planets[i].radius_sq;
 			const int id_i = hot_planets[i].id;
 			const bool can_disintegrate_i = planets[i].canDisintegrate(curr_time);
-			const bool has_ignores_i = !planets[i].ignore_ids.empty();
-			const bool feels_tides_i = !planets[i].isCompactRemnant();
+			const bool has_ignores_i = planets[i].isIgnoringAny();	// most have none: saves a call for each pair
+			const bool feels_tides_i = config.gravity_enabled && !planets[i].isCompactRemnant();
 			const double looseness_i = ri / hot_planets[i].mass_cbrt;
 			TidalPull tides;
 
@@ -261,9 +326,7 @@ void Space::computeForcesAndContacts(std::vector<CollisionEvent>& collision_even
 			{
 				if (i == static_cast<int>(j) || planets[j].isMarkedForRemoval()) continue;
 
-				if (has_ignores_i) {
-					if (planets[i].isIgnoring(hot_planets[j].id)) continue;
-				}
+				if (has_ignores_i && ignoreEachOther(planets[i], planets[j])) continue;
 
 				const Separation to(hot_planets[i], hot_planets[j]);
 				const double dist = to.dist;
@@ -272,7 +335,7 @@ void Space::computeForcesAndContacts(std::vector<CollisionEvent>& collision_even
 				// Gravity
 				if (config.gravity_enabled) {
 					const double g_mj = hot_planets[j].g_mass;
-					const double factor = to.pull(g_mj);
+					const double factor = to.pull(g_mj, ri, hot_planets[j].radius);
 					ax += factor * to.dx;
 					ay += factor * to.dy;
 
@@ -280,6 +343,7 @@ void Space::computeForcesAndContacts(std::vector<CollisionEvent>& collision_even
 					if (force_mag > max_force) {
 						max_force = force_mag;
 						max_id = hot_planets[j].id;
+						max_idx = static_cast<int>(j);
 					}
 				}
 
@@ -311,7 +375,7 @@ void Space::computeForcesAndContacts(std::vector<CollisionEvent>& collision_even
 				}
 
 				// Collision
-				if (dist < rad_dist)
+				if (dist < rad_dist && PhysicsUtils::collide(to.dx, to.dy, planets[j].getVelocity() - planets[i].getVelocity(), ri, hot_planets[j].radius, timestep))
 				{
 					// Compact remnants always absorb less dense objects
 					auto compactness = [](BodyType t) {
@@ -336,6 +400,7 @@ void Space::computeForcesAndContacts(std::vector<CollisionEvent>& collision_even
 			accelerations[i].y = static_cast<float>(ay);
 			hot_planets[i].strongestAttractorMag = max_force;
 			hot_planets[i].strongestAttractorId = max_id;
+			hot_planets[i].strongestAttractorIdx = max_idx;
 			hot_planets[i].accumulatedHeat = total_heat;
 			tidal_pulls[i] = tides;
 		}
@@ -367,10 +432,12 @@ void Space::secondKick()
 		planets[i].setStrongestAttractorIdRef(hot_planets[i].strongestAttractorId);
 		
 		if (config.heat_enabled) {
+			planets[i].setWarmth(hot_planets[i].accumulatedHeat / (SBconst * hot_planets[i].radius_sq));
 			planets[i].absorbHeat(hot_planets[i].accumulatedHeat * timestep, static_cast<int>(timestep));
 		}
 
-		if (planets[i].disintegrationGraceTimeOver(curr_time))
+		// What is left of a star goes on ignoring each piece until the piece no longer ignores it (ignoreEachOther).
+		if (planets[i].disintegrationGraceTimeOver(curr_time) && !planets[i].isCompactRemnant())
 			planets[i].clearIgnores();
 	}
 }
@@ -455,6 +522,47 @@ void Space::applyTides()
 	}
 }
 
+// Gas clouds become part of the body that pulls hardest on them (CloudFeeding): of worlds, giants, stars, remnants
+// and heavier clouds, not of asteroids. No collision: nothing is seen or told of it. One after the other, so that
+// the result does not depend on the number of threads.
+void Space::feedClouds()
+{
+	for (size_t i = 0; i < planets.size(); ++i)
+	{
+		Planet& cloud = planets[i];
+		const int j = hot_planets[i].strongestAttractorIdx; // -1 without gravity
+		if (j < 0 || cloud.isMarkedForRemoval() || !cloud.isCloud())
+			continue;
+		Planet& body = planets[j];
+		if (body.isMarkedForRemoval())
+			continue;
+		// Of two equal clouds the first one grows.
+		const bool heavier = body.getMass() > cloud.getMass() || (body.getMass() == cloud.getMass() && j < static_cast<int>(i));
+		if (body.isCloud() ? !heavier : body.getMass() < ASTEROID_LIMIT && !body.isCompactRemnant())
+			continue;
+
+		const double left = CloudFeeding::massLeft(cloud.getMass(), cloud.getDist(body) / body.getRadius(), timestep);
+		if (left >= cloud.getMass())
+			continue;
+		Planet part = cloud.splitEvenly(cloud.getMass() - left);
+
+		// The next step starts with the pulls of this update. That of the two on each other has to fit their new
+		// masses, or momentum is lost.
+		const Separation to(hot_planets[i], hot_planets[j]);
+		const double change = to.pull(G * part.getMass(), hot_planets[i].radius, hot_planets[j].radius);
+		const sf::Vector2f pull(static_cast<float>(change * to.dx), static_cast<float>(change * to.dy));
+		cloud.setAcceleration(cloud.getAcceleration() + pull);
+		body.setAcceleration(body.getAcceleration() + pull);
+
+		const double heat = part.thermalEnergy(); // all of it goes along; a collision passes on only a part
+		part.setThermalEnergy(0.0);
+		part.becomeAbsorbedBy(body);
+		body.increaseThermalEnergy(heat);
+		if (left <= 0.0)
+			cloud.markForRemoval();
+	}
+}
+
 // Dust flows out of the two tips of the stretched victim, most of it towards the heavy
 // body, and narrows into a stream; gravity does the rest. It starts inside the body and
 // with its temperature, so that no seam shows.
@@ -487,6 +595,47 @@ void Space::addStream(const Planet& victim, const Planet& heavy, double lost_par
 		const double lifespan = uniform_random(DUST_LIFESPAN_MIN, DUST_LIFESPAN_MAX);
 		if (i < count)
 			addParticle(victim.getPosition() + offset, velocity, 2, lifespan, temp, inner_heat);
+	}
+}
+
+// What an impact throws up: a fan away from the surface, more for a harder hit. Slow pieces fall back, the
+// fastest escape. It moves along with the world. place: of the fallen body, impact: its velocity, both compared
+// with the world before they became one. Has its own random numbers, so that it changes nothing for the bodies.
+void Space::addEjecta(const Planet& fallen, const Planet& world, sf::Vector2f place, sf::Vector2f impact)
+{
+	const simrng::StreamScope random(simrng::Stream::Ejecta);
+	const double impact_speed = std::hypot(impact.x, impact.y);
+	const double energy = 0.5 * fallen.getMass() * impact_speed * impact_speed;
+	const size_t count = makeDustRoom(static_cast<size_t>(std::min(EJECTA_DUST * energy, EJECTA_DUST_MAX)), STREAM_DUST_SHARE);
+
+	const double radius = world.getRadius();
+	const double escape_speed = std::sqrt(2.0 * G * world.getMass() / radius);
+	const double top_speed = std::min(0.6 * (escape_speed + impact_speed), 2.0 * escape_speed);
+	const double middle = std::atan2(place.y, place.x);
+	const double half_width = std::asin(std::min(fallen.getImpactRadius() / radius, 1.0));
+	const double grazing = impact_speed > 0.0 ? (place.x * impact.y - place.y * impact.x) / (std::hypot(place.x, place.y) * impact_speed) : 0.0; // -1 to 1, 0 is straight down
+	const double size = std::clamp(0.3 * fallen.getImpactRadius(), 0.3, 1.4);
+	const sf::Vector2f contact = world.getPosition() + static_cast<float>(radius / std::hypot(place.x, place.y)) * place;
+	addExplosion(contact, 4.0 * fallen.getImpactRadius(), world.getVelocity(), std::max(EJECTA_FLASH_TIME, static_cast<int>(std::sqrt(world.getMass()))));
+	const double icy = fallen.getTemp() < 273.0 ? fallen.getComposition().body[Composition::WATER] : 0.0;
+
+	for (size_t i = 0; i < count; ++i)
+	{
+		const double side = uniform_random(-0.5, 0.5) + uniform_random(-0.5, 0.5); // -1 to 1, most in the middle
+		const double at = middle + side * half_width;
+		const double towards = at + side * std::max(EJECTA_FAN - half_width, 0.0) + 0.4 * grazing;
+		const double speed = top_speed * uniform_random(0.05, 1.0) * (1.0 - 0.35 * side * side);
+		const sf::Vector2f up(static_cast<float>(std::cos(at)), static_cast<float>(std::sin(at)));
+		const sf::Vector2f velocity(static_cast<float>(speed * std::cos(towards)), static_cast<float>(speed * std::sin(towards)));
+		// As if it left at some moment during this step, for an even flow with large steps.
+		const auto offset = static_cast<float>(radius + size) * up + static_cast<float>(uniform_random(0.0, timestep)) * velocity;
+		// Hottest in the middle of the fan, darker to its edges, where the ice is.
+		const double edge = std::abs(side);
+		const bool ice = uniform_random(0.0, 1.0) < icy * edge;
+		const double temp = ice ? fallen.getTemp() : std::max(fallen.getTemp(), EJECTA_TEMP * uniform_random(0.6, 1.0) * std::pow(1.0 - edge, 1.5));
+		const double coarse = uniform_random(0.0, 1.0); // few are large
+		particles->add_particle(world.getPosition() + offset, world.getVelocity() + velocity, size * (0.4 + 0.6 * coarse * coarse * coarse) * (ice ? 0.5 : 1.0),
+			curr_time + 0.25 * uniform_random(DUST_LIFESPAN_MIN, DUST_LIFESPAN_MAX), temp, ice, curr_time);
 	}
 }
 
@@ -542,23 +691,38 @@ void Space::absorbCollidedPlanets(const std::vector<CollisionEvent>& collision_e
 
 			const auto collision_pos = pA.getPosition();
 			const auto collision_vel = pA.getVelocity();
-			const auto collision_radius = static_cast<float>(pA.getRadius());
+			const auto collision_radius = static_cast<float>(pA.getImpactRadius());
 			const auto collision_temp = pA.getTemp();
+			const auto between = collision_pos - pB.getPosition();
+			const auto place = std::hypot(between.x, between.y) > 0.001f ? between : sf::Vector2f(0.0f, -1.0f); // one on top of the other
+			const auto impact = collision_vel - pB.getVelocity();
+			const bool throws_up = pB.isWorld(); // stars and remnants swallow it
+
+			// The smaller ball of rock that stands in for a cloud touches further in; 0 for all other bodies.
+			const float shift = std::min(static_cast<float>(pA.getRadius() - pA.getImpactRadius()), std::hypot(place.x, place.y));
+			const auto hit_pos = collision_pos - (shift / std::hypot(place.x, place.y)) * place;
 
 			recordEvent("COLLISION", pA, pB.getId());
-			pA.becomeAbsorbedBy(pB);
+			if (pA.becomeAbsorbedBy(pB))
+			{
+				recordEvent("LIFE_BROUGHT", pB, pA.getId());
+				if (!pB.isPiece() && pB.getMass() >= ASTEROID_LIMIT) // the pieces of a broken world fall on each other all the time
+					life_brought[pB.getId()] = pA.getMass() < ASTEROID_LIMIT ? "An asteroid brought life to " + pB.getName()
+						: "Life came to " + pB.getName() + " with " + pA.getName();
+			}
 
-			addExplosion(collision_pos,
-						4 * collision_radius,
-						sf::Vector2f(collision_vel.x * 0.5f, collision_vel.y * 0.5f),
-						static_cast<int>(sqrt(pB.getMass())));
+			if (!throws_up)
+				addExplosion(hit_pos,
+							4 * collision_radius,
+							sf::Vector2f(collision_vel.x * 0.5f, collision_vel.y * 0.5f),
+							static_cast<int>(sqrt(pB.getMass())));
 
 			const size_t n_particles_to_add = static_cast<size_t>(20 * collision_radius * std::sqrt(collision_radius));
 			const size_t n_dust_particles = makeDustRoom(n_particles_to_add);
 
 			for (size_t k = 0; k < n_particles_to_add; k++)
 			{
-				const auto scatter_pos = collision_pos + random_vector(collision_radius);
+				const auto scatter_pos = hit_pos + random_vector(collision_radius);
 				sf::Vector2f rnd_vel = random_vector(30.0);
 				rnd_vel *= static_cast<float>(CREATEDUSTSPEEDMULT);
 				const auto scatter_vel = collision_vel + rnd_vel;
@@ -567,14 +731,25 @@ void Space::absorbCollidedPlanets(const std::vector<CollisionEvent>& collision_e
 				double p_temp = collision_temp;
 				if (uniform_random(0, 100) < 15) p_temp *= 2.5;
 
-				if (k < n_dust_particles)
+				const auto from_world = scatter_pos - pB.getPosition();
+				const bool inside = throws_up && std::hypot(from_world.x, from_world.y) < pB.getRadius();
+				if (k < n_dust_particles && !inside)
 					addParticle(scatter_pos, scatter_vel, 2, lifespan, p_temp);
 			}
+			if (throws_up)
+				addEjecta(pA, pB, place, impact);
 		}
 	}
 }
 
 // LIFE EVENT TICKER (poll level transitions)
+// A new line in the ticker, the newest first. A click on it opens this body, -1 for none.
+void Space::announce(const std::string& text, sf::Color color, int id)
+{
+	life_events.insert(life_events.begin(), LifeEvent{ text, color, 0, id });
+	if (life_events.size() > 12) life_events.pop_back();
+}
+
 void Space::updateLifeEvents()
 {
 	const sf::Color cGreen(120, 255, 140), cCiv(120, 220, 255), cRed(255, 110, 110), cAmber(255, 200, 110);
@@ -589,42 +764,48 @@ void Space::updateLifeEvents()
 		const int prev = snapIt == life_snapshots.end() ? 0 : snapIt->second.level;
 		const std::string pname = planet.getName();
 		const std::string civ = planet.getLife().getCivName();
-		const int maxEver = snapIt == life_snapshots.end() ? 0 : snapIt->second.maxLevel;
-		if (cur != prev)
+		int maxEver = snapIt == life_snapshots.end() ? 0 : snapIt->second.maxLevel;
+		if (cur < INTELLIGENT_TRIBAL)
+			maxEver = std::min(maxEver, static_cast<int>(MULTICELL_COMPLEX)); // the next people will be news
+		const auto brought = life_brought.find(pid);
+		// Also when a world shrinks to an asteroid: its life is dormant, not dead
+		const bool silent = (planet.isPiece() || planet.getMass() < ASTEROID_LIMIT) && std::max(cur, prev) < INTELLIGENT_TRIBAL && brought == life_brought.end();
+		if (cur != prev && !silent)
 		{
 			auto emit = [&](const std::string& text, sf::Color col, bool force = false) {
 				auto cd = life_event_cooldown.find(pid);
 				if (!force && cd != life_event_cooldown.end() && curr_time - cd->second < 1000.0) return;
 				life_event_cooldown[pid] = curr_time;
-				life_events.insert(life_events.begin(), LifeEvent{ text, col, 0, pid });
-				if (life_events.size() > 12) life_events.pop_back();
+				announce(text, col, pid);
 			};
 			if (cur > prev)
 			{
 				// Only announce new all-time records: a planet recovering
 				// after dying out shouldn't repeat "First life" etc.
-				if (cur > maxEver) switch (cur) {
+				if (brought != life_brought.end()) emit(brought->second, cGreen, true);
+				else if (cur > maxEver) switch (cur) {
 				case 1: emit("First life on " + pname, cGreen); break;
 				case 2: emit("Multicellular life on " + pname, cGreen); break;
 				case 3: emit("Complex ecosystems on " + pname, cGreen); break;
 				case 4: emit("The " + civ + " emerge on " + pname, cCiv); break;
-				case 5: emit(civ + " unifies " + pname, cCiv); break;
-				case 6: emit(civ + " reaches the stars from " + pname, cCiv); break;
-				case 7: emit("Colony of " + civ + " founded on " + pname, cCiv, true); break;
+				case 5: emit("The " + civ + " unify " + pname, cCiv); break;
+				case 6: emit("The " + civ + " reach the stars from " + pname, cCiv); break;
+				case 7: emit("Colony of the " + civ + " founded on " + pname, cCiv, true); break;
 				default: break;
 				}
 			}
 			else
 			{
 				if (cur == 0)
-					emit(prev >= 4 ? "Extinction — " + civ + " falls silent on " + pname : "Life dies out on " + pname,
+					emit(prev >= 4 ? "Extinction — the " + snapIt->second.civName + " fall silent on " + pname : "Life dies out on " + pname,
 						prev >= 4 ? cRed : cAmber, prev >= 4);
 				else if (prev >= 4 && cur < 4)
-					emit(civ + " collapses on " + pname, cRed);
+					emit("The " + snapIt->second.civName + " collapse on " + pname, cRed);
 			}
 		}
 		life_snapshots[pid] = LifeSnapshot{ cur, std::max(maxEver, cur), pname, civ };
 	}
+	life_brought.clear();
 	std::vector<int> vanished;
 	for (const auto& kv : life_snapshots)
 		if (!seen.count(kv.first)) vanished.push_back(kv.first);
@@ -637,14 +818,31 @@ void Space::updateLifeEvents()
 			if (cd == life_event_cooldown.end() || curr_time - cd->second >= 1000.0)
 			{
 				life_event_cooldown[pid] = curr_time;
-				life_events.insert(life_events.begin(),
-					LifeEvent{ snap.civName + " lost with " + snap.planetName, cRed, 0, -1 });
-				if (life_events.size() > 12) life_events.pop_back();
+				announce("The " + snap.civName + " are lost with " + snap.planetName, cRed, -1);
 			}
 		}
 		life_snapshots.erase(pid);
 		life_event_cooldown.erase(pid);
 	}
+}
+
+void Space::updateRareWorlds()
+{
+	std::map<int, RareWorld> now;
+	for (const Planet& planet : planets)
+		if (isSuperRare(planet.getWorldClass()))
+			now[planet.getId()] = { planet.getWorldClass(), planet.getMass() };
+
+	const auto record = [this](const char* kind, int id, const RareWorld& world) {
+		addSimEvent({ iteration, curr_time, kind, id, className(world.worldClass), world.mass, -1 });
+	};
+	for (const auto& [id, world] : rare_worlds)
+		if (!now.contains(id))
+			record("RARE_LOST", id, world);
+	for (const auto& [id, world] : now)
+		if (!rare_worlds.contains(id))
+			record("RARE_WORLD", id, world);
+	rare_worlds = std::move(now);
 }
 
 void Space::applyBounds()
@@ -894,6 +1092,19 @@ sf::Vector2f Space::random_vector(double magn)
 		static_cast<float>(cos(angle) * magnitude),
 		static_cast<float>(sin(angle) * magnitude)
 	};
+}
+
+double Space::placeTemperature(sf::Vector2f pos, int exceptId) const
+{
+	double energy = 0;
+	for (const auto* bodies : { &planets, &pending_planets })
+		for (const Planet& planet : *bodies)
+			if (planet.emitsHeat() && planet.getId() != exceptId)
+			{
+				const sf::Vector2f way = planet.getPosition() - pos;
+				energy += planet.giveThermalEnergy(1) / std::max(std::hypot(way.x, way.y), 1.0f);
+			}
+	return energy * tempConstTwo / SBconst;
 }
 
 double Space::thermalEnergyAtPosition(sf::Vector2f pos)

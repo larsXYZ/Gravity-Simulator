@@ -26,10 +26,12 @@ namespace input
 	// events, or wasKeyDown, which tells how it was when the event being handled happened.
 	bool isKeyDown(sf::Keyboard::Key key);
 	bool wasKeyDown(sf::Keyboard::Key key);
+	// The event being handled is a key that is held, sent again by Windows.
+	bool isRepeat();
 	// Relative to the window.
 	sf::Vector2i mousePosition(const sf::Window& window);
 
-	// The next event of the window, then those of the virtual mouse and keyboard.
+	// The next event of the window, or only those of the virtual mouse and keyboard when they are used.
 	bool pollEvent(sf::Window& window, sf::Event& event);
 
 	// A virtual mouse and keyboard replace the real ones, for scripts driving a

@@ -36,12 +36,57 @@ namespace
 		}
 		return out + "\"";
 	}
+
+	// {"rock":0.65,...}
+	template <size_t N>
+	std::string named(const std::array<const char*, N>& names, const std::array<double, N>& values)
+	{
+		std::string out = "{";
+		for (size_t i = 0; i < N; ++i)
+			out += (i ? ",\"" : "\"") + std::string(names[i]) + "\":" + num(values[i]);
+		return out + "}";
+	}
+
+	// All that the rules of planets know and work out, for worlds only.
+	std::string planetText(const Planet& p)
+	{
+		if (!p.isWorld())
+			return "";
+		static const char* forms[] = { "none", "open", "vapour", "frozen" };
+		const PlanetState planet = p.getPlanet();
+		const auto words = PlanetRules::describe(planet);
+		const auto shown = PlanetRules::shownSea(planet);
+		const auto sea = shown.sea >= 0 ? PlanetRules::seaState(planet, shown.sea) : PlanetRules::SeaState{};
+		std::ostringstream out;
+		out << ",\"atmosphere\":" << num(p.getCurrentAtmosphere())
+			<< ",\"air\":" << named(Composition::AIR_NAMES, planet.made.air)
+			<< ",\"greenhouse\":" << num(p.getGreenhouse())
+			<< ",\"warmth\":" << num(p.getWarmth()) << ",\"starlight\":" << num(p.getStarlight())
+			<< ",\"surface_text\":" << quoted(words.surface) << ",\"ocean_text\":" << quoted(words.ocean)
+			<< ",\"core_text\":" << quoted(words.core)
+			<< ",\"sea\":{\"kind\":\"" << (shown.sea >= 0 ? PlanetRules::SEA_NAMES[shown.sea] : "none")
+			<< "\",\"form\":\"" << forms[static_cast<int>(shown.form)] << "\",\"cover\":" << num(sea.cover)
+			<< ",\"open\":" << num(sea.open) << ",\"frozen\":" << num(sea.frozen) << ",\"vapour\":" << num(sea.vapour) << "}"
+			<< ",\"clouds\":" << num(p.getClouds().cover)
+			<< ",\"sea_floor\":" << num(p.getSeaFloor())
+			<< ",\"core\":" << num(planet.core) << ",\"field\":" << num(PlanetRules::fieldOf(planet))
+			<< ",\"volcanoes\":" << num(PlanetRules::volcanoes(planet))
+			<< ",\"life\":" << named(PlanetRules::PLACE_NAMES, planet.life)
+			<< ",\"life_limits\":" << named(PlanetRules::PLACE_NAMES, PlanetRules::lifeLimits(planet, p.getStarWarmth()))
+			<< ",\"life_form\":\"" << PlanetRules::FORM_NAMES[planet.form] << "\""
+			<< ",\"life_light\":" << num(planet.light) << ",\"luck\":" << num(planet.luck);
+		return out.str();
+	}
 }
 
 void Space::recordEvent(const char* kind, const Planet& body, int otherId)
 {
-	sim_events.push_back({ iteration, curr_time, kind, body.getId(),
-		typeName(body.getType()), body.getMass(), otherId });
+	addSimEvent({ iteration, curr_time, kind, body.getId(), typeName(body.getType()), body.getMass(), otherId });
+}
+
+void Space::addSimEvent(const SimEvent& event)
+{
+	sim_events.push_back(event);
 	if (sim_events.size() > MAX_SIM_EVENTS)
 		sim_events.pop_front();
 }
@@ -50,6 +95,8 @@ std::string Space::metricsJson() const
 {
 	double mass = 0, px = 0, py = 0, mx = 0, my = 0, angular = 0, kinetic = 0, potential = 0;
 	int invalid = 0;
+	double remnants = 0;
+	std::array<double, Composition::PARTS> ingredients{};
 	for (size_t i = 0; i < planets.size(); ++i)
 	{
 		const Planet& p = planets[i];
@@ -62,6 +109,10 @@ std::string Space::metricsJson() const
 			continue;
 		}
 		mass += m;
+		for (size_t part = 0; part < ingredients.size(); ++part)
+			ingredients[part] += m * p.getComposition().body[part];
+		if (!p.getComposition().known())
+			remnants += m;
 		mx += m * x;
 		my += m * y;
 		px += m * vx;
@@ -80,8 +131,10 @@ std::string Space::metricsJson() const
 	std::ostringstream out;
 	out << "{\"iteration\":" << iteration << ",\"time\":" << num(curr_time)
 		<< ",\"bodies\":" << planets.size() << ",\"particles\":" << particles->size()
+		<< ",\"effects\":" << explosions.size() + starshine_fades.size() + torn_body_fades.size()
 		<< ",\"colony_ships\":" << colony_ships.size()
 		<< ",\"mass\":" << num(mass)
+		<< ",\"ingredients\":" << named(Composition::PART_NAMES, ingredients) << ",\"remnants\":" << num(remnants)
 		<< ",\"center_x\":" << num(mass > 0 ? mx / mass : 0) << ",\"center_y\":" << num(mass > 0 ? my / mass : 0)
 		<< ",\"momentum_x\":" << num(px) << ",\"momentum_y\":" << num(py)
 		<< ",\"angular_momentum\":" << num(angular)
@@ -104,11 +157,15 @@ std::string Space::objectJson(const Planet& p) const
 		<< ",\"mass\":" << num(p.getMass()) << ",\"radius\":" << num(p.getRadius())
 		<< ",\"temp\":" << num(p.getTemp())
 		<< ",\"fuel\":" << num(p.getFuel()) << ",\"age\":" << num(p.getAge())
-		<< ",\"atmosphere\":" << num(p.getCurrentAtmosphere())
+		<< ",\"class\":" << quoted(className(p.getWorldClass())) << ",\"class_text\":" << quoted(shownText(p.getWorldClass(), p.getMass()))
+		<< ",\"super_rare\":" << (isSuperRare(p.getWorldClass()) ? "true" : "false")
+		<< ",\"made_of\":" << named(Composition::PART_NAMES, p.getComposition().body)
+		<< planetText(p)
 		<< ",\"attractor\":" << p.getStrongestAttractorId()
 		<< ",\"life_level\":" << static_cast<int>(p.getLife().getTypeEnum())
 		<< ",\"biomass\":" << num(p.getLife().getBmass())
 		<< ",\"supported_biomass\":" << num(p.getSupportedBiomass())
+		<< ",\"civ_id\":" << p.getLife().getId()
 		<< ",\"civ_name\":" << quoted(p.getLife().getCivName()) << "}";
 	return out.str();
 }

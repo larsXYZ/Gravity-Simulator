@@ -88,23 +88,13 @@ std::string CelestialBody::getDisplayName() const noexcept
 {
 	switch (planetType)
 	{
-	case ROCKY:
-		if (getMass() < ROCKYLIMIT * 0.4) return "Asteroid";
-		return "Dwarf planet";
-	case TERRESTRIAL:
-		if (getMass() > (ROCKYLIMIT + TERRESTRIALLIMIT) / 2.0) return "Super-Earth";
-		return "Earth-like";
-	case GASGIANT:
-		if (getMass() > TERRESTRIALLIMIT + (BROWNDWARFLIMIT - TERRESTRIALLIMIT) * 0.66) return "Super-Jupiter";
-		if (getMass() > TERRESTRIALLIMIT + (BROWNDWARFLIMIT - TERRESTRIALLIMIT) * 0.33) return "Jupiter-like";
-		return "Neptune-like";
 	case BROWNDWARF:
 		return "Brown dwarf";
 	case STAR:
 		if (fuelFraction() < GIANT_PHASE_BEGIN)
 		{
-			if (getMass() > (GASGIANTLIMIT + STARLIMIT) / 2.0) return "Red supergiant";
-			return "Red giant";
+			if (getMass() > (GASGIANTLIMIT + STARLIMIT) / 2.0) return "Supergiant";
+			return "Giant star";
 		}
 		return getStarSpectralName(getMass());
 	case WHITEDWARF:
@@ -116,62 +106,47 @@ std::string CelestialBody::getDisplayName() const noexcept
 	case BLACKHOLE:
 		if (getMass() > STARLIMIT * 2.5) return "Supermassive black hole";
 		return "Black hole";
-	default:
-		return "Unknown";
+	default:	// a world: its kind is told by shownName
+		return getTypeString(planetType);
 	}
 }
 
 std::string CelestialBody::getObjectDescription() const
 {
-	// Keep in sync with getDisplayName() so every classified variant has a short
-	// educational blurb. Plain ASCII only to stay encoding-safe.
+	// One plain sentence for every name of getDisplayName() that is not a world (those: shownText). Plain ASCII.
 	const std::string displayName = getDisplayName();
 
-	if (displayName == "Asteroid")
-		return "A small airless rocky body left over from system formation.";
-	if (displayName == "Dwarf planet")
-		return "A round rocky body too small to clear its orbital neighborhood.";
-	if (displayName == "Earth-like")
-		return "A rocky world with oceans and an atmosphere, a prime candidate for life.";
-	if (displayName == "Super-Earth")
-		return "A rocky world heavier than Earth, often with a thicker atmosphere.";
-	if (displayName == "Neptune-like")
-		return "A cold ice giant with a deep atmosphere and no solid surface.";
-	if (displayName == "Jupiter-like")
-		return "A gas giant of hydrogen and helium with a thick atmosphere.";
-	if (displayName == "Super-Jupiter")
-		return "A massive gas giant near the threshold where fusion could begin.";
 	if (displayName == "Brown dwarf")
-		return "A failed star, too light for hydrogen fusion, glowing from leftover heat.";
+		return "A failed star that glows until its little fuel is gone.";
 	if (displayName == "Red dwarf")
-		return "A cool, low-mass star; the most common and longest-lived kind.";
+		return "A small, cool star that burns its fuel slowly.";
 	if (displayName == "Orange dwarf")
 		return "A stable, medium-cool star with a long and steady life.";
 	if (displayName == "Yellow dwarf")
-		return "A Sun-like star steadily fusing hydrogen in its core.";
+		return "A warm star that shines steadily.";
 	if (displayName == "White star")
-		return "A hot, bright main-sequence star more massive than the Sun.";
+		return "A hot, bright and heavy star.";
 	if (displayName == "Blue giant")
 		return "A massive hot star that burns fuel fast and dies young.";
 	if (displayName == "Blue supergiant")
-		return "A rare, extremely massive star, so bright that it uses up its fuel in a few million years.";
-	if (displayName == "Red giant")
-		return "A swollen, cooling star that expands as its core fuel runs low.";
-	if (displayName == "Red supergiant")
-		return "An enormous dying star destined to explode as a supernova.";
+		return "An enormous star, so bright that its fuel does not last long.";
+	if (displayName == "Giant star")
+		return "An old star that swells as its fuel runs low.";
+	if (displayName == "Supergiant")
+		return "An enormous old star near its end.";
 	if (displayName == "White dwarf")
-		return "The dense cooling core left behind by a dying star.";
+		return "A dense, hot ball of crushed matter that slowly cools.";
 	if (displayName == "Pulsar")
-		return "A rapidly spinning compact star sweeping lighthouse-like beams across space.";
+		return "A small, dense star that spins and sweeps two beams through space.";
 	if (displayName == "Magnetar")
 		return "A compact star with an extraordinarily powerful magnetic field.";
 	if (displayName == "Neutron star")
 		return "The ultra-dense collapsed core of a massive star.";
 	if (displayName == "Supermassive black hole")
-		return "A giant gravitational sink anchoring the center of a galaxy, where not even light escapes.";
+		return "An enormous black hole. Not even light escapes it.";
 	if (displayName == "Black hole")
 		return "A region so dense that not even light can escape its gravity.";
-	return "Its nature has not been classified yet.";
+	return "";
 }
 
 const std::string& CelestialBody::getName() const noexcept
@@ -182,7 +157,6 @@ const std::string& CelestialBody::getName() const noexcept
 void CelestialBody::giveID(int i) noexcept
 {
 	id = i;
-	life.giveId(i);
 }
 
 bool CelestialBody::emitsHeat() const noexcept
@@ -240,36 +214,28 @@ void CelestialBody::setType(BodyType t) noexcept
 	updateRadius();
 }
 
-std::string CelestialBody::getFlavorTextLife() const
+std::string CelestialBody::getFlavorTextLife(const std::string& where) const
 {
 	std::string baseText = "";
 	if (life.getTypeEnum() >= 4 && !life.getCivName().empty())
 	{
 		baseText = "The " + life.getCivName() + ".\n";
 		if (!life.getDesc().empty())
-			baseText += life.getDesc() + ". ";
+			baseText += life.getDesc() + " " + where + ". ";
 	}
 
 	switch (static_cast<int>(life.getTypeEnum()))
 	{
-	case 0:
-		return "Lifeless planet. Either the conditions for life are not met or life has yet to evolve.";
-	case 1:
-		return "Organisms that consist of one cell. The first form of life. Often lives in fluids in, on, or under the surface.";
-	case 2:
-		return "Aggregate from either cell division or individuals cells coming together. The next step in the evolution of life.";
-	case 3:
-		return "Enormous numbers of cells work together to support a sizable lifeform. These can often be found roaming the surface of the planet.";
 	case 4:
 		return baseText + "The organisms have developed intelligence and are banding together in groups. Often using simple technology.";
 	case 5:
 		return baseText + "The organisms are now the dominant species on the planet. They have created advanced technology and culture.";
 	case 6:
-		return baseText + "The organisms technology has enabled them to spread to other planets. Only a truly devestating event can end their civilization now.";
+		return baseText + "The organisms' technology has enabled them to spread to other planets. Only a truly devastating event can end their civilization now.";
 	case 7:
 		return baseText + "An outpost made by the organisms. With time it will grow into a fully capable part of the civilization.";
 	default:
-		return "Do not look into the void.";
+		return "";
 	}
 }
 
@@ -278,13 +244,18 @@ sf::Color CelestialBody::getStarCol() const noexcept
 	return heat_color(getTemp());
 }
 
-double CelestialBody::maxFuel() const noexcept
+double CelestialBody::fuelPerMass() const noexcept
 {
 	if (planetType == STAR)
-		return getMass() * INITIAL_FUEL_PER_MASS;
+		return INITIAL_FUEL_PER_MASS;
 	if (planetType == BROWNDWARF)
-		return getMass() * INITIAL_FUEL_PER_MASS * BROWNDWARF_FUEL_FRACTION;
+		return INITIAL_FUEL_PER_MASS * BROWNDWARF_FUEL_FRACTION;
 	return 0.0;
+}
+
+double CelestialBody::maxFuel() const noexcept
+{
+	return getMass() * fuelPerMass();
 }
 
 bool CelestialBody::hasStellarInterior() const noexcept
@@ -302,7 +273,7 @@ double CelestialBody::fuelFraction() const noexcept
 void CelestialBody::initializeFuel() noexcept
 {
 	// Set fuel based on current mass range
-	double m = getMass();
+	double m = burnable();
 	double expectedFuel = 0.0;
 	if (m >= GASGIANTLIMIT)
 		expectedFuel = m * INITIAL_FUEL_PER_MASS;
@@ -312,6 +283,31 @@ void CelestialBody::initializeFuel() noexcept
 	// Only set fuel if it would increase (don't reset a star that's already burning)
 	if (expectedFuel > fuel)
 		fuel = expectedFuel;
+}
+
+// Up to a full tank. What is in there already stays, also when it is more: a star that became a brown dwarf.
+void CelestialBody::refuel(double added) noexcept
+{
+	if (added <= 0.0)
+		return;
+	fuel = std::max(fuel, std::min(fuel + added, maxFuel()));
+	updateDensity(); // a giant shrinks
+	updateRadius();
+}
+
+double CelestialBody::burnable() const noexcept
+{
+	return !isCompactRemnant() && (isAnyStarType() || isGasRich(getMass(), state.made)) ? getMass() : 0.0;
+}
+
+void CelestialBody::ignite(double burnableBefore) noexcept
+{
+	for (const double limit : { BROWNDWARFLIMIT, GASGIANTLIMIT })
+		if (burnableBefore < limit && burnable() >= limit)
+		{
+			initializeFuel();
+			updateRadiAndType();
+		}
 }
 
 double CelestialBody::fusionEnergy() const noexcept
@@ -351,7 +347,7 @@ void CelestialBody::coolDown(int t) noexcept
 	// magnetar subtypes which share the NEUTRONSTAR type) have a much larger
 	// heat reservoir than the toy single-temperature capacity. Slow their
 	// radiative cooling by REMNANT_COOLING_SLOWDOWN so T(t) = T0 * exp(-t/tau)
-	// has an hours-long time constant (WD600 ~18.1 h, NS600 ~22.3 h at 1x)
+	// has an hours-long time constant (WD600 ~18.1 h, NS600 ~22.3 h at timestep 10)
 	// instead of freezing worlds within minutes. No artificial temperature
 	// floor is applied: the remnant keeps cooling and its habitable zone
 	// shrinks slowly with it. Stars, brown dwarfs and planets are unchanged.
@@ -367,7 +363,13 @@ void CelestialBody::coolDown(int t) noexcept
 
 void CelestialBody::absorbHeat(double e, int t) noexcept
 {
-	tEnergy += (e * (1 + greenHouseEffectMult * atmoCur));
+	if (isWorld() && state.made.known())
+	{
+		e *= PlanetRules::throughClouds(clouds);
+		e += t * SBconst * radius * radius * coreWarmth;
+		e *= 1 + greenhouse;
+	}
+	tEnergy += e;
 	clampTemperature();
 }
 
@@ -381,7 +383,7 @@ void CelestialBody::update(double timestep)
 	update_planet_sim(timestep, true);
 }
 
-void CelestialBody::update_planet_sim(double timestep, bool heat_enabled, double fuelBurnRate)
+void CelestialBody::update_planet_sim(double timestep, bool heat_enabled, double fuelBurnRate, double lifeRate)
 {
 	age += timestep;
 
@@ -401,8 +403,95 @@ void CelestialBody::update_planet_sim(double timestep, bool heat_enabled, double
 
 	if (heat_enabled)
 		coolDown(timestep);
-	updateAtmosphere(timestep);
-	updateLife(timestep);
+	updatePlanet(timestep, heat_enabled, lifeRate);
+}
+
+PlanetState CelestialBody::getPlanet() const
+{
+	PlanetState planet = state;
+	planet.mass = getMass();
+	planet.surface = getTemp();
+	return planet;
+}
+
+void CelestialBody::setPlanet(const PlanetState& planet) noexcept
+{
+	state = planet;
+	seaFloor = 0.0; // the next update finds the sea
+	updateSize();
+	updateDerived();
+}
+
+void CelestialBody::remake(const PlanetState& planet) noexcept
+{
+	const double before = burnable();
+	const bool wasStar = isAnyStarType();
+	setPlanet(planet);
+	if (isCompactRemnant())
+		return;
+	updateRadiAndType();
+	ignite(before);
+	if (const double heat = fusionEnergy(); heat > 0.0 && !wasStar)
+		setTemp(heat / (SBconst * radius * radius)); // shines at once, as a placed one
+	updateDerived();
+}
+
+void CelestialBody::giveMass(double m) noexcept
+{
+	const double before = burnable(), temp = getTemp();
+	setMass(m);
+	setTemp(temp);
+	updateRadiAndType();
+	ignite(before);
+	if (const double heat = fusionEnergy(); heat > 0.0)
+		setTemp(heat / (SBconst * radius * radius)); // shines at once, as a placed one
+	updateDerived();
+}
+
+void CelestialBody::setSeaFloor(double cover) noexcept
+{
+	seaFloor = isWorld() && state.made.known() ? std::max(cover, PlanetRules::seaLevel(getPlanet())) : 0.0;
+}
+
+// Only a look: what a sea leaves behind is bare until life on land has spread over it, from the old shore inwards.
+void CelestialBody::coverSeaFloor(double timestep, double lifeRate) noexcept
+{
+	const double covered = timestep * lifeRate * PlanetRules::landCover(state) / SEA_FLOOR_COVER_TIME;
+	seaFloor = std::max(seaFloor - covered, PlanetRules::seaLevel(state));
+}
+
+void CelestialBody::updateDerived() noexcept
+{
+	life.setDormant(getMass() < ASTEROID_LIMIT);
+	if (!isWorld() || !state.made.known())
+	{
+		worldClass = WorldClass::None;
+		greenhouse = coreWarmth = 0.0;
+		clouds = {};
+		return;
+	}
+	state.mass = getMass();
+	state.surface = getTemp();
+	worldClass = PlanetRules::kindOf(state, worldClass, getStarWarmth(), planetType == GASGIANT);
+	greenhouse = PlanetRules::greenhouseOf(state);
+	coreWarmth = PlanetRules::coreWarmth(state);
+	clouds = PlanetRules::cloudsOf(state);
+}
+
+void CelestialBody::setAtmosphere(double kPa) noexcept
+{
+	auto& air = state.made.air;
+	const double now = state.made.pressure();
+	if (!(kPa > 0.0))
+		air = {};
+	else if (now > 0.0)
+		for (double& gas : air) gas *= kPa / now;
+	else
+	{
+		air[Composition::N2] = 0.8 * kPa;
+		air[Composition::CO2] = 0.2 * kPa;
+	}
+	updateDerived();
 }
 
 bool CelestialBody::canDisintegrate(double curr_time) const noexcept
@@ -436,21 +525,29 @@ bool CelestialBody::disintegrationGraceTimeOver(double curr_time) const noexcept
 
 void CelestialBody::registerIgnoredId(int ignored_id)
 {
-	if (std::find(ignore_ids.begin(), ignore_ids.end(), ignored_id) == ignore_ids.end()) {
-		ignore_ids.push_back(ignored_id);
-	}
+	// In order, so that looking one up is quick: the pieces of a star are asked about each other in every update.
+	const auto place = std::lower_bound(ignore_ids.begin(), ignore_ids.end(), ignored_id);
+	if (place == ignore_ids.end() || *place != ignored_id)
+		ignore_ids.insert(place, ignored_id);
 }
 
 bool CelestialBody::isIgnoring(int check_id) const noexcept
 {
-	return std::find(ignore_ids.begin(), ignore_ids.end(), check_id) != ignore_ids.end();
+	return std::binary_search(ignore_ids.begin(), ignore_ids.end(), check_id);
 }
 
-void CelestialBody::becomeAbsorbedBy(CelestialBody& absorbing_planet)
+bool CelestialBody::becomeAbsorbedBy(CelestialBody& absorbing_planet)
 {
 	markForRemoval();
-	absorbing_planet.collision(*this);
+	const double before = absorbing_planet.burnable();
+	// Its gas is new fuel for what burns. A star or brown dwarf brings the fuel it has left instead (collision).
+	const double gas = hasStellarInterior() ? 0.0 : getMass() * state.made.body[Composition::GAS];
+	const double newFuel = gas * absorbing_planet.fuelPerMass();
+	const bool broughtLife = absorbing_planet.collision(*this);
 	absorbing_planet.incMass(getMass());
+	absorbing_planet.ignite(before);
+	absorbing_planet.refuel(newFuel);
+	return broughtLife;
 }
 
 void CelestialBody::updateRadiAndType(bool shedding) noexcept
@@ -465,11 +562,28 @@ void CelestialBody::updateRadiAndType(bool shedding) noexcept
 	}
 	else
 	{
-		updateMainSequenceType();
+		updateMainSequenceType(shedding);
+		if (planetType == WHITEDWARF) // as hot as every new one; what it was made of and its life are gone
+		{
+			state = {};
+			life.setLifeLevel(NONE);
+			life.setBiomass(0);
+			fuel = 0.0;
+			swelling = 1.0;
+			setTemp(INITIAL_TEMP_WHITEDWARF);
+			updateDerived();
+		}
 	}
 
-	// A shedding body does not shrink at once when it becomes a denser type.
-	if (prevType != planetType && (shedding || swelling != 1.0))
+	// A shedding body does not shrink at once when it becomes a denser type, nor a cloud that is heavy enough to pull
+	// itself together, and what becomes a cloud puffs up slowly.
+	if (cloud != isCloud() && !isCompactRemnant() && !isAnyStarType())
+	{
+		swelling = 1.0;
+		updateDensity();
+		swelling = density / prevDensity;
+	}
+	else if (prevType != planetType && !isCompactRemnant() && (shedding || swelling != 1.0))
 	{
 		swelling = 1.0;
 		updateDensity();
@@ -491,18 +605,9 @@ void CelestialBody::initializeRemnantTemperature(bool force) noexcept
 		setTemp(INITIAL_TEMP_NEUTRONSTAR);
 }
 
-void CelestialBody::updateMainSequenceType() noexcept
+void CelestialBody::updateMainSequenceType(bool shedding) noexcept
 {
-	if (getMass() < ROCKYLIMIT)
-		planetType = ROCKY;
-	else if (getMass() < TERRESTRIALLIMIT)
-		planetType = TERRESTRIAL;
-	else if (getMass() < BROWNDWARFLIMIT)
-		planetType = GASGIANT;
-	else if (getMass() < GASGIANTLIMIT)
-		planetType = (fuel > 0.0) ? BROWNDWARF : GASGIANT;
-	else
-		planetType = STAR;
+	planetType = typeOf(getMass(), state.made, planetType, fuel > 0.0, shedding);
 }
 
 void CelestialBody::updateDensity() noexcept
@@ -510,10 +615,8 @@ void CelestialBody::updateDensity() noexcept
 	switch (planetType)
 	{
 	case ROCKY:
-		density = 0.5;
-		break;
 	case TERRESTRIAL:
-		density = 0.5;
+		density = smallDensity(getMass(), state.made);
 		break;
 	case GASGIANT:
 		density = 0.3;
@@ -546,6 +649,7 @@ void CelestialBody::updateDensity() noexcept
 		density = INFINITY;
 		break;
 	}
+	cloud = isCloud();
 	density /= swelling;
 }
 
@@ -561,6 +665,14 @@ void CelestialBody::updateRadius() noexcept
 	{
 		radius = cbrt(getMass()) / density;
 	}
+}
+
+void CelestialBody::updateSize() noexcept
+{
+	if (planetType > TERRESTRIAL)
+		return;
+	updateDensity();
+	updateRadius();
 }
 
 void CelestialBody::incMass(double m) noexcept
@@ -588,10 +700,33 @@ CelestialBody CelestialBody::splitOff(double m)
 {
 	CelestialBody part(*this);
 	const double share = m / getMass();
+	part.state.made = takeOuter(state.made, getMass(), m);
+	part.state.core = getTemp(); // the hot core stays
+	part.state.life = {};
+	if (isWorld())
+	{
+		part.state.made.air = state.made.air; // the heavy body gets some of it
+		if (PlanetRules::isGasWorld(state))
+			PlanetRules::loseAir(state, share);
+		else
+			for (double& gas : state.made.air) gas *= RocheLimit::keptAir(share);
+	}
 	part.setMass(m);
 	part.tEnergy *= share;
 	part.fuel *= share;
 
+	loseMass(m);
+	return part;
+}
+
+CelestialBody CelestialBody::splitEvenly(double m)
+{
+	CelestialBody part(*this);
+	const double share = m / getMass();
+	part.state.life = {};
+	part.setMass(m);
+	part.tEnergy *= share;
+	part.fuel *= share;
 	loseMass(m);
 	return part;
 }
@@ -614,19 +749,26 @@ void CelestialBody::followTide(double stretch, sf::Vector2f towards, double turn
 		tidal_stretch = 0.0; // round again
 }
 
-// Shrinks to the normal size after shedding.
+void CelestialBody::startDense() noexcept
+{
+	swelling = smallDensity(getMass(), state.made) / worldDensity(state.made);
+	updateDensity();
+	updateRadius();
+}
+
+// Shrinks to the normal size after shedding, or puffs up to that of a cloud.
 void CelestialBody::settle(double timestep) noexcept
 {
 	if (swelling == 1.0)
 		return;
-	swelling = RocheLimit::eased(swelling, 1.0, timestep, RocheLimit::SETTLING_TIME);
-	if (swelling < 1.0001)
+	swelling = RocheLimit::eased(swelling, 1.0, timestep, swelling < 1.0 ? RocheLimit::PUFFING_TIME : RocheLimit::SETTLING_TIME);
+	if (std::abs(swelling - 1.0) < 1e-4)
 		swelling = 1.0;
 	updateDensity();
 	updateRadius();
 }
 
-void CelestialBody::collision(const CelestialBody& p)
+bool CelestialBody::collision(const CelestialBody& p)
 {
 	// Conservation of momentum
 	velocity.x = (getMass() * velocity.x + p.getMass() * p.getVelocity().x) / (getMass() + p.getMass());
@@ -644,61 +786,113 @@ void CelestialBody::collision(const CelestialBody& p)
 
 	// Conservation of fuel
 	fuel += p.fuel;
+	piece = piece && p.piece;
+
+	if (isWorld() && state.made.known() && p.state.made.known())
+	{
+		// Mass and surface temperature are done above and in incMass.
+		const double heating = COLLISION_HEAT_MULTIPLIER * (dXV * dXV + dYV * dYV) * mass_ratio;
+		return PlanetRules::strike(state, p.state, mass_ratio, heating);
+	}
+	if (!isCompactRemnant())
+		state.made = mixed(state.made, getMass(), p.state.made, p.getMass());
+	return false;
 }
 
-void CelestialBody::updateAtmosphere(int t) noexcept
+// The planet lives: core, air, seas and life. No random numbers: runs on several threads. The surface has already been warmed by
+// absorbHeat and cooled by coolDown. Without heat transport the planet stands still, and only life goes on.
+void CelestialBody::updatePlanet(double timestep, bool heat_enabled, double lifeRate)
 {
-	if (planetType != TERRESTRIAL)
+	if (!isWorld() || !state.made.known())
 	{
-		if (planetType == ROCKY)
-		{
-			atmoCur = 0;
-			return;
-		}
+		state.life = {};
+		seaFloor = 0.0;
+		updateDerived();
 		return;
 	}
 
-	if (getTemp() < 600 && getTemp() > 200 && atmoCur < atmoPot)
-	{
-		atmoCur += t * 0.05;
-		if (atmoCur > atmoPot) atmoCur = atmoPot;
-	}
+	state.mass = getMass();
+	state.surface = getTemp();
+	const double starWarmth = getStarWarmth(), volume = volumeOf(state.made);
+	if (heat_enabled)
+		PlanetRules::updateInside(state, starWarmth, timestep, getStarlight(), lifeRate);
 	else
-	{
-		atmoCur -= t * 0.1;
-
-		if (atmoCur < 0) atmoCur = 0;
-	}
+		PlanetRules::updateLife(state, starWarmth, timestep, getStarlight(), lifeRate);
+	if (volumeOf(state.made) != volume) // a sea is lost
+		updateSize();
+	coverSeaFloor(timestep, lifeRate);
+	updateDerived();
 }
 
-void CelestialBody::updateLife(int t)
+// After updatePlanet: what lives there as one level, and its people.
+void CelestialBody::updatePeople(double timestep, double lifeRate)
 {
-	const int level = static_cast<int>(life.getTypeEnum());
-	if (planetType == TERRESTRIAL)
+	supportedBiomass = 0;
+	if (!isWorld() || !state.made.known())
 	{
-		supportedBiomass = 100000 / (1 + (LIFE_PREFERRED_TEMP_MULTIPLIER *
-			pow((getTemp() - LIFE_PREFERRED_TEMP), 2) + LIFE_PREFERRED_ATMO_MULTIPLIER * pow(
-				(atmoCur - LIFE_PREFERRED_ATMO), 2))) - 5000;
-		if (supportedBiomass < 0) supportedBiomass = 0;
-
-		// Technological civilizations and their colonies can sustain themselves
-		// even on worlds that cannot naturally support life.
-		const double lifeSupport =
-			(level >= INTELLIGENT_INTERPLANETARY && supportedBiomass < TECH_COLONY_SUPPORT_FLOOR)
-				? TECH_COLONY_SUPPORT_FLOOR : supportedBiomass;
-		life.update(lifeSupport, t, radius);
+		life.setLifeLevel(NONE);
+		life.setBiomass(0);
+		return;
 	}
-	else if (planetType == ROCKY && level >= INTELLIGENT_INTERPLANETARY)
+	if (planetType == GASGIANT && life.hasCivilization())
+		life.endCivilization(); // nothing to stand on
+	Homeland home;
+	home.level = naturalLevel();
+	home.land = state.life[LAND];
+	home.biomass = BIOMASS_FULL * home.land / 3.0;
+	home.wait = PlanetRules::peopleWait(state.form);
+	if (life.hasCivilization())
 	{
-		// Natural life cannot arise on rocky worlds, but tech colonies can persist there.
-		supportedBiomass = 0;
-		life.update(TECH_COLONY_SUPPORT_FLOOR, t, radius);
+		// Nothing lives on the land of an asteroid, but life in its ground feeds people as the land of a world would
+		PlanetState feeds = state;
+		if (feeds.mass < ASTEROID_LIMIT)
+		{
+			feeds.mass = ASTEROID_LIMIT;
+			if (feeds.life[GROUND] >= PlanetRules::SINGLE)
+				feeds.life[LAND] = 3.0;
+		}
+		home.supported = supportedBiomass = BIOMASS_FULL * std::min(feeds.life[LAND], PlanetRules::lifeLimits(feeds, getStarWarmth())[LAND]) / 3.0;
 	}
 	else
+		supportedBiomass = home.biomass;
+	life.setGravity(getMass(), radius);
+	life.update(home, timestep, radius, lifeRate);
+}
+
+// Of the most advanced life in any place. A limit has to be passed by 10% to change the level.
+int CelestialBody::naturalLevel() const noexcept
+{
+	const double most = *std::max_element(state.life.begin(), state.life.end());
+	const int before = life.getNaturalLevel();
+	int level = 0;
+	const double limits[] = { PlanetRules::SINGLE, PlanetRules::MULTI, PlanetRules::LARGE };
+	for (int i = 0; i < 3; ++i)
+		if (most > limits[i] * (before > i ? 0.9 : 1.1))
+			level = i + 1;
+	return level;
+}
+
+// From outside. Natural life is put where such life usually is; what the planet cannot hold dies again.
+void CelestialBody::setLifeLevel(lType level)
+{
+	life.setGravity(getMass(), radius);
+	life.setLifeLevel(level);
+	const double amount = level == NONE ? 0.0 : level == SINGLECELL ? 0.5 : level == MULTICELL_SIMPLE ? 1.5 : 2.5;
+	if (level <= INTELLIGENT_GLOBAL)
 	{
-		supportedBiomass = 0;
-		life.kill();
+		state.life = {};
+		state.form = PlanetRules::formOf(getPlanet());
+		if (planetType == GASGIANT)
+			state.life[SKY] = amount;
+		else
+		{
+			state.life[LAND] = amount;
+			state.life[OCEAN] = PlanetRules::seaOf(state.form) >= 0 ? amount : 0.0;
+			state.life[GROUND] = std::min(amount, 0.5);
+			state.light = getStarlight();
+		}
 	}
+	updateDerived();
 }
 
 void CelestialBody::colonize(int i, const sf::Color& c, std::string_view d, std::string_view cn)

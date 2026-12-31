@@ -23,9 +23,32 @@ int Space::addPlanet(Planet&& p)
 {
 	giveId(p);
 	const auto id = p.getId();
-	
 
+	const simrng::StreamScope random(simrng::Stream::Composition);
+	const double place = placeTemperature(p.getPosition(), id);
+	if (!p.getComposition().known())
+		p.setComposition(chooseComposition(p.getType(), p.getMass(), place, simrng::engine()));
+	if (p.isWorld())
+	{
+		PlanetState planet = p.getPlanet();
+		if (planet.core <= 0.0)
+			planet.core = chooseCore(planet.made, planet.mass, place, simrng::engine());
+		p.setWarmth(place);
+		findStarlight(p);
+		p.setPlanet(planet);
+	}
+
+	const bool shines = !p.isWorld();
 	pending_planets.push_back(std::move(p));
+	if (shines) // what is there already sees the new star at once, also while paused
+		for (auto* bodies : { &planets, &pending_planets })
+			for (Planet& planet : *bodies)
+				if (planet.isWorld() && planet.getStarlight() <= 0.0)
+				{
+					planet.setWarmth(placeTemperature(planet.getPosition(), planet.getId()));
+					findStarlight(planet);
+					planet.updateDerived();
+				}
 	return id;
 }
 
@@ -117,12 +140,15 @@ void Space::full_reset(sf::View& view, const sf::RenderWindow& window)
 	pending_planets.clear();
 	explosions.clear();
 	starshine_fades.clear();
+	torn_body_fades.clear();
 	particles->clear();
 	missiles.clear();
 	life_events.clear();
 	sim_events.clear();
+	rare_worlds.clear();
 	life_snapshots.clear();
 	life_event_cooldown.clear();
+	life_brought.clear();
 	colony_ships.clear();
 	colony_launch_cooldown.clear();
 	hot_planets.clear();
@@ -215,7 +241,7 @@ size_t Space::makeDustRoom(size_t wanted, double share)
 
 // With a heavy body: torn by its tides. Pieces and dust take over the stretched shape, as hot as
 // it was, and move on towards its two tips: a line, then an arc, then a ring.
-// Without: pieces and dust fill the disc of the body.
+// Without: pieces and dust fill the disc of the body. A body without a composition leaves star ash.
 std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 {
 	const auto match = std::find_if(planets.begin(), planets.end(),
@@ -243,7 +269,11 @@ std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 	const double radius = planet.getRadius();
 	std::optional<TidalShape> shape;
 	if (heavy)
+	{
 		shape.emplace(planet, *heavy);
+		torn_body_fades.push_back({ planet, heavy->getId() });
+		torn_body_fades.back().body.setTornFrom(-1, false); // not one of the pieces of an earlier one
+	}
 	const double tidal_temp = std::max(planet.getTemp(), BREAKUP_MIN_TEMP);
 
 	const double inner_heat = heavy && planet.hasStellarInterior() ? INNER_HEAT : 0.0;
@@ -278,6 +308,21 @@ std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 		Planet p(mass_per_planet, planet.getPosition().x, planet.getPosition().y, 
 			planet.getVelocity().x, planet.getVelocity().y);
 
+		// The pieces have no air. Their size depends on what they are made of.
+		PlanetState rest;
+		if (const Composition& whole = planet.getComposition(); whole.known())
+		{
+			const int count = static_cast<int>(n_planets);
+			rest.made = piece(whole, 2 * n < count ? count - 1 - 2 * n : 2 * n - count, count); // the core in the middle of the line
+		}
+		else
+		{
+			const simrng::StreamScope random(simrng::Stream::Composition);
+			rest.made = starAsh(simrng::engine());
+		}
+		p.setComposition(rest.made);
+		p.startDense();
+
 		if (shape)
 		{
 			const auto [offset, velocity] = shape->piece((2.0 * n + 1.0) / n_planets - 1.0, uniform_random(-1.0, 1.0), p.getRadius());
@@ -292,6 +337,18 @@ std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 			p.setPosition(planet.getPosition() + sf::Vector2f(cos(angle_offset) * offset_dist, sin(angle_offset) * offset_dist));
 		}
 		p.setTemp(heavy ? tidal_temp * uniform_random(0.9, 1.1) : uniform_random(3500., 6000.));
+
+		// Life in the ground goes with them, where it is not burnt.
+		rest.luck = p.getPlanet().luck;
+		rest.core = planet.isWorld() ? std::max(planet.getCore(), p.getTemp()) : p.getTemp();
+		if (planet.isWorld())
+		{
+			const PlanetState whole = planet.getPlanet();
+			rest.form = whole.form;
+			rest.life[GROUND] = PlanetRules::groundLifeAfter(whole, p.getTemp() - planet.getTemp());
+		}
+		p.setPlanet(rest);
+		p.setPiece(true);
 
 		generated_ids.push_back(addPlanet(std::move(p)));
 	}
@@ -345,6 +402,7 @@ void Space::killBurntOutStars()
 			Planet ejecta(planet);
 			ejecta.setMass(mass * (1.0 - remnantFraction));
 			ejecta.updateRadiAndType();
+			ejecta.setComposition({});
 
 			CelestialBody remnant(mass * remnantFraction, pos.x, pos.y, vel.x, vel.y);
 			remnant.planetType = remnantType;
@@ -409,7 +467,17 @@ void Space::checkChandrasekharLimit()
 	}
 }
 
-std::vector<int> Space::explodePlanet(Planet planet, CelestialBody* remnant)
+void Space::destroyByWeapon(Planet planet)
+{
+	// Too light for two pieces: it is gone with its burst of dust.
+	const bool pieces = planet.getMass() >= 2 * RocheLimit::MINIMUM_BREAKUP_SIZE;
+	const int id = planet.getId();
+	explodePlanet(std::move(planet), nullptr, pieces);
+	if (!pieces)
+		removePlanet(id);
+}
+
+std::vector<int> Space::explodePlanet(Planet planet, CelestialBody* remnant, bool pieces)
 {
 	const float original_mass = planet.getMass();
 
@@ -425,7 +493,10 @@ std::vector<int> Space::explodePlanet(Planet planet, CelestialBody* remnant)
 	addExplosion(original_position, size, original_velocity, lifetime);
 
 	if (planet.isMainSequenceStar())
+	{
 		fadeStarshine(planet);
+		planet.setComposition({});
+	}
 
 	//Fast fragments
 	const auto particles_wanted = static_cast<size_t>(planet.getRadius() * 10.0);
@@ -459,7 +530,7 @@ std::vector<int> Space::explodePlanet(Planet planet, CelestialBody* remnant)
 			addParticle(scatter_pos, scatter_vel, 2, lifespan, p_temp);
 	}
 
-	const auto fragment_ids = disintegratePlanet(planet);
+	const auto fragment_ids = pieces ? disintegratePlanet(planet) : std::vector<int>{};
 	for (auto id : fragment_ids)
 	{
 		if (auto fragment = findPlanetPtr(id))

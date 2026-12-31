@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from sim import G, Sim
+from sim import G, Sim, world_radius
 
 
 def add_pass(sim, heavy_mass, heavy_type, mass, closest, start, farthest):
@@ -39,7 +39,7 @@ def test_grazing_pass_leaves_a_smaller_survivor(sim):
     assert (event["kind"], event["id"], event["other"]) == ("SHEDDING", planet, star)
     survivor = sim.object(planet)
     assert 25 < survivor["mass"] < 38
-    assert survivor["radius"] == pytest.approx(survivor["mass"] ** (1 / 3) / 0.5, rel=1e-6)
+    assert survivor["radius"] == pytest.approx(world_radius(survivor), rel=1e-5)
     assert sim.object(star)["mass"] == pytest.approx(1040 - survivor["mass"])
     assert sim.metrics()["particles"] > 50
     check_conserved(before, sim.metrics())
@@ -133,7 +133,7 @@ def test_pieces_take_over_the_stretched_shape(sim, heavy, kind, mass, closest):
 def test_torn_body_looks_no_wider(sim, tmp_path):
     """The glow of the pieces, which start on top of each other, must not add up to a bulge."""
     from PIL import Image
-    hole, _ = just_before_breakup(sim, 2518, "BLACKHOLE", 100, closest=130, start=300, farthest=1200)
+    hole, _ = just_before_breakup(sim, 2518, "BLACKHOLE", 120, closest=130, start=300, farthest=1200)
 
     def bright(name):
         others = [o for o in sim.objects() if o["id"] != hole]
@@ -148,12 +148,75 @@ def test_torn_body_looks_no_wider(sim, tmp_path):
     assert bright("after.png") == pytest.approx(before, rel=0.2)
 
 
+@pytest.mark.parametrize("mass, type, closest", [(40, "TERRESTRIAL", 95), (300, "GASGIANT", 150), (900, "STAR", 230)])
+def test_light_passes_smoothly_to_the_pieces(sim, tmp_path, mass, type, closest):
+    """Neither the glow around a torn body nor its colour jumps when it breaks up."""
+    import numpy as np
+    from PIL import Image
+    hole, body = just_before_breakup(sim, 4000, "BLACKHOLE", mass, closest=closest, start=4 * closest, farthest=8 * closest)
+    assert sim.object(body)["type"] == type
+    width = 20 * sim.object(body)["radius"]
+
+    def look(name):
+        others = [o for o in sim.objects() if o["id"] != hole]
+        x, y = (sum(o[k] * o["mass"] for o in others) / sum(o["mass"] for o in others) for k in ("x", "y"))
+        sim.cmd(f"CAM TO {x} {y} {width} 0")
+        sim.flush()
+        pixels = np.asarray(Image.open(sim.shot(tmp_path / name)).convert("RGB")).astype(float)
+        return pixels[60:660, 340:940].mean(), pixels[340:380, 620:660].mean((0, 1))
+
+    looks = [look("before.png")]
+    for i in range(6):
+        sim.step(1)
+        assert sim.history("BREAKUP")
+        looks.append(look(f"after_{i}.png"))
+    for (light, color), (next_light, next_color) in zip(looks, looks[1:]):
+        assert next_light == pytest.approx(light, rel=0.12), [round(l, 1) for l, _ in looks]
+        assert np.abs(next_color - color).max() < 12, [c.round() for _, c in looks]
+    sim.step(150)
+    assert sim.metrics()["effects"] == 0
+
+
+@pytest.mark.parametrize("heavy, kind", [(4000, "BLACKHOLE"), (900, "NEUTRONSTAR MAGNETAR")])
+def test_no_tides_without_gravity(sim, heavy, kind):
+    """No stretching, heat, shedding or breakup, and what was stretched becomes round again."""
+    sim.add(0, 0, 0, 0, heavy, kind)
+    body = sim.add(60, 0, 0, 0, 40)
+    sim.cmd("SET gravity 0")
+    sim.cmd("SET heat 0")
+    sim.flush()
+    temp = sim.object(body)["temp"]
+    sim.step(300)
+    assert not sim.history() and sim.metrics()["particles"] == 0
+    saved = next(b for b in sim.dump()["bodies"] if b["id"] == body)
+    assert "tidal_stretch" not in saved
+    assert (saved["mass"], saved["x"]) == (40, 60) and sim.object(body)["temp"] <= temp
+    sim.cmd("SET gravity 1")
+    sim.step(5)
+    assert "BREAKUP" in kinds(sim)
+
+
+def test_stretched_body_relaxes_when_gravity_is_switched_off(sim):
+    hole = sim.add(0, 0, 0, 0, 4000, "BLACKHOLE")
+    body = sim.add_orbiting(hole, 130, 40)
+    sim.step(200)
+    assert "SHEDDING" in kinds(sim)
+    stretch = lambda: next(b for b in sim.dump()["bodies"] if b["id"] == body).get("tidal_stretch", 0)
+    before, mass, count = stretch(), sim.object(body)["mass"], len(sim.history())
+    assert before > 0.05
+    sim.cmd("SET gravity 0")
+    sim.step(100)
+    assert stretch() == pytest.approx(before / math.e, rel=0.05)
+    sim.step(1500)
+    assert stretch() == 0 and sim.object(body)["mass"] == mass and len(sim.history()) == count
+
+
 def test_pieces_are_drawn_out_into_a_ring(sim):
     left, widest = [], []
     for seed in (1, 2, 3):  # how many pieces merge or fall in is chance: 5 to 15 of them are left
         sim.reset(timestep=5, seed=seed)
         hole = sim.add(0, 0, 0, 0, 4000, "BLACKHOLE")
-        sim.add_orbiting(hole, 110, 40)
+        sim.cmd(f"COMPOSE {sim.add_orbiting(hole, 110, 40)} Earth-like")
         sim.step(4000)
         assert kinds(sim)[0] == "BREAKUP"
         h = sim.object(hole)
@@ -242,7 +305,7 @@ def limits(sim, heavy, body):
 
 
 @pytest.mark.parametrize("heavy, kind, mass, distance, types", [
-    (2518, "STAR", 100.5, 190, ("GASGIANT", "TERRESTRIAL")),
+    (2518, "STAR", 120.5, 190, ("GASGIANT", "TERRESTRIAL")),
     (4000, "BLACKHOLE", 402, 270, ("BROWNDWARF", "GASGIANT")),
     (4000, "BLACKHOLE", 602, 340, ("STAR", "BROWNDWARF"))])
 def test_limit_does_not_jump_when_the_type_changes(sim, heavy, kind, mass, distance, types):
@@ -265,17 +328,39 @@ def test_limit_does_not_jump_when_the_type_changes(sim, heavy, kind, mass, dista
 
 
 def test_survivor_shrinks_slowly_to_its_normal_size(sim):
-    star, planet = add_pass(sim, 2518, "STAR", 101, closest=185, start=230, farthest=900)
-    sim.cmd("SET timestep 10")
+    star, planet = add_pass(sim, 2518, "STAR", 121, closest=185, start=230, farthest=900)
+    sim.batch(["SET timestep 2", f"COMPOSE {planet} gas=100"])  # only gas, so that it is of the same mix all the time
     radius, sizes = sim.object(planet)["radius"], []
-    for _ in range(1200):
+    for _ in range(6000):
         sim.step(1)
         now = sim.object(planet)
         assert 0.99 * radius < now["radius"] <= radius
         radius = now["radius"]
-        sizes.append(radius * 0.5 / now["mass"] ** (1 / 3))
+        sizes.append(radius / world_radius(now))
     assert kinds(sim) == ["SHEDDING"] and now["type"] == "TERRESTRIAL"
-    assert sizes[0] == pytest.approx(5 / 3, rel=1e-3) and sizes[-1] == pytest.approx(1, abs=0.001)
+    assert sizes[0] == pytest.approx(5 / 3, rel=0.02) and sizes[-1] == pytest.approx(1, abs=0.001)
+
+
+def test_former_gas_cloud_is_soon_small(sim):
+    """A cloud that lost its gas to tides is as wide as a cloud only while it sheds.
+    The heavy body is small, so that the cloud is out of reach of cloud feeding."""
+    _, cloud = add_pass(sim, 1000, "NEUTRONSTAR", 4.9, closest=300, start=380, farthest=600)
+    sim.batch(["SET timestep 5", f"COMPOSE {cloud} rock=53 iron=25 water=4 gas=18"])
+    wide = sim.object(cloud)["radius"]
+    sim.step_until(lambda s: s.history("SHEDDING"), limit=1000, chunk=2)
+    mass = sim.object(cloud)["mass"]
+    for _ in range(1500):
+        sim.step(2)
+        before, mass = mass, sim.object(cloud)["mass"]
+        if mass == before:
+            break
+    assert mass == before, "the shedding ends"
+    now = sim.object(cloud)
+    assert "cloud" not in now["class_text"] and now["radius"] > 0.8 * wide, "no jump"
+    sim.step(600 // 5)
+    now = sim.object(cloud)
+    assert now["mass"] == mass, "it sheds no more"
+    assert now["radius"] == pytest.approx(world_radius(now), rel=0.1)
 
 
 def test_stretch_takes_time(sim):
@@ -303,14 +388,14 @@ def test_stretch_takes_time(sim):
 
 def test_shape_is_saved(sim, tmp_path):
     star = sim.add(0, 0, 0, 0, 2518, "STAR")
-    planet = sim.add_orbiting(star, 190, 100.5)
-    sim.cmd("SET timestep 5")
+    planet = sim.add_orbiting(star, 190, 120.5)
+    sim.batch(["SET timestep 5", f"COMPOSE {planet} gas=100"])
     sim.step(60)
     path = tmp_path / "scene.json"
     sim.cmd(f"DUMP {path.as_posix()}")
     body = lambda: next(b for b in sim.dump()["bodies"] if b["id"] == planet)
     saved, radius = body(), sim.object(planet)["radius"]
-    assert saved["tidal_stretch"] > 0.05 and saved["swelling"] == pytest.approx(5 / 3, rel=1e-3)
+    assert saved["tidal_stretch"] > 0.05 and saved["swelling"] == pytest.approx(5 / 3, rel=0.02)
     sim.step(20)
     later = body()
 
@@ -329,7 +414,7 @@ def test_shape_is_saved(sim, tmp_path):
             b.pop(k, None)
     path.write_text(json.dumps(scene))
     sim.load(path)
-    assert not set(keys) & set(body()) and sim.object(planet)["radius"] == pytest.approx(saved["mass"] ** (1 / 3) / 0.5)
+    assert not set(keys) & set(body()) and sim.object(planet)["radius"] == pytest.approx(world_radius(sim.object(planet)), rel=1e-5)
 
 
 def test_moon_at_a_gas_giant(sim):
@@ -350,6 +435,31 @@ def test_shedding_ends_with_a_small_survivor(sim):
     assert kinds(sim) == ["SHEDDING"], "one event for the whole episode, and no pop at the end"
     assert sim.object(planet)["mass"] == pytest.approx(4)
     assert sim.metrics()["mass"] == pytest.approx(1040)
+
+
+@pytest.mark.parametrize("kind, closest, timestep", [("Earth-like", 62, 1), ("Ocean world", 62, 5), ("Greenhouse world", 66, 1)])
+def test_air_goes_before_the_world_breaks(sim, kind, closest, timestep):
+    sim.reset(timestep=timestep)
+    _, planet = add_pass(sim, 1000, "STAR", 40, closest=closest, start=200, farthest=500)
+    sim.cmd(f"COMPOSE {planet} {kind}")
+    sim.flush()
+    full = sim.object(planet)["atmosphere"]
+    sim.step_until(lambda s: s.history("SHEDDING"), limit=1500, chunk=4)
+    assert sim.object(planet)["atmosphere"] > 0.9 * full, "stretching alone takes none"
+    sim.step(80 // timestep)
+    assert not sim.history("BREAKUP")
+    assert sim.object(planet)["atmosphere"] < 0.02 * full
+    assert sim.object(planet)["mass"] > 38
+    sim.step_until(lambda s: s.history("BREAKUP"), limit=1500, chunk=4)
+
+
+def test_air_stays_outside_the_shedding_zone(sim):
+    star = sim.add(0, 0, 0, 0, 1000, "STAR")
+    planet = sim.add_orbiting(star, 97, 40)  # stretched, sheds below 90
+    sim.cmd(f"COMPOSE {planet} n2=78 rock=68 iron=32")
+    sim.step(300)
+    assert not sim.history("SHEDDING")
+    assert sim.object(planet)["atmosphere"] > 75
 
 
 def test_leaving_and_returning_is_a_new_episode(sim):
@@ -422,7 +532,7 @@ def test_thread_count_does_not_matter(sim):
         sim.reset(seed=5, timestep=5)
         star = sim.add(0, 0, 0, 0, 2518, "STAR")
         for i in range(60):  # enough bodies for several threads
-            sim.add_orbiting(star, 170 + 5 * i, 100.2, angle=2.4 * i)
+            sim.add_orbiting(star, 170 + 5 * i, 120.2, angle=2.4 * i)
         sim.step(60)
         assert {"SHEDDING"} <= set(kinds(sim))
         dump = sim.dump()

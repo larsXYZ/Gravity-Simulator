@@ -2,6 +2,7 @@
 
 #include "space.h"
 #include "physics_utils.h"
+#include "composition.h"
 
 #include <algorithm>
 #include <cctype>
@@ -15,12 +16,8 @@ namespace
 {
 	constexpr float kRefreshIntervalSeconds = 2.0f; // ~0.5 Hz periodic snapshot, independent of frame rate
 	constexpr size_t kCellPatchesPerFrame = 24;    // spread TGUI text updates across frames to avoid stalls
-	constexpr int kColumnCount = 7;
-	constexpr const char* kBaseHeaders[kColumnCount] = {
+	constexpr const char* kBaseHeaders[SystemInsight::kColumnCount] = {
 		"Name", "Type", "Mass", "Radius", "Temp", "Speed", "Life"
-	};
-	constexpr float kColumnWidths[kColumnCount] = {
-		100.0f, 80.0f, 48.0f, 44.0f, 52.0f, 48.0f, 160.0f
 	};
 
 	std::string toLowerAscii(std::string s)
@@ -146,7 +143,7 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 	panel = tgui::ChildWindow::create("System Insight");
 	panel->setResizable(true);
 	panel->setClientSize({ 640, 330 });
-	panel->setMinimumSize({ 560, 250 });
+	panel->setMinimumSize({ 584, 250 });
 	panel->setPosition("100% - 660", 70);
 	panel->setVisible(false);
 	panel->setCloseBehavior(tgui::ChildWindow::CloseBehavior::Hide);
@@ -241,8 +238,7 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 		if (index >= 0 && static_cast<size_t>(index) < visibleIds.size())
 		{
 			selected_id = visibleIds[static_cast<size_t>(index)];
-			pendingFocusId = selected_id;
-			pendingInfoId = selected_id;
+			go_to(selected_id);
 		}
 	});
 	listView->onHeaderClick([this](int column) { onHeaderClicked(column); });
@@ -250,6 +246,12 @@ void SystemInsight::setup(Space& space, tgui::Gui& gui)
 
 	// Reflect the default sort (Mass, descending) in the table headers.
 	updateHeaders();
+}
+
+void SystemInsight::go_to(int id)
+{
+	pendingFocusId = id;
+	pendingInfoId = id;
 }
 
 SystemInsight::SortKey SystemInsight::sortKeyForColumn(int column) const
@@ -362,9 +364,10 @@ void SystemInsight::refresh(Space& space)
 	std::unordered_map<int, const CelestialBody*> byId;
 	byId.reserve(planets.size() * 2 + 1);
 	for (const auto& p : planets)
-		byId[p.getId()] = &p;
+		if (!p.isCloud())
+			byId[p.getId()] = &p;
 
-	// Selection is dropped only when its body no longer exists; filters and
+	// Selection is dropped only when its body no longer exists or has become a gas cloud; filters and
 	// re-sorts keep it so it can reappear when the filter is relaxed.
 	if (selected_id != -1 && byId.find(selected_id) == byId.end())
 	{
@@ -383,11 +386,13 @@ void SystemInsight::refresh(Space& space)
 
 	for (const auto& p : planets)
 	{
+		if (p.isCloud())
+			continue;
 		Row row;
 		row.id = p.getId();
 		row.name = p.getName();
 		row.nameLower = toLowerAscii(row.name);
-		row.type = p.getDisplayName();
+		row.type = p.getWorldClass() != WorldClass::None ? std::string(shownName(p.getWorldClass(), p.getMass(), p.getComposition())) : p.getDisplayName();
 		row.typeLower = toLowerAscii(row.type);
 		row.bodyType = p.getType();
 		row.mass = finiteOr(p.getMass(), 0.0);
@@ -472,7 +477,7 @@ void SystemInsight::refresh(Space& space)
 		newCells.push_back(std::move(row.cells));
 	}
 
-	countLabel->setText("Showing " + std::to_string(newIds.size()) + " / " + std::to_string(planets.size()));
+	countLabel->setText("Showing " + std::to_string(newIds.size()) + " / " + std::to_string(byId.size()));
 
 	const bool resetView = resetViewOnNextRefresh;
 	resetViewOnNextRefresh = false;

@@ -8,6 +8,7 @@ class LegacyParticle : public IParticle
 	sf::Vector2f velocity;
 	sf::Vector2f position;
 	sf::Color current_color;
+	sf::Color glow_color;    // heat_color of the shown temperature: too slow to find for every picture
 	double temp{ 0.0 };
 	double radius;
 	bool ice{ false };
@@ -69,12 +70,14 @@ public:
     void update_color()
     {
         const sf::Color own = ice ? sf::Color(210, 220, 240, 200) : sf::Color(100, 100, 100, 100);
-        current_color = heated_color(own, get_shown_temp()); // glowing dust is also denser to the eye
+        glow_color = heat_color(get_shown_temp());
+        current_color = heated_color(own, get_shown_temp(), glow_color); // glowing dust is also denser to the eye
     }
 
     double get_radius() const { return radius; }
     double get_render_radius() const { return ice ? radius * 2.0 : radius; }
     sf::Color get_color() const { return current_color; }
+    sf::Color get_glow_color() const { return glow_color; }
     double get_temp() const { return temp; }
 	double get_shown_temp() const { return temp + laid_open * inner_heat; }
 	double get_inner_heat() const { return inner_heat; }

@@ -44,7 +44,7 @@ Time from first boiling to gone, at normal speed (timestep 10, 60 fps), to tune:
 - Close to the hottest blue stars: about 10 seconds, and never less.
 - Close to cooler stars: up to about 60 seconds.
 
-Why so fast: at 1x fuel burn a star of mass 4000 lives only about 20 s and one of 3500 about 34 s (worked out from the formulas, not measured), so a close planet should be gone before the star explodes. Star lifetimes stay as they are (user decision, 2026-12-28: "lets speed up the evaporation. the user can always tweak the timestep and fuel burn rate").
+Why so fast: at 1x fuel burn a star of mass 4000 lives only about 20 s and one of 3500 about 34 s (worked out from the formulas, not measured, and before the fusion rate was halved: now twice as long), so a close planet should be gone before the star explodes. Star lifetimes stay as they are (user decision, 2026-12-28: "lets speed up the evaporation. the user can always tweak the timestep and fuel burn rate").
 
 Evaporation runs on simulation time, so the timestep speeds up star and planet alike. `Fuel burn` changes only the star's lifetime.
 

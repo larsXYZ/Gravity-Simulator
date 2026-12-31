@@ -30,8 +30,8 @@ namespace LauncherConfig
     {
         const sf::Vector2f Position = {247, 33};
         const int CharacterSize = 25;
-        const std::string Text = "v1.4";
-        const sf::Color Color = sf::Color(160, 90, 255);
+        const std::string Text = "v1.5";
+        const sf::Color Color = sf::Color(64, 214, 120);
     }
 
     namespace Resolution

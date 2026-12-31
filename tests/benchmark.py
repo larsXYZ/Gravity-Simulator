@@ -35,7 +35,7 @@ def scene(bodies, particles):
 
 def measure(sim, path, bodies, particles):
     """Milliseconds for one update and for drawing one frame."""
-    sim.reset(gui=0)
+    sim.reset(gui=0, life_rate=None)  # older builds do not have it
     sim.load(path)
     sim.step(3)  # sizes buffers
     metrics = sim.metrics()
@@ -46,7 +46,7 @@ def measure(sim, path, bodies, particles):
     sim.step(20 if bodies * particles > 1e6 else 300)
     update = sim.metrics()["update_ms"]
     draw = statistics.median(sim.metrics()["draw_ms"] for _ in range(9))
-    sim.reset()
+    sim.reset(life_rate=None)
     return update, draw
 
 

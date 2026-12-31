@@ -46,6 +46,6 @@ public:
 	// The scene must then start out transparent, and drawing this into it must not add to its alpha.
 	sf::RenderTexture& getExactTarget();
 
-	// Draw the final result to the window: scene, glow (unless switched off) and bending
-	void apply(sf::RenderWindow& window, const std::vector<Lens>& lenses, bool glow, float threshold = 0.7f, float intensity = 0.7f, int passes = 2);
+	// Draw the final result onto the window or another target of this size: scene, glow (unless switched off) and bending
+	void apply(sf::RenderTarget& window, const std::vector<Lens>& lenses, bool glow, float threshold = 0.7f, float intensity = 0.7f, int passes = 2);
 };

@@ -15,6 +15,7 @@ namespace
 {
 	bool enabled = false;
 	bool no_shaders = false;
+	bool no_clouds = false;
 	int idle_timeout = 600;
 	void* owner = nullptr;
 	std::string port_file;
@@ -55,6 +56,7 @@ void testmode::enable()
 	std::error_code ec;
 	settings_folder = std::filesystem::temp_directory_path(ec)
 		/ ("gravity-simulator-test-" + std::to_string(GetCurrentProcessId()));
+	std::filesystem::remove_all(settings_folder, ec); // left by a game that was killed and had the same number
 	std::filesystem::create_directories(settings_folder, ec);
 	if (ec)
 		diag::error("Test", "Could not create temporary settings folder", ec.message());
@@ -129,6 +131,16 @@ void testmode::disableShaders()
 bool testmode::shadersDisabled()
 {
 	return enabled && no_shaders;
+}
+
+void testmode::showClouds(bool show)
+{
+	no_clouds = !show;
+}
+
+bool testmode::cloudsHidden()
+{
+	return enabled && no_clouds;
 }
 
 void testmode::setPortFile(const std::string& path)

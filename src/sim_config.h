@@ -20,6 +20,9 @@ constexpr int MAX_PARTICLES_DEFAULT = static_cast<int>(MAX_N_DUST_PARTICLES);
 // Fastest fuel burn (slider 0..10x).
 constexpr double FUEL_BURN_MAX = 10.0;
 
+// How fast life develops (slider 0..10x).
+constexpr double LIFE_RATE_MAX = 10.0;
+
 // Radius of the boundary that Auto Bound places around the centre of mass.
 constexpr int AUTOBOUND_SIZE_MIN = 1000;
 constexpr int AUTOBOUND_SIZE_MAX = 50000;
@@ -59,6 +62,7 @@ struct SimConfig
     int viz_density{ VIZ_DENSITY_DEFAULT };
     float timestep_slider_value{ TIMESTEP_VALUE_START };
     double fuel_burn_rate{ 1.0 };
+    double life_rate{ 1.0 }; // how fast life starts, spreads and develops, with its civilizations
     int temperature_unit{ 0 }; // 0 = K, 1 = °C, 2 = °F
     uint32_t rng_seed{ 0 };
     int predictor_max_bodies{ 30 };

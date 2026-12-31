@@ -16,6 +16,9 @@
 #define GL_MULTISAMPLE 0x809D // missing in the gl.h of Windows
 #endif
 
+// The right button held on the view this far from where it was pressed, in pixels, stops following.
+static constexpr float FOLLOW_DETACH_DISTANCE = 3.f;
+
 // A clicked button or list would go on using the keys that steer the ship.
 static void releaseKeyboard(tgui::Gui& gui)
 {
@@ -29,24 +32,22 @@ static void releaseKeyboard(tgui::Gui& gui)
 		widget->setFocused(false);
 }
 
-bool is_mouse_on_widgets(const sf::RenderWindow & window, const tgui::Gui & gui)
+// With the panels hidden (F1) only a warning is still drawn, by DiagnosticsUi::drawFallback.
+static bool isOnPanel(const tgui::Gui& gui, bool panels_shown, float x, float y)
+{
+	for (const auto& widget : gui.getWidgets())
+		if (widget->isVisible() && (panels_shown || widget->getWidgetName() == "toast") && widget->isMouseOnWidget({ x, y }))
+			return true;
+	return false;
+}
+
+bool is_mouse_on_widgets(const sf::RenderWindow & window, const tgui::Gui & gui, bool panels_shown)
 {
     static bool started_on_gui = false;
     static bool mouse_was_pressed = false;
 
-    bool mouse_currently_over_gui = false;
-	for (const auto& gui_element : gui.getWidgets())
-	{
-		if (!gui_element->isVisible())
-			continue;
-
-		const sf::Vector2i mousePos = input::mousePosition(window);
-		if (gui_element->isMouseOnWidget(sf::Vector2f(mousePos.x, mousePos.y)))
-        {
-            mouse_currently_over_gui = true;
-            break;
-        }
-	}
+	const sf::Vector2f mouse(input::mousePosition(window));
+	const bool mouse_currently_over_gui = isOnPanel(gui, panels_shown, mouse.x, mouse.y);
 
     bool mouse_pressed = input::isMouseDown(sf::Mouse::Left) || input::isMouseDown(sf::Mouse::Right);
     
@@ -71,15 +72,14 @@ void Space::nameWidgets()
 	simInfo->setWidgetName("sim_info");
 	toolInfo->setWidgetName("ship_tool");
 	saveStateInfo->setWidgetName("save_message");
-	pausedInfo->setWidgetName("paused");
 	for (int i = 0; i < 3; ++i)
 		eventLabels[i]->setWidgetName("event_" + std::to_string(i + 1));
 	functions->setWidgetName("tools");
 	newPlanetInfo->setWidgetName("tool_info");
 	objectTypeSelector->setWidgetName("object_type");
+	objectMadeOfSelector->setWidgetName("object_made_of");
 	massSlider->setWidgetName("mass");
-	timeStepLabel->setWidgetName("timestep_label");
-	timeStepSlider->setWidgetName("timestep");
+	speedStrip->setWidgetName("speed_buttons");
 
 	editObjectButton->setWidgetName("edit_button");
 	optionsButton->setWidgetName("options_button");
@@ -105,6 +105,8 @@ void Space::nameWidgets()
 	autoBoundSizeSlider->setWidgetName("autobound_size");
 	fuelBurnLabel->setWidgetName("fuel_burn_label");
 	fuelBurnSlider->setWidgetName("fuel_burn");
+	lifeRateLabel->setWidgetName("life_rate_label");
+	lifeRateSlider->setWidgetName("life_rate");
 	temperatureUnitLabel->setWidgetName("temperature_unit_label");
 	temperatureUnitSelector->setWidgetName("temperature_unit");
 	maxParticlesLabel->setWidgetName("max_particles_label");
@@ -174,15 +176,14 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	gui.add(simInfo);
 	gui.add(toolInfo);
 	gui.add(saveStateInfo);
-	gui.add(pausedInfo);
 	for (auto& lbl : eventLabels) gui.add(lbl);
 	gui.add(functions);
 	gui.add(editObjectButton);
 	gui.add(newPlanetInfo);
 	gui.add(objectTypeSelector);
+	gui.add(objectMadeOfSelector);
 	gui.add(massSlider);
-	gui.add(timeStepLabel);
-	gui.add(timeStepSlider);
+	gui.add(speedStrip);
 
 	gui.add(optionsMenu);
 	// Same centered placement as Space::initSetup() (menu is 380x438).
@@ -197,12 +198,6 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	gui.add(saveScenarioDialog);
 	gui.add(quitDialog);
 	nameWidgets();
-	// Also when dragged, or the next sync with the settings would put the old value back.
-	timeStepSlider->onValueChange([this](float value) {
-		if (!suppress_option_save)
-			config.timestep_slider_value = value;
-	});
-
 	// Diagnostics overlay (toast/badge/log window) added after everything else
 	// so it draws on top and is covered by is_mouse_on_widgets automatically.
 	diagnostics_ui = std::make_unique<DiagnosticsUi>(gui, window, *this);
@@ -229,6 +224,9 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 	sf::Event event;
 	bool ticker_click_consumed = false;
+	// The last single click on the event ticker. A double click is for its world: by the second click the rows
+	// may have moved down, and Object Info may be under the mouse.
+	struct { int target{ -1 }; int row{ -1 }; sf::Vector2i at; sf::Clock since; } ticker_click;
 	bool editButtonWasVisible = false;
 	while (window.isOpen())
 	{
@@ -250,7 +248,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			ship.charge_level = 0.0;
 		}
 
-		timestep = config.paused ? 0.0 : timeStepSlider->getValue();
+		timestep = config.paused ? 0.f : std::clamp(config.timestep_slider_value, 0.f, MAX_TIMESTEP);
 
 		// Check if mouse is inside the window bounds
 		sf::Vector2i mousePos = input::mousePosition(window);
@@ -258,7 +256,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			&& mousePos.x < static_cast<int>(window.getSize().x)
 			&& mousePos.y < static_cast<int>(window.getSize().y);
 
-        is_mouse_on_gui = !mouse_in_window || is_mouse_on_widgets(window, gui);
+        is_mouse_on_gui = !mouse_in_window || is_mouse_on_widgets(window, gui, config.show_gui);
 
 		// Event ticker hover: rows whose target planet still exists are interactive.
 		int newHovered = -1;
@@ -304,6 +302,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			.is_mouse_on_widgets = is_mouse_on_gui,
 			.mass_slider = massSlider,
 			.object_type_selector = objectTypeSelector,
+			.made_of_selector = objectMadeOfSelector,
 			.new_object_info = newPlanetInfo,
 			.bound = bound,
 			.zoom = click_and_drag_handler.get_zoom()
@@ -316,18 +315,34 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			if (event.type == sf::Event::Closed)
 				window.close();
 
-			// Clicking a hovered event ticker row opens the info panel for its planet.
-			// Consume the press and matching release so the active tool doesn't also react.
+			// Clicking a hovered event ticker row opens the info panel for its planet, a double click also
+			// moves the camera there. Consume the press and matching release so the active tool doesn't also react.
 			if (event.type == sf::Event::MouseButtonPressed && event.mouseButton.button == sf::Mouse::Left
-				&& !ticker_click_consumed && hovered_event >= 0
-				&& static_cast<size_t>(hovered_event) < life_events.size())
+				&& !ticker_click_consumed)
 			{
-				const int target = life_events[hovered_event].target_id;
-				if (target >= 0 && findPlanetPtr(target))
+				const sf::Vector2i at(event.mouseButton.x, event.mouseButton.y);
+				const bool second = ticker_click.target >= 0 && config.show_gui
+					&& (hovered_event == ticker_click.row || hovered_event < 0)
+					&& std::abs(at.x - ticker_click.at.x) <= 4 && std::abs(at.y - ticker_click.at.y) <= 4
+					&& ticker_click.since.getElapsedTime() < static_cast<sf::Time>(tgui::getDoubleClickTime());
+				if (second)
 				{
-					object_info.activate(target);
+					system_insight.go_to(ticker_click.target);
+					ticker_click.target = -1;
 					ticker_click_consumed = true;
 					continue;
+				}
+				ticker_click.target = -1;
+				if (hovered_event >= 0 && static_cast<size_t>(hovered_event) < life_events.size())
+				{
+					const int target = life_events[hovered_event].target_id;
+					if (target >= 0 && findPlanetPtr(target))
+					{
+						object_info.activate(target);
+						ticker_click = { target, hovered_event, at, sf::Clock() };
+						ticker_click_consumed = true;
+						continue;
+					}
 				}
 			}
 			if (event.type == sf::Event::MouseButtonReleased && event.mouseButton.button == sf::Mouse::Left
@@ -348,18 +363,31 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			else if (!object_info.is_typing() && !system_insight.is_focused())
 				hotkeys(event, mainView, window);
 
-			if (event.type == sf::Event::MouseWheelScrolled)
+			const bool is_press = event.type == sf::Event::MouseButtonPressed;
+			const bool is_wheel = event.type == sf::Event::MouseWheelScrolled;
+			const bool on_panel = (is_press && isOnPanel(gui, config.show_gui, event.mouseButton.x, event.mouseButton.y))
+				|| (is_wheel && isOnPanel(gui, config.show_gui, event.mouseWheelScroll.x, event.mouseWheelScroll.y));
+			if (is_wheel)
 			{
 				// Scrolling over GUI panels (e.g. System Insight table) must not zoom the world.
 				if (!is_mouse_on_gui)
 					click_and_drag_handler.update(mainView, window, event, !object_tracker.is_active());
 			}
-			else if (!object_tracker.is_active())
+			else if (!(is_press && on_panel))
 			{
-				click_and_drag_handler.update(mainView, window, event, !object_tracker.is_active());
+				// Dragging the view stops following. Until then the moves are held back, so that the drag then
+				// starts from where the view was grabbed.
+				if (click_and_drag_handler.drag_distance(event) > FOLLOW_DETACH_DISTANCE)
+					object_tracker.deactivate();
+				if (!object_tracker.is_active() || event.type != sf::Event::MouseMoved)
+					click_and_drag_handler.update(mainView, window, event);
 			}
 
-			gui.handleEvent(event);
+			// Hidden panels get no clicks and no wheel, but still the release of a button pressed before F1.
+			if (config.show_gui || on_panel || !(is_press || is_wheel))
+				gui.handleEvent(event);
+			else if (is_press)
+				gui.unfocusAllWidgets(); // as a click next to the panels does
 			if (event.type == sf::Event::MouseButtonReleased)
 				releaseKeyboard(gui);
 
@@ -422,24 +450,9 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 
 		const sf::Clock drawClock;
 
-		// Draw scene to bloom render target or directly to window
-		const auto lenses = body_renderer.findLenses(planets, mainView, window.getSize());
-		const bool useScene = bloom.isAvailable() && (config.bloom_enabled || !lenses.empty());
-		sf::RenderTarget& target = useScene ?
-			static_cast<sf::RenderTarget&>(bloom.getSceneTarget()) :
-			static_cast<sf::RenderTarget&>(window);
+		body_renderer.updateInflow(planets, [this](const Planet& hole) { return matterFallingInto(hole); });
 
-		LayerContext layerCtx{
-			*this,
-			&target,
-			window,
-			mainView,
-			click_and_drag_handler.get_zoom(),
-			iteration,
-			window.getSize().x,
-			window.getSize().y,
-			config.viz_density
-		};
+		LayerContext picture{ *this, window, bloom, mainView, click_and_drag_handler.get_zoom() };
 		// Anchor the unified layer indicator panel 8px left of the leftmost
 		// visible bottom-right icon, with its bottom aligned to the icon row.
 		{
@@ -452,45 +465,16 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			const float iconBottom = optionsPos.y + optionsButton->getSize().y;
 			const sf::Vector2f winSize(static_cast<float>(window.getSize().x),
 				static_cast<float>(window.getSize().y));
-			layerCtx.layerIndicatorRightInset = winSize.x - (leftmostIconX - 8.0f);
-			layerCtx.layerIndicatorBottomInset = winSize.y - iconBottom;
+			picture.layerIndicatorRightInset = winSize.x - (leftmostIconX - 8.0f);
+			picture.layerIndicatorBottomInset = winSize.y - iconBottom;
 		}
 		const auto placed = mouse_in_window ? bodyBeingPlaced(context) : std::nullopt;
 		if (placed)
-			layerCtx.placedBody = &*placed;
-		visualizations.update(layerCtx);
+			picture.placedBody = &*placed;
+		visualizations.update(picture);
 
-		// Black holes bend the scene, but not the layers that show values.
-		const bool keepExact = useScene && !lenses.empty() && visualizations.hasExact(layerCtx);
-		if (keepExact)
-			visualizations.drawExact(layerCtx, bloom.getExactTarget());
-
-		target.clear(keepExact ? sf::Color::Transparent : sf::Color::Black);
-		target.setView(mainView);
-
-		// Layer underlays (field heatmaps) go behind the planets in the scene target.
-		visualizations.drawScene(layerCtx);
-
-		body_renderer.draw(target, planets);
-		ship.draw(target);
-		drawDust(target);
-		drawEffects(target);
-		drawColonyShips(target);
-
-		if (bound.isActive())
-			bound.render(target, click_and_drag_handler.get_zoom());
-
-		if (useScene)
-		{
-			window.clear(sf::Color::Black);
-			bloom.apply(window, lenses, config.bloom_enabled);
-		}
-
-		window.setView(mainView);
-		body_renderer.drawBlackHoles(window, planets, [this](const Planet& hole) { return matterFallingInto(hole); });
-
-		// Layer overlays (life rings / civ connections) go on the window, crisp and unbloomed.
-		visualizations.drawOverlay(layerCtx);
+		dust_in_view.clear();
+		drawWorld(picture);
 
 		// Draw overlays directly to window (not bloomed)
 		executeFunction(context);
@@ -507,7 +491,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		// Panels are made for exact pixels: antialiasing would blur their thin lines.
 		glDisable(GL_MULTISAMPLE);
 		if (config.show_gui)
-			visualizations.drawLegends(layerCtx);
+			visualizations.drawLegends(picture);
 
 		if (config.show_gui)
 			gui.draw();

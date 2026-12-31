@@ -105,6 +105,9 @@ add_custom_command(TARGET Gravity-Simulator  POST_BUILD
     ${CMAKE_BINARY_DIR}/SFML/lib ${CMAKE_BINARY_DIR}/bin
     COMMAND ${CMAKE_COMMAND} -E copy_directory
     ${CMAKE_BINARY_DIR}/TGUI/lib ${CMAKE_BINARY_DIR}/bin
+    # Copying leaves old files behind, and every file in scenarios/ is listed in the game.
+    COMMAND ${CMAKE_COMMAND} -E rm -rf
+    $<TARGET_FILE_DIR:Gravity-Simulator>/resources/scenarios ${CMAKE_BINARY_DIR}/scenarios
     # Runtime assets next to the executable (keeps resources/shaders/ layout).
     COMMAND ${CMAKE_COMMAND} -E copy_directory
     ${CMAKE_SOURCE_DIR}/resources $<TARGET_FILE_DIR:Gravity-Simulator>/resources

@@ -54,6 +54,14 @@ def test_disk_over_time(sim):
     assert run(sim, disk, 1500) == first
 
 
+def test_reset_forgets_whose_turn_it_was(sim):
+    """Dust is updated in turns: a reset starts them again, however many updates came before."""
+    first = run(sim, disk, 500)
+    for steps in (1, 2, 3):
+        sim.step(steps)
+        assert run(sim, disk, 500) == first
+
+
 def test_another_process_and_thread_count(sim):
     first = run(sim, disk, 500)
     with Sim(threads=1) as other:

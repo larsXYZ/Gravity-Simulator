@@ -1,12 +1,14 @@
 #include "object_info.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <iostream>
 #include "Space.h"
 #include "diagnostics.h"
 #include "input.h"
 #include "physics_utils.h"
+#include "composition.h"
 #include <iomanip>
 #include <limits>
 #include <sstream>
@@ -28,7 +30,17 @@ namespace
 	constexpr float kInfoGapAroundSeparator = 4.0f;
 	constexpr float kInfoGapBeforeFlavor = 3.0f;
 	constexpr float kInfoBottomMargin = 78.0f; // clears the 3-row event ticker (top edge at 100% - 64)
-	constexpr size_t kInfoMaxRows = 10;        // 7 stat rows + up to 3 atmosphere/life rows
+	constexpr size_t kInfoMaxRows = 17;        // a world: 8 rows above the line and up to 9 below it
+	// The follow button, at the right end of the name's line. Wide enough for both of its texts, so that nothing moves.
+	constexpr float kFollowWidth = 92.0f;
+	constexpr float kFollowHeight = 18.0f;
+	constexpr float kInfoNameWidth = kInfoContentWidth - kFollowWidth - kInfoTextPadding;
+
+	// Object Editor
+	constexpr float kEditBoxX = 70.0f;
+	constexpr float kEditBoxWidth = 120.0f;
+	constexpr float kPartRowHeight = 16.0f;
+	constexpr float kPartSteps = 100.0f;		// from none to much; about a pixel each, so that the end is easy to hit
 
 	void setInfoLabelText(tgui::Label::Ptr& label, std::string& cache, const std::string& text)
 	{
@@ -37,6 +49,17 @@ namespace
 		cache = text;
 		label->setText(cache);
 	}
+}
+
+// temperature_info_string cuts the decimals off: this gives it the held degrees Celsius so that it shows the
+// nearest whole number of the chosen unit.
+static double heldKelvin(double celsius, TemperatureUnit unit)
+{
+	double shown = unit == TemperatureUnit::CELSIUS ? celsius
+		: std::round(unit == TemperatureUnit::FAHRENHEIT ? celsius * 1.8 + 32.0 : celsius + 273.15);
+	shown += shown < 0 ? -1e-6 : 1e-6;	// past the rounding of the conversion
+	return unit == TemperatureUnit::CELSIUS ? shown + 273.15
+		: unit == TemperatureUnit::FAHRENHEIT ? (shown - 32.0) / 1.8 + 273.15 : shown;
 }
 
 // Helper for double to string with precision
@@ -61,16 +84,46 @@ void ObjectInfo::deactivate()
 {
 	target_id = -1;
 	m_partner.clear();
+	m_words = {};
 	if (panel)
 		panel->setVisible(false);
 	if (m_infoWindow)
 		m_infoWindow->setVisible(false);
 }
 
+// Closed by the player. This also lets go of a followed body, whose button goes with the panel. The ship stays
+// followed. It ends the editing too, else the editor would come back with the next selected body.
+void ObjectInfo::close()
+{
+	if (m_space)
+	{
+		m_space->editPanelOpen = false;
+		if (!m_space->object_tracker.is_tracking_spaceship())
+			m_space->object_tracker.deactivate();
+	}
+	deactivate();
+}
+
+void ObjectInfo::toggleFollow()
+{
+	ObjectTracker& tracker = m_space->object_tracker;
+	if (tracker.is_active())
+		tracker.deactivate();
+	else if (is_active())
+		tracker.activate(target_id);
+	else if (m_space->ship.isExist())
+		tracker.activate_for_spaceship();
+}
+
 void ObjectInfo::activate(int new_target_id)
 {
 	if (target_id != new_target_id)
+	{
 		m_partner.clear();
+		m_words = {};
+		m_recipeTotal = 1.0;
+		m_recipeUsed = false;
+	}
 	target_id = new_target_id;
 	++selection_number;
 }
@@ -176,7 +229,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 	m_infoWindow->setPosition(5, "100% - 350");
 	m_infoWindow->setVisible(false);
 	m_infoWindow->setCloseBehavior(tgui::ChildWindow::CloseBehavior::Hide);
-	m_infoWindow->onClose([this]() { deactivate(); });
+	m_infoWindow->onClose([this]() { close(); });
 	gui.add(m_infoWindow, "object_info");
 
 	const sf::Color labelColor(70, 70, 70);
@@ -197,10 +250,23 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 		return label;
 	};
 
-	m_infoNameLabel = makeLabel(13, valueColor, true, kInfoContentWidth);
+	m_infoNameLabel = makeLabel(13, valueColor, true, kInfoNameWidth);
 	m_infoDescLabel = makeLabel(12, bodyColor, false, kInfoContentWidth);
 	m_infoNameLabel->setWidgetName("object_info_name");
 	m_infoDescLabel->setWidgetName("object_info_description");
+
+	m_followButton = tgui::Button::create("Follow");
+	m_followButton->setTextSize(11);
+	m_followButton->setSize(kFollowWidth, kFollowHeight);
+	m_followButton->setPosition(kInfoClientWidth - kInfoTextPadding - kFollowWidth, kInfoTextPadding - 2.0f);
+	m_followButton->onPress([this]() {
+		ObjectTracker& tracker = m_space->object_tracker;
+		if (tracker.get_target_id() == target_id)
+			tracker.deactivate();
+		else
+			tracker.activate(target_id);
+	});
+	m_infoWindow->add(m_followButton, "follow_button");
 
 	auto makeSeparator = [&]() {
 		auto sep = tgui::Panel::create();
@@ -236,13 +302,13 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 	panel->setPosition("100% - 230", 100);
 	panel->setVisible(false);
 	panel->setCloseBehavior(tgui::ChildWindow::CloseBehavior::Hide);
-	panel->onClose([this]() { deactivate(); });
+	panel->onClose([this]() { close(); });
 	gui.add(panel, "object_editor");
 
 		float y = 5;
 		float labelWidth = 65;
-		float boxX = 70;
-		float boxWidth = 120;
+		float boxX = kEditBoxX;
+		float boxWidth = kEditBoxWidth;
 		float rowHeight = 24;
 
 		auto addRow = [&](const std::string& labelText, const std::string& name, tgui::EditBox::Ptr& box, bool numeric = true) {
@@ -279,8 +345,10 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 		if (m_space && target_id != -1) {
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
 				try {
-					p->setMass(std::stod(val.toStdString()));
-					p->updateRadiAndType(); // Update radius and type based on mass
+					const double mass = std::stod(val.toStdString());
+					if (!(mass > 0.0 && mass <= (p->getType() == BLACKHOLE ? 1e12 : TYPED_MASS_MAX))) // holes never burst; 1e12 is the most in files
+						throw std::out_of_range("mass");
+					p->giveMass(mass);
 					p->forgetAcceleration(); // the others feel another pull now
 				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Mass"); }
 			}
@@ -293,6 +361,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 			if (auto* p = m_space->findPlanetPtr(target_id)) {
 				try {
 					p->setTemp(std::stod(val.toStdString()));
+					p->updateDerived(); // its kind, also while paused
 				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Temp"); }
 			}
 		}
@@ -363,17 +432,6 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 		}
 	});
 
-	addRow("Atmo Pot:", "edit_atmosphere_potential", atmoPotBox);
-	atmoPotBox->onReturnKeyPress([this](const tgui::String& val) {
-		if (m_space && target_id != -1) {
-			if (auto* p = m_space->findPlanetPtr(target_id)) {
-				try {
-					p->setAtmospherePotensial(std::stod(val.toStdString()));
-				} catch (...) { diag::warn("Editor", "Invalid number ignored", "Atmo Pot"); }
-			}
-		}
-	});
-
 	auto lifeLabel = tgui::Label::create("Life Level:");
 	lifeLabel->setPosition(5, y + 2);
 	lifeLabel->setSize(labelWidth, 18);
@@ -381,7 +439,7 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 	lifeLabel->setTextSize(12);
 	panel->add(lifeLabel, "edit_life_label");
 
-	lifeLevelSelector = tgui::ComboBox::create();
+	lifeLevelSelector = std::make_shared<OpenableList>();
 	lifeLevelSelector->setPosition(boxX, y);
 	lifeLevelSelector->setSize(boxWidth, 20);
 	lifeLevelSelector->setTextSize(12);
@@ -410,7 +468,147 @@ void ObjectInfo::setup(Space& space, tgui::Gui& gui)
 	panel->add(lifeLevelSelector, "edit_life");
 	y += rowHeight;
 
+	m_madeOfY = y;
+	setupMadeOf();
+}
+
+void ObjectInfo::setupMadeOf()
+{
+	const auto addLabel = [this](const std::string& labelText, const std::string& name, int size) {
+		auto label = tgui::Label::create(labelText);
+		label->getRenderer()->setTextColor(sf::Color::Black);
+		label->setTextSize(size);
+		panel->add(label, name);
+		return label;
+	};
+	m_madeOfLabel = addLabel("Made of:", "edit_made_of_label", 12);
+	m_madeOfSelector = std::make_shared<OpenableList>();
+	m_madeOfSelector->setSize(kEditBoxWidth, 20);
+	m_madeOfSelector->setTextSize(12);
+	for (const WorldClass kind : MADE_OF_KINDS)
+		m_madeOfSelector->addItem(className(kind));
+	m_madeOfSelector->setItemsToDisplay(m_madeOfSelector->getItemCount());
+	m_madeOfSelector->onItemSelect([this](int item) {
+		if (!ignore_change_signals && item >= 0)
+			chooseKind(MADE_OF_KINDS[item]);
+	});
+	panel->add(m_madeOfSelector, "edit_made_of");
+
+	m_noneLabel = addLabel("none", "edit_parts_none", 11);
+	m_muchLabel = addLabel("much", "edit_parts_much", 11);
+	for (int i = 0; i < Composition::PARTS; ++i)
+	{
+		const auto part = static_cast<Composition::Part>(i);
+		const std::string name = std::string("edit_part_") + Composition::PART_NAMES[i];
+		std::string word = PlanetWords::partWord(part);
+		word[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(word[0])));
+
+		PartRow row;
+		row.label = addLabel(word + ":", name + "_label", 12);
+		row.slider = tgui::Slider::create(0, kPartSteps);
+		row.slider->setStep(1);
+		row.slider->setSize(kEditBoxWidth, 8);
+		row.slider->setChangeValueOnScroll(false);	// the wheel over the panel is meant for the view
+		row.slider->onValueChange([this, part](float value) {
+			if (!ignore_change_signals)
+				movePart(part, value / kPartSteps);
+		});
+		panel->add(row.slider, name);
+		m_partRows.push_back(std::move(row));
+	}
+	layoutMadeOf(false, false);
+}
+
+void ObjectInfo::layoutMadeOf(bool kinds, bool parts)
+{
+	if (kinds == m_kindsShown && parts == m_partsShown)
+		return;
+	m_kindsShown = kinds;
+	m_partsShown = parts;
+	float y = m_madeOfY;
+
+	m_madeOfLabel->setVisible(kinds);
+	m_madeOfSelector->setVisible(kinds);
+	m_madeOfLabel->setPosition(5, y + 2);
+	m_madeOfSelector->setPosition(kEditBoxX, y);
+	if (kinds)
+		y += 24;
+
+	m_noneLabel->setVisible(parts);
+	m_muchLabel->setVisible(parts);
+	m_noneLabel->setPosition(kEditBoxX - 2, y - 1);
+	m_muchLabel->setPosition(kEditBoxX + kEditBoxWidth + 2 - m_muchLabel->getSize().x, y - 1);
+	if (parts)
+		y += 14;
+	for (const PartRow& row : m_partRows)
+	{
+		row.label->setVisible(parts);
+		row.slider->setVisible(parts);
+		row.label->setPosition(5, y);
+		row.slider->setPosition(kEditBoxX, y + 5);
+		if (parts)
+			y += kPartRowHeight;
+	}
 	panel->setSize(200, y + 25);
+}
+
+void ObjectInfo::chooseKind(WorldClass kind)
+{
+	Planet* target = m_space ? m_space->findPlanetPtr(target_id) : nullptr;
+	if (!target)
+		return;
+	PlanetState planet = target->getPlanet();
+	PlanetRules::makeOf(planet, kind);
+	target->remake(planet);
+	m_recipeTotal = 1.0;
+}
+
+// Only what it is made of changes. The same positions give the same world, whatever it was before: no sea floor is
+// left bare (setPlanet).
+void ObjectInfo::movePart(Composition::Part part, double position)
+{
+	Planet* target = m_space ? m_space->findPlanetPtr(target_id) : nullptr;
+	if (!target)
+		return;
+	m_draggedPart = part;
+	m_recipeUsed = true;
+	PlanetState planet = target->getPlanet();
+	setRecipeAmount(planet.made, m_recipeTotal, part, recipeAmount(part, position));
+	target->remake(planet);
+}
+
+// The sliders follow the world. Nothing is written to it here.
+void ObjectInfo::updateMadeOf(const Planet& target)
+{
+	const BodyType type = target.getType();
+	const Composition& made = target.getComposition();
+	const bool solid = type == ROCKY || type == TERRESTRIAL;
+	// A body as heavy as a giant but made of rock has ground too. It keeps the sliders when they have just made it a giant.
+	const bool parts = made.known() && (solid || (type == GASGIANT && (m_recipeUsed || !PlanetRules::isGasWorld(target.getPlanet()))));
+	const bool kinds = parts && solid && target.getMass() >= ASTEROID_LIMIT && target.getMass() < TERRESTRIALLIMIT;
+	layoutMadeOf(kinds, parts);
+	if (!parts)
+		return;
+
+	if (!input::isMouseDown(sf::Mouse::Left))
+		m_draggedPart = -1;
+	ignore_change_signals = true;
+	for (int i = 0; i < Composition::PARTS; ++i)
+		if (i != m_draggedPart)
+			m_partRows[i].slider->setValue(static_cast<float>(kPartSteps * recipePosition(static_cast<Composition::Part>(i), made.body[i] * m_recipeTotal)));
+	if (kinds && !m_madeOfSelector->isOpen())	// else the choice made in it is lost before it is reported
+	{
+		const auto kind = madeOfKind(made, target.getWorldClass());
+		const int item = kind ? static_cast<int>(std::find(MADE_OF_KINDS.begin(), MADE_OF_KINDS.end(), *kind) - MADE_OF_KINDS.begin()) : -1;
+		if (item != m_madeOfSelector->getSelectedItemIndex())
+		{
+			if (item >= 0)
+				m_madeOfSelector->setSelectedItemByIndex(item);
+			else
+				m_madeOfSelector->deselectItem();
+		}
+	}
+	ignore_change_signals = false;
 }
 
 bool ObjectInfo::is_typing() const
@@ -425,7 +623,6 @@ bool ObjectInfo::is_typing() const
 	if (vxBox && vxBox->isFocused()) return true;
 	if (vyBox && vyBox->isFocused()) return true;
 	if (atmoBox && atmoBox->isFocused()) return true;
-	if (atmoPotBox && atmoPotBox->isFocused()) return true;
 	return false;
 }
 
@@ -469,20 +666,54 @@ void ObjectInfo::update_ui_values(Space& space, sf::RenderWindow& window)
 	if (!vxBox->isFocused()) vxBox->setText(d2s(target->getxv(), 4));
 	if (!vyBox->isFocused()) vyBox->setText(d2s(target->getyv(), 4));
 	if (!atmoBox->isFocused()) atmoBox->setText(d2s(target->getCurrentAtmosphere()));
-	if (!atmoPotBox->isFocused()) atmoPotBox->setText(d2s(target->getAtmospherePotensial()));
+
+	updateMadeOf(*target);
 
 	const auto curr_val = lifeLevelSelector->getSelectedItemIndex();
-	const auto new_val = static_cast<int>(target->getLife().getTypeEnum());
+	const auto new_val = target->getLife().getStoredLevel();	// also of dormant life, so that "Lifeless" can take it away
 	
 	// Ugly fix: If the user has interacted with the mouse in the last second, don't update the box
 	bool recentlyInteracted = m_lastInteractionClock.getElapsedTime().asSeconds() < 1.0f;
 
-	if (lifeLevelSelector && !is_focused(window) && !recentlyInteracted && curr_val != new_val)
+	if (!lifeLevelSelector->isOpen() && !is_focused(window) && !recentlyInteracted && curr_val != new_val)
 	{
 		ignore_change_signals = true;
 		lifeLevelSelector->setSelectedItemByIndex(new_val);
 		ignore_change_signals = false;
 	}
+}
+
+// The lab keeps number and unit together with a space that does not break; the game's labels have no such
+// space. In a line that is too long the bracket goes to the next line, with the word before it when the words
+// alone are too long as well.
+std::string ObjectInfo::wrapAir(std::string air)
+{
+	if (const size_t at = air.find("\xc2\xa0"); at != std::string::npos)
+		air.replace(at, 2, " ");
+	text.setCharacterSize(12);
+	const auto fits = [this](const std::string& line) {
+		text.setString(line);
+		return text.getLocalBounds().width <= kInfoValueWidth - 4;
+	};
+	const size_t bracket = air.rfind(" (");
+	if (bracket == std::string::npos || bracket == 0 || fits(air))
+		return air;
+	const size_t at = fits(air.substr(0, bracket)) ? bracket : air.rfind(' ', bracket - 1);
+	if (at != std::string::npos)
+		air[at] = '\n';
+	return air;
+}
+
+// Bottom left above the event ticker. In a small window a tall one reaches down over the ticker instead of out
+// of the top, and stands beside the tools instead of under them.
+sf::Vector2f ObjectInfo::anchorPosition() const
+{
+	const auto* parent = m_infoWindow->getParent();
+	sf::Vector2f anchor(5.0f, std::max(0.0f, std::floor(parent->getSize().y - kInfoBottomMargin - m_infoWindow->getSize().y)));
+	if (const auto tools = parent->get("tool_info"); tools && tools->isVisible()
+		&& anchor.y < tools->getPosition().y + tools->getFullSize().y)
+		anchor.x = std::ceil(tools->getPosition().x + tools->getFullSize().x) + 5.0f;
+	return anchor;
 }
 
 void ObjectInfo::update_info_text()
@@ -501,18 +732,31 @@ void ObjectInfo::update_info_text()
 	};
 	std::vector<RowData> statRows;
 	std::vector<RowData> lifeRows;
-	statRows.reserve(7);
-	lifeRows.reserve(3);
+	statRows.reserve(8);
+	lifeRows.reserve(9);
 
-	statRows.push_back({ "Type", target->getDisplayName() });
-	statRows.push_back({ "Radius", std::to_string(static_cast<int>(target->getRadius())) });
+	// A world is told in words (planet_words.h); stars, brown dwarfs and remnants have their numbers only.
+	const WorldClass worldClass = target->getWorldClass();
+	const bool world = worldClass != WorldClass::None;
+	const Life& life = target->getLife();
+	PlanetWords::Info words;
+	if (world)
+		words = PlanetWords::info(target->getPlanet(), worldClass, m_words, target->getStarWarmth(), life.getTypeEnum());
+
+	statRows.push_back({ "Type", world ? words.top.front().value : target->getDisplayName() });
+	statRows.push_back({ "Radius", world ? PlanetWords::amount(target->getRadius())
+		: std::to_string(static_cast<int>(target->getRadius())) });
 	statRows.push_back({ "Mass", PhysicsUtils::massText(target->getMass()) });
+	if (target->getType() != BLACKHOLE) // no surface
+		statRows.push_back({ "Gravity", PlanetWords::amount(surfaceGravity(target->getMass(), target->getRadius())) + " g" });
 	{
 		std::ostringstream s;
 		s << std::fixed << std::setprecision(2) << std::hypot(target->getxv(), target->getyv());
 		statRows.push_back({ "Speed", s.str() });
 	}
-	statRows.push_back({ "Temperature", Space::temperature_info_string(target->getTemp(), selected_temp_unit) });
+	// For a world the number is held, so that it does not flicker.
+	statRows.push_back({ "Temperature", Space::temperature_info_string(
+		world ? heldKelvin(words.celsius, selected_temp_unit) : target->getTemp(), selected_temp_unit) });
 
 	Planet* target_parent = m_space->findPlanetPtr(m_partner.get());
 	if (target_parent)
@@ -521,32 +765,29 @@ void ObjectInfo::update_info_text()
 
 	if (target->hasFuel() || target->isFuelDepleted())
 	{
-		int pct = static_cast<int>(target->fuelFraction() * 100.0);
+		int pct = static_cast<int>(std::min(target->fuelFraction(), 1.0) * 100.0); // a star that became a brown dwarf has more than its tank holds
 		statRows.push_back({ "Fuel", std::to_string(pct) + "%" });
 	}
 
-	const bool hasLife = target->getLife().getTypeEnum() != 0;
-	const bool isTerrestrial = target->getType() == TERRESTRIAL;
-	if (isTerrestrial)
+	if (world)
 	{
-		lifeRows.push_back({ "Atmosphere", std::to_string((int)target->getCurrentAtmosphere()) + " / " +
-			std::to_string((int)target->getAtmospherePotensial()) + " kPa" });
-	}
-	if (hasLife)
-	{
-		lifeRows.push_back({ "Biomass", std::to_string((int)target->getLife().getBmass()) + " MT" });
-		lifeRows.push_back({ "Life", target->getLife().getTypeString() });
+		statRows.push_back({ "Made of", words.top.back().value });
+		for (const PlanetWords::Row& row : words.bottom)
+			lifeRows.push_back({ row.label, row.label == "Air" ? wrapAir(row.value) : row.value });
 	}
 
-	// Existing flavor behavior is preserved: lifeless terrestrial worlds keep the
-	// generic "Lifeless planet..." text and living worlds keep their life/civ text.
+	// The people of the planet, with their name.
 	std::string flavorText;
-	if (hasLife || isTerrestrial)
-		flavorText = target->getFlavorTextLife();
+	if (life.hasCivilization())
+		flavorText = target->getFlavorTextLife(PlanetWords::peoplePlace(target->getPlanet(), target->getStarWarmth(), life.getTypeEnum(), m_words));
 
 	setInfoLabelText(m_infoNameLabel, m_infoNameText, target->getName());
-	setInfoLabelText(m_infoDescLabel, m_infoDescText, target->getObjectDescription());
+	setInfoLabelText(m_infoDescLabel, m_infoDescText, world ? words.about : target->getObjectDescription());
 	setInfoLabelText(m_infoFlavorLabel, m_infoFlavorText, flavorText);
+
+	const tgui::String follow = m_space->object_tracker.get_target_id() == target_id ? "Stop following" : "Follow";
+	if (m_followButton->getText() != follow)
+		m_followButton->setText(follow);
 
 	const size_t totalRows = statRows.size() + lifeRows.size();
 	for (size_t i = 0; i < m_infoRows.size(); ++i)
@@ -625,42 +866,29 @@ void ObjectInfo::update_info_text()
 	const float clientHeight = std::ceil(y + kInfoTextPadding);
 	const sf::Vector2f desiredClientSize(kInfoClientWidth, clientHeight);
 
-	// Only resize/re-anchor when the client size changes, so dragging the window
-	// stays possible during live value updates (width never changes).
+	// The window follows its default place until the user drags it. The width never changes.
+	const tgui::Vector2f oldPos = m_infoWindow->getPosition();
+	const bool anchored = !m_infoLaidOut
+		|| (std::abs(oldPos.x - m_infoAnchor.x) < 0.5f && std::abs(oldPos.y - m_infoAnchor.y) < 0.5f);
+	const float oldBottom = oldPos.y + m_infoWindow->getSize().y;
 	const sf::Vector2f currentClientSize = m_infoWindow->getClientSize();
-	if (std::abs(currentClientSize.x - desiredClientSize.x) > 0.01f ||
-		std::abs(currentClientSize.y - desiredClientSize.y) > 0.01f)
-	{
-		const sf::Vector2f oldPos = m_infoWindow->getPosition();
-		const sf::Vector2f oldAbsPos = m_infoWindow->getAbsolutePosition();
-		const float oldBottom = oldAbsPos.y + m_infoWindow->getSize().y;
-
-		bool atDefaultAnchor = !m_infoLaidOut;
-		if (!atDefaultAnchor && m_infoWindow->getParent())
-		{
-			const sf::Vector2f parentSize = m_infoWindow->getParent()->getSize();
-			atDefaultAnchor = std::abs(oldAbsPos.x - 5.0f) < 0.5f &&
-				std::abs(oldBottom - (parentSize.y - kInfoBottomMargin)) < 0.5f;
-		}
-
+	const bool resized = std::abs(currentClientSize.x - desiredClientSize.x) > 0.01f ||
+		std::abs(currentClientSize.y - desiredClientSize.y) > 0.01f;
+	if (resized)
 		m_infoWindow->setClientSize(tgui::Vector2f(desiredClientSize.x, desiredClientSize.y));
 
-		if (atDefaultAnchor)
-		{
-			// Anchor bottom-left above the event ticker; the layout expression keeps it pinned on window resize.
-			const int bottomOffset = static_cast<int>(std::lround(kInfoBottomMargin + m_infoWindow->getSize().y));
-			const std::string yExpr = "100% - " + std::to_string(bottomOffset);
-			m_infoWindow->setPosition(5.0f, tgui::Layout(tgui::String(yExpr)));
-		}
-		else
-		{
-			// Dragged window: preserve the user's x and bottom edge so height changes
-			// expand upward instead of jumping horizontally.
-			const float newY = oldBottom - m_infoWindow->getSize().y;
-			m_infoWindow->setPosition(oldPos.x, newY);
-		}
-		m_infoLaidOut = true;
+	if (anchored)
+	{
+		m_infoAnchor = anchorPosition();
+		m_infoWindow->setPosition(m_infoAnchor.x, m_infoAnchor.y);
 	}
+	else if (resized)
+	{
+		// Dragged window: preserve the user's x and bottom edge so height changes
+		// expand upward instead of jumping horizontally.
+		m_infoWindow->setPosition(oldPos.x, std::max(0.0f, oldBottom - m_infoWindow->getSize().y));
+	}
+	m_infoLaidOut = true;
 	m_infoWindow->setVisible(true);
 }
 
@@ -690,8 +918,9 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 	// otherwise show them for the selected body only.
 	if (!space.config.layer_life)
 	{
-		space.drawLifeVisuals(window, *target);
-		space.drawCivConnections(window, *target, true);
+		const float zoom = space.click_and_drag_handler.get_zoom();
+		space.drawLifeVisuals(window, *target, zoom);
+		space.drawCivConnections(window, *target, zoom, true);
 	}
 
 	Planet* target_parent = space.findPlanetPtr(m_partner.get());
@@ -723,7 +952,7 @@ void ObjectInfo::render(Space& space, sf::RenderWindow& window)
 	// Thin connector line from the closest corner of the Object Info window to
 	// the selected body. Drawn in pixel space under the TGUI window (gui.draw
 	// happens later), so the window itself naturally occludes the line if needed.
-	if (m_infoWindow && m_infoWindow->isVisible())
+	if (space.config.show_gui && m_infoWindow && m_infoWindow->isVisible())
 	{
 		const sf::Vector2f winPos = m_infoWindow->getAbsolutePosition();
 		const sf::Vector2f winSize = m_infoWindow->getSize();

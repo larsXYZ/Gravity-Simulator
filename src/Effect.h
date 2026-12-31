@@ -2,6 +2,10 @@
 #include <SFML/Graphics.hpp>
 #include <vector>
 #include "shape_batch.h"
+#include "sim_objects/celestial_body.h"
+
+// How much of a torn body is still seen, from 1 to 0. The rest of the light is that of its pieces.
+inline double tornBodyLeft(double age) { return std::exp(-age / TORN_BODY_FADE); }
 
 // Effects are only for the eye: nothing in the simulation depends on them.
 struct Effect
@@ -32,6 +36,18 @@ struct StarshineFade : Effect
 {
 	double radius = 0.0;
 	double temperature = 0.0;
+};
+
+// A body that tides have torn, as it was: it fades while its pieces and dust begin to shine, so that neither light
+// nor colour jumps. It moves on along the path of the pieces.
+struct TornBodyFade
+{
+	CelestialBody body;
+	int heavy_id = -1;
+	double age = 0.0; // in time units, like that of the pieces
+
+	void update(const CelestialBody* heavy, bool gravity, double timestep);
+	[[nodiscard]] double left() const { return tornBodyLeft(age); }
 };
 
 void drawExplosions(ShapeBatch& shapes, const std::vector<Explosion>& explosions);

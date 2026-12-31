@@ -7,8 +7,12 @@ All bodies move on circles around the common centre of mass. Fuel burn is 0, so 
 import json
 import math
 import random
+from pathlib import Path
 
-from make_solar_system import G, OUT, body, polar
+from make_solar_system import G, body, polar
+
+# Test scenes, not shipped with the game.
+OUT = Path(__file__).resolve().parent.parent / "scenarios"
 
 
 def circle(r, angle, speed):
@@ -29,7 +33,7 @@ def write(file, bodies, camera, heat=1, **scenario):
         "camera": dict(cx=centre, cy=0, w=width, h=height),
         "bodies": bodies, "particles": [],
     }
-    (OUT.parent / f"{file}.json").write_text(json.dumps(save, separators=(",", ":")), encoding="utf8")
+    (OUT / f"{file}.json").write_text(json.dumps(save, separators=(",", ":")), encoding="utf8")
     print(f"wrote {file}: {len(bodies)} bodies")
 
 

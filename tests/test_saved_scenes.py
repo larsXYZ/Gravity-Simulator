@@ -3,7 +3,8 @@ import pytest
 
 from sim import ROOT
 
-SCENES = sorted((ROOT / "trailer" / "scenes").glob("*.json")) + sorted((ROOT / "scenarios").glob("*.json"))
+SCENES = sorted((ROOT / "trailer" / "scenes").glob("*.json")) + sorted((ROOT / "scenarios").glob("*.json")) \
+    + sorted((ROOT / "resources" / "scenarios").glob("*.json"))
 
 
 @pytest.mark.parametrize("scene", SCENES, ids=lambda p: p.stem)

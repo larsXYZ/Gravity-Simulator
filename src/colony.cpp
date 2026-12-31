@@ -576,7 +576,7 @@ int Space::findBestPlanetByRef(const Planet& query_planet)
 
 int Space::findBestPlanetByPosition(sf::Vector2f queryPos, int queryId)
 {
-	// Colony target: the CLOSEST colonizable world (rocky or terrestrial,
+	// Colony target: the CLOSEST colonizable world (rocky or terrestrial, not a gas cloud,
 	// life below civilization level) that no ship is already heading to.
 	// Technological colonies can settle any solid world, even ones that
 	// cannot naturally support life.
@@ -586,7 +586,7 @@ int Space::findBestPlanetByPosition(sf::Vector2f queryPos, int queryId)
 	for (size_t i = 0; i < planets.size(); i++)
 	{
 		const BodyType type = planets[i].getType();
-		if (type == ROCKY || type == TERRESTRIAL)
+		if ((type == ROCKY || type == TERRESTRIAL) && !planets[i].isCloud())
 		{
 			const int nr = planets[i].getLife().getTypeEnum();
 			if (nr >= 4) continue;
@@ -765,6 +765,8 @@ void Space::launchColonyShips()
 	}
 	// Global civs (level 5) also attempt launches on a cooldown; a successful
 	// arrival upgrades the source to interplanetary (level 6) in updateColonyShips.
+	if (config.life_rate <= 0.0)
+		return; // nothing develops, so no new ships
 	for (auto& planet : planets)
 	{
 		if (planet.getLife().getTypeEnum() == INTELLIGENT_GLOBAL)
@@ -787,7 +789,7 @@ void Space::updateColonyShips()
 		// Retarget if the destination vanished or developed its own civilization.
 		{
 			Planet* currentTarget = findPlanetPtr(ship.targetId);
-			if (!currentTarget || static_cast<int>(currentTarget->getLife().getTypeEnum()) >= 4)
+			if (!currentTarget || currentTarget->isCloud() || static_cast<int>(currentTarget->getLife().getTypeEnum()) >= 4)
 			{
 				const int newIdx = findBestPlanetByPosition(ship.pos, -1);
 				if (newIdx >= 0 && planets[newIdx].getId() != ship.targetId)
@@ -1011,7 +1013,7 @@ void Space::updateColonyShips()
 
 			const BodyType planetType = planet.getType();
 			const bool colonizable =
-				(planetType == ROCKY || planetType == TERRESTRIAL) &&
+				(planetType == ROCKY || planetType == TERRESTRIAL) && !planet.isCloud() &&
 				static_cast<int>(planet.getLife().getTypeEnum()) < 4;
 			if (colonizable)
 			{
@@ -1051,9 +1053,8 @@ void Space::updateColonyShips()
 	}
 }
 
-void Space::drawColonyShips(sf::RenderTarget& window)
+void Space::drawColonyShips(sf::RenderTarget& window, float zoom)
 {
-	const float zoom = click_and_drag_handler.get_zoom();
 	for (const auto& ship : colony_ships)
 	{
 		const float len = std::max(1.2f, 3.0f * zoom);

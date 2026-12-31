@@ -10,12 +10,13 @@
 class IParticleContainer
 {
 public:
-	~IParticleContainer() = default;
+	virtual ~IParticleContainer() = default;
 	virtual void update(const std::vector<Planet> & planets, const Bound &bound, double timestep, double curr_time, bool gravity_enabled, bool heat_enabled) = 0;
-	virtual void render_all(sf::RenderTarget &w) = 0;
+	virtual void render_all(sf::RenderTarget &w) = 0; // what is in its view
 	virtual void add_particle(const sf::Vector2f& position, const sf::Vector2f& velocity, double size, double removal_time, double initial_temp, bool ice = false, double born = -1.0, double inner_heat = 0.0) = 0;
 	// Removes up to this many particles that nobody will miss, to make room for new ones. Returns how many.
-	virtual size_t remove_spent(size_t wanted, const sf::FloatRect& view, double curr_time) = 0;
+	// views: what is seen now, of each picture.
+	virtual size_t remove_spent(size_t wanted, const std::vector<sf::FloatRect>& views, double curr_time) = 0;
 	virtual void clear() = 0;
 	virtual size_t size() const = 0;
 	// Dust within reach of a body on a path that ends in it.
@@ -31,6 +32,7 @@ public:
 #include <vector>
 #include <array>
 #include <algorithm>
+#include <limits>
 #include <numeric>
 
 #include "legacy_particle.h"
@@ -41,8 +43,7 @@ class DecimatedLegacyParticleContainer : public IParticleContainer
 	constexpr static size_t decimation_factor{ 4 };
 
 	std::array<std::vector<LegacyParticle>, decimation_factor> particles;
-	sf::VertexArray body_vertices{ sf::Quads };
-	sf::VertexArray glow_vertices{ sf::Quads };
+	std::vector<sf::Vertex> body_vertices, glow_vertices; // squares
 	sf::Texture circle_texture;
 	bool texture_initialized{ false };
 
@@ -74,6 +75,19 @@ class DecimatedLegacyParticleContainer : public IParticleContainer
         circle_texture.setSmooth(true);
         texture_initialized = true;
     }
+
+	static void append_square(std::vector<sf::Vertex>& vertices, sf::Vector2f pos, float r, sf::Color color)
+	{
+		// Copied, because making a sf::Vertex takes long: that is code in a DLL.
+		static const sf::Vertex corners[4]{ { {}, { 0, 0 } }, { {}, { 32, 0 } }, { {}, { 32, 32 } }, { {}, { 0, 32 } } };
+		sf::Vertex* square = &*vertices.insert(vertices.end(), corners, corners + 4);
+		square[0].position = { pos.x - r, pos.y - r };
+		square[1].position = { pos.x + r, pos.y - r };
+		square[2].position = { pos.x + r, pos.y + r };
+		square[3].position = { pos.x - r, pos.y + r };
+		for (int i = 0; i < 4; ++i)
+			square[i].color = color;
+	}
 
 public:
 
@@ -191,41 +205,31 @@ public:
 	{
         if (!texture_initialized) init_texture();
 
+		const sf::Vector2f middle = window.getView().getCenter(), half = window.getView().getSize() / 2.0f;
 		body_vertices.clear();
 		glow_vertices.clear();
-
 		for (const auto& particle_vector : particles)
-		{
 			for (const auto& particle : particle_vector)
 			{
-				sf::Vector2f pos = particle.get_position();
-				float r = static_cast<float>(particle.get_render_radius());
-				sf::Color col = particle.get_color();
+				const sf::Vector2f pos = particle.get_position();
+				const auto r = static_cast<float>(particle.get_render_radius());
+				const auto glow = static_cast<float>(particle.get_glow_radius());
+				const float reach = std::max(r, glow);
+				if (std::abs(pos.x - middle.x) > half.x + reach || std::abs(pos.y - middle.y) > half.y + reach)
+					continue;
 
-				// Body Quad
-				body_vertices.append(sf::Vertex(sf::Vector2f(pos.x - r, pos.y - r), col, sf::Vector2f(0, 0)));
-				body_vertices.append(sf::Vertex(sf::Vector2f(pos.x + r, pos.y - r), col, sf::Vector2f(32, 0)));
-				body_vertices.append(sf::Vertex(sf::Vector2f(pos.x + r, pos.y + r), col, sf::Vector2f(32, 32)));
-				body_vertices.append(sf::Vertex(sf::Vector2f(pos.x - r, pos.y + r), col, sf::Vector2f(0, 32)));
-
-				// Heat Glow
-				const auto gr = static_cast<float>(particle.get_glow_radius());
-				if (gr > 0.0f)
+				append_square(body_vertices, pos, r, particle.get_color());
+				if (glow > 0.0f)
 				{
 					// Using higher alpha because the texture has falloff now
-					sf::Color glow_col = heat_color(particle.get_shown_temp());
-					glow_col.a = 120;
-
-					glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x - gr, pos.y - gr), glow_col, sf::Vector2f(0, 0)));
-					glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x + gr, pos.y - gr), glow_col, sf::Vector2f(32, 0)));
-					glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x + gr, pos.y + gr), glow_col, sf::Vector2f(32, 32)));
-					glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x - gr, pos.y + gr), glow_col, sf::Vector2f(0, 32)));
+					sf::Color color = particle.get_glow_color();
+					color.a = 120;
+					append_square(glow_vertices, pos, glow, color);
 				}
 			}
-		}
 
-		window.draw(glow_vertices, sf::RenderStates(&circle_texture));
-		window.draw(body_vertices, sf::RenderStates(&circle_texture));
+		window.draw(glow_vertices.data(), glow_vertices.size(), sf::Quads, &circle_texture);
+		window.draw(body_vertices.data(), body_vertices.size(), sf::Quads, &circle_texture);
 	}
 
 	void add_particle(const sf::Vector2f& position, const sf::Vector2f& velocity, double size, double removal_time, double initial_temp, bool ice = false, double born = -1.0, double inner_heat = 0.0) override
@@ -248,23 +252,29 @@ public:
 	// What is out of sight goes first, the farthest first. Of what can be seen only a little at a
 	// time, and the coldest, which hardly shows. Never rings and belts, which are made to
 	// last, or young dust: it belongs to what is going on.
-	size_t remove_spent(size_t wanted, const sf::FloatRect& view, double curr_time) override
+	size_t remove_spent(size_t wanted, const std::vector<sf::FloatRect>& views, double curr_time) override
 	{
 		if (wanted == 0)
 			return 0;
 		struct Spent { double score; LegacyParticle* particle; };
 		std::vector<Spent> hidden, seen;
-		const sf::Vector2f middle(view.left + view.width / 2, view.top + view.height / 2);
 		for (auto& bucket : particles)
 			for (auto& particle : bucket)
 			{
 				const double age = particle.get_born() < 0.0 ? DUST_LIFESPAN_MAX : curr_time - particle.get_born();
 				if (age < DUST_YOUNG || particle.get_removal_time() - curr_time > DUST_LIFESPAN_MAX)
 					continue;
-				const auto offset = particle.get_position() - middle;
 				const double size = std::max(particle.get_render_radius(), particle.get_glow_radius());
-				if (size < DUST_TINY * view.width || std::abs(offset.x) > view.width / 2 + size || std::abs(offset.y) > view.height / 2 + size)
-					hidden.push_back({ static_cast<double>(offset.x) * offset.x + static_cast<double>(offset.y) * offset.y, &particle });
+				bool visible = false;
+				double distance = std::numeric_limits<double>::max(); // squared, from the nearest view
+				for (const sf::FloatRect& view : views)
+				{
+					const sf::Vector2f offset = particle.get_position() - sf::Vector2f(view.left + view.width / 2, view.top + view.height / 2);
+					visible = visible || !(size < DUST_TINY * view.width || std::abs(offset.x) > view.width / 2 + size || std::abs(offset.y) > view.height / 2 + size);
+					distance = std::min(distance, static_cast<double>(offset.x) * offset.x + static_cast<double>(offset.y) * offset.y);
+				}
+				if (!visible)
+					hidden.push_back({ distance, &particle });
 				else if (age > DUST_OLD)
 					seen.push_back({ -particle.get_shown_temp(), &particle });
 			}
@@ -290,6 +300,7 @@ public:
 	{
 		for (auto & vector : particles)
 			vector.clear();
+		current_dec_simulation_target = 0;
 	}
 
 	size_t size() const override

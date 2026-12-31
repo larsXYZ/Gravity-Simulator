@@ -116,7 +116,7 @@ void BloomEffect::makeGlow(const sf::Texture& picture, sf::RenderTexture& result
 	}
 }
 
-void BloomEffect::apply(sf::RenderWindow& window, const std::vector<Lens>& lenses, bool glow, float threshold, float intensity, int passes)
+void BloomEffect::apply(sf::RenderTarget& window, const std::vector<Lens>& lenses, bool glow, float threshold, float intensity, int passes)
 {
 	sceneTexture.display();
 	if (!glow)

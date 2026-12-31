@@ -31,9 +31,10 @@ Proto-system (G): in circles under about 60 everything is lighter, so that nothi
 
 Masses under 1 are shown as 0 (cut off to a whole number), and a rocky body under 6 is called "Asteroid". Mercury has 0.37.
 
-- [ ] Only "Sol" comes with the game. The other seven files stay in the repository as test scenes in `scenarios/`
-- [ ] Every planet shows a mass, and none is called an asteroid
-- [ ] Types and feel come first, sizes do not matter; still stable over 100,000 steps
+- [x] Only "Sol" comes with the game. The other seven files stay in the repository as test scenes in `scenarios/`
+- [x] Every planet shows a mass, and none is called an asteroid (Mercury, Mars and the Moon: "Dwarf planet", the only other name a rocky body has)
+- [x] Types and feel come first, sizes do not matter; still stable over 100,000 steps (measured in the game, Release)
+- [x] Masses under 10 are shown with one decimal (user: "yes to decimals for less than 10 mass")
 - [ ] Names that really fit (iron world, desert, ice giant) come with the kinds of worlds in [planet-composition.md](planet-composition.md)
 
 ## C. Masses under 10 with one decimal

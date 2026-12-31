@@ -18,6 +18,7 @@ def game():
 def sim(game):
     """The game, emptied and with known settings. Fails the test if the game reported a new problem."""
     game.reset()
+    game.cmd("SET clouds 1")
     before = game.errors()
     yield game
     assert game.errors() == before, "the game reported warnings or errors"

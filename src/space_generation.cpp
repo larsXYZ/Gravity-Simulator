@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include "rng.h"
 #include "roche_limit.h"
 
 namespace {
@@ -17,47 +18,32 @@ struct GeneratedStarModel
 // Generated worlds start at least this much outside the shedding zone.
 constexpr double ROCHE_MARGIN = 1.03;
 
-// Shedding limit around a body of this mass for the rocky and terrestrial worlds of generated systems.
-double worldSheddingLimit(double heavyMass)
+// Shedding limit around a body of this mass for rocky and terrestrial worlds of this density.
+double worldSheddingLimit(double heavyMass, double density)
 {
-	constexpr double worldDensity = 0.5; // see CelestialBody::updateVisualProperties
-	return RocheLimit::zones(1.0 / worldDensity, std::cbrt(heavyMass), 0.0, false).shedding;
+	return RocheLimit::zones(1.0 / density, std::cbrt(heavyMass), 0.0, false).shedding;
 }
 
 // The centre of the systems that are too small for a star. Nearly as heavy as a brown dwarf can be:
 // around a lighter one the habitable world would be heated by the tides.
 constexpr double SMALL_SYSTEM_DWARF_MASS = 595.0;
 
-// The warm orbit of a world whose greenhouse atmosphere brings it to the life optimum.
-double warmOrbit(double heat)
+// Where a source of this heat gives this warmth (K, without air).
+double orbitOfWarmth(double heat, double warmth)
 {
-	const double habitableBaseTemp = static_cast<double>(LIFE_PREFERRED_TEMP) /
-		(1.0 + greenHouseEffectMult * static_cast<double>(LIFE_PREFERRED_ATMO));
-	return tempConstTwo * heat / habitableBaseTemp;
-}
-
-// How much lighter a proto-system has to be for all of it to start inside its circle: its
-// bodies start outside the shedding zone of the centre, at least two radii of the centre out.
-double protoScale(double centreMass, double restMass, int antall, double radius)
-{
-	const bool canBeTorn = antall > 0 && 1.4 * restMass / antall >= RocheLimit::MINIMUM_BREAKUP_SIZE;
-	const double density = centreMass >= TERRESTRIALLIMIT && centreMass < BROWNDWARFLIMIT ? 0.3 : 0.5;
-	double needed = 2.0 * std::cbrt(centreMass) / density;
-	if (canBeTorn)
-		needed = std::max(needed, ROCHE_MARGIN * worldSheddingLimit(centreMass));
-	return needed > radius ? std::pow(radius / needed, 3) : 1.0;
+	return tempConstTwo * heat / warmth;
 }
 
 GeneratedStarModel generatedStarModel(double mass)
 {
 	if (mass < GASGIANTLIMIT) // brown dwarf
-		return { std::cbrt(mass) / DENSITY_BROWNDWARF, warmOrbit(HEAT_BROWNDWARF_MULT * mass / SBconst) };
+		return { std::cbrt(mass) / DENSITY_BROWNDWARF, orbitOfWarmth(HEAT_BROWNDWARF_MULT * mass / SBconst, HABITABLE_WARMTH_DWARF) };
 
 	const double t = std::clamp((mass - GASGIANTLIMIT) / (STARLIMIT - GASGIANTLIMIT), 0.0, 1.0);
 	const double temp = TEMP_STAR_LOW + t * t * (TEMP_STAR_HIGH - TEMP_STAR_LOW);
 	const double density = 0.2 + (0.1 - 0.2) * t;
 	const double radius = std::cbrt(mass) / density;
-	return { radius, warmOrbit(radius * radius * temp) };
+	return { radius, orbitOfWarmth(radius * radius * temp, HABITABLE_WARMTH) };
 }
 
 // The asteroid belt comes beyond the outermost planet. Room is kept for the heaviest planet
@@ -71,11 +57,14 @@ struct Belt
 // Outer over inner edge of a belt that is squeezed to fit inside the circle.
 constexpr double NARROWEST_BELT = 1.12;
 
+// Beyond a planet that is more than this part of the star, the belt starts twice as far out.
+constexpr double OUTER_PART_MAX = 0.0125;
+
 // Where the belt lies when there is room for all of it.
 Belt beltBeyond(double orbit, double planetMassMax, double starMass)
 {
 	const double hill = orbit * std::cbrt(planetMassMax / (3.0 * starMass));
-	const double resonance = planetMassMax > 0.005 * starMass ? 2.12 : 1.32;
+	const double resonance = planetMassMax > OUTER_PART_MAX * starMass ? 2.12 : 1.32;
 	const double min = std::max(orbit + 3.5 * hill, resonance * orbit);
 	const double max = std::max(orbit * 1.45, min * 1.32);
 	const double center = std::sqrt(min * max);
@@ -93,6 +82,32 @@ double habitableMassMax(double starMass)
 	return std::clamp(0.035 * starMass, 22.0, 55.0);
 }
 
+// The habitable world is always terrestrial. The others are rocky, from ASTEROID_LIMIT on, or beyond the habitable
+// one also heavier giants, from GIANT_PART of the heaviest on.
+constexpr double HABITABLE_MASS_MIN = ROCKYLIMIT + 0.5;
+double rockyMassMax(double starMass) { return std::clamp(0.003 * starMass, 5.5, 8.0); }
+constexpr double GIANT_PART = 0.7;
+double giantMassMax(double starMass) { return std::max(0.0049 * starMass, 7.2); }
+
+// Moons: that of the habitable world is a world too where the tides leave room for one, up to MOON_PART of its
+// mass. All others are asteroids.
+constexpr double WORLD_MOON_MAX = 8.0;
+constexpr double MOON_PART = 0.25;
+// Closer than this part of the stretching zone, tides heat a moon that can be torn.
+constexpr double WARMING_TIDES = 0.92;
+
+// How often a world beyond the habitable one is a giant, and the moon of the habitable one is habitable too.
+constexpr double GIANT_CHANCE = 0.4;
+constexpr double LIVING_MOON_CHANCE = 0.5;
+
+// Neighbouring orbits are at least this many mutual Hill radii apart. Few planets can be closer together:
+// with more than CLOSE_PLANETS at the smaller distance some are lost within an hour.
+double hillSpacing(int planets)
+{
+	constexpr int CLOSE_PLANETS = 4;
+	return planets <= CLOSE_PLANETS ? 3.4 : 4.0;
+}
+
 // The widest orbit of a moon, as a part of the parent's Hill radius.
 constexpr double MOON_HILL_LIMIT = 0.33;
 
@@ -107,61 +122,89 @@ double centreWorldMass(double systemRadius)
 	const double gasGiant = std::pow(radius * 0.3, 3); // densities as in CelestialBody::updateDensity
 	if (gasGiant >= TERRESTRIALLIMIT)
 		return std::min(gasGiant, BROWNDWARFLIMIT - 1.0);
-	return std::clamp(std::pow(radius * 0.5, 3), 0.001, TERRESTRIALLIMIT - 1.0);
+	return std::clamp(std::pow(radius * EARTH_DENSITY, 3), 0.001, TERRESTRIALLIMIT - 1.0);
 }
 }
 
-double Space::protoMass(int totmass, int antall, double radius)
-{
-	const double centre = totmass * 5.0 / 12.0; // on average
-	return totmass * protoScale(centre, totmass - centre, antall, radius);
+// A proto-system: a centre, and around it clouds and, one body in so many, a rock. The best of many
+// recipes that were run for a long time: most of the mass stays, some of it in orbit, and worlds come out.
+namespace {
+constexpr double PROTO_MASS = 133.9;		// all of it, per cube root of the radius of the circle
+constexpr double PROTO_CENTRE_LOW = 0.42;	// part of the mass in the centre
+constexpr double PROTO_CENTRE_HIGH = 0.50;
+constexpr double PROTO_CENTRE_MAX = 595.0;	// no star at the start
+constexpr double PROTO_OBJECTS = 0.55;		// bodies around the centre, per radius of the circle
+constexpr double PROTO_OBJECTS_MAX = 0.8;	// more in small circles, where bodies would be heavy
+constexpr double PROTO_BODY_MEAN = 3.0;		// the mean mass is at most this; in small circles all is lighter
+constexpr double PROTO_BODY_MAX = 4.9;		// nobody but the centre starts at ASTEROID_LIMIT or more
+constexpr double PROTO_BODY_SPREAD = 0.4;	// of the mass of a body, either way
+constexpr int PROTO_ROCK_EVERY = 4;
+constexpr double PROTO_ROCK_WEIGHT = 1.8;	// rocks are heavier than clouds, and lie further out
+constexpr double PROTO_SPEED = 0.97;		// of a round orbit
+constexpr double PROTO_WILD = 0.5;			// random speed along x and y, at most this part of the above
 }
 
-void Space::randomPlanets(int totmass,int antall, double radius, sf::Vector2f pos, sf::Vector2f velocity)
+Space::ProtoPlan Space::protoPlan(double radius)
 {
-	double speedmultRandom = 0.00000070 * uniform_random(120*totmass, 150*totmass);
-	double angle = 0;
-	double delta_angle = 2*PI / antall;
-	double centermass = uniform_random(totmass / 3 , totmass / 2);
-	if (centermass <= 0) // too small a system to weigh anything
+	if (radius <= 0.0)
+		return {};
+	const double total = PROTO_MASS * std::cbrt(radius);
+	const double rest = total - std::min(total * (PROTO_CENTRE_LOW + PROTO_CENTRE_HIGH) / 2, PROTO_CENTRE_MAX);
+	const double wanted = std::max(PROTO_OBJECTS * radius, rest / PROTO_BODY_MEAN);
+	const int objects = std::max(1, static_cast<int>(std::lround(std::min(PROTO_OBJECTS_MAX * radius, wanted))));
+	return { objects, total * std::min(1.0, objects * PROTO_BODY_MEAN / rest) };
+}
+
+void Space::randomPlanets(double radius, sf::Vector2f pos, sf::Vector2f velocity)
+{
+	const int objects = protoPlan(radius).objects; // not from the random numbers, so that the preview knows it
+	if (objects <= 0)
 		return;
-	totmass -= centermass;
+	const double total = PROTO_MASS * std::cbrt(radius);
+	double centreMass = std::min(total * uniform_random(PROTO_CENTRE_LOW, PROTO_CENTRE_HIGH), PROTO_CENTRE_MAX);
+	double rest = total - centreMass;
+	const double lighter = std::min(1.0, objects * PROTO_BODY_MEAN / rest);
+	centreMass *= lighter;
+	rest *= lighter;
 
-	// In a small circle everything is lighter, so that the bodies can start inside it, clear of
-	// the centre. The same random numbers, scaled; larger circles are not touched.
-	const double scale = protoScale(centermass, totmass, antall, radius);
-	centermass *= scale;
-	speedmultRandom *= scale;
+	Planet centre(centreMass, pos.x, pos.y, velocity.x, velocity.y);
+	set_ambient_temperature(centre);
+	const double clearOfCentre = 2 * centre.getRadius();
+	addPlanet(std::move(centre));
 
-	Planet centerP(centermass, pos.x, pos.y, velocity.x, velocity.y);
+	// Bodies heavy enough to be torn start outside the zone where the centre would tear them.
+	const double clearOfTides = ROCHE_MARGIN * worldSheddingLimit(centreMass, EARTH_DENSITY / LARGEST_WORLD);
+	const double cloudMass = rest / objects * PROTO_ROCK_EVERY / (PROTO_ROCK_EVERY - 1 + PROTO_ROCK_WEIGHT);
+	const double turn = uniform_random(0.0, 2.0 * PI);
 
-	set_ambient_temperature(centerP);
-	addPlanet(std::move(centerP));
-
-	for (int i = 0; i < antall; i++, angle += delta_angle)
+	for (int i = 0; i < objects; i++)
 	{
-		double mass = uniform_random(0.6*totmass /antall, 1.4*totmass /antall) * scale;
+		const bool rock = i % PROTO_ROCK_EVERY == 0;
+		const double mass = std::min(PROTO_BODY_MAX, cloudMass * (rock ? PROTO_ROCK_WEIGHT : 1.0)
+			* uniform_random(1.0 - PROTO_BODY_SPREAD, 1.0 + PROTO_BODY_SPREAD));
 
-		Planet probe(centerP); // a copy, because a new Planet would use up random numbers
-		probe.setMass(mass);
-		probe.updateRadiAndType();
-		const double innermost = std::max(2 * centerP.getRadius(), RocheLimit::zonesFor(probe, centerP).shedding * ROCHE_MARGIN);
+		// Where between the innermost place and the edge: clouds evenly, rocks more towards the edge.
+		const double u = uniform_random(0.0, 1.0);
+		const double part = rock ? std::sqrt(u) : u;
+		double inner = clearOfCentre;
+		if (RocheLimit::hasMinimumBreakupSize(mass))
+			inner = std::max(inner, clearOfTides);
+		inner = std::min(inner, radius); // the circle holds, however small
+		const double distance = inner + (radius - inner) * part;
 
-		radius = std::max(radius, 2 * centerP.getRadius());
-		double radius2 = uniform_random(innermost, std::max(radius, innermost));
-		double randomelement1 = uniform_random(-speedmultRandom*0.5, speedmultRandom*0.5);
-		double randomelement2 = uniform_random(-speedmultRandom*0.5, speedmultRandom*0.5);
-
-		double x = cos(angle) * radius2;
-		double y = sin(angle) * radius2;
-		double xv = (speedmultRandom*cos(angle + 1.507) + randomelement1);
-		double yv = (speedmultRandom*sin(angle + 1.507) + randomelement2);
-
-		auto new_planet = Planet(mass, pos.x + x, pos.y + y, velocity.x + xv, velocity.y + yv);
-		set_ambient_temperature(new_planet);
-		addPlanet(std::move(new_planet));
+		// Near the speed of a round orbit for the mass inside this distance (the centre, and about that
+		// part of the rest), so that the system neither falls into the centre nor flies apart.
+		const double speed = PROTO_SPEED * std::sqrt(G * (centreMass + rest * part) / distance);
+		const double angle = turn + 2.0 * PI * i / objects;
+		const double along = uniform_random(-PROTO_WILD, PROTO_WILD);
+		const double across = uniform_random(-PROTO_WILD, PROTO_WILD);
+		Planet body(mass, pos.x + distance * std::cos(angle), pos.y + distance * std::sin(angle),
+			velocity.x + speed * (along - std::sin(angle)), velocity.y + speed * (across + std::cos(angle)));
+		if (!rock) // the rocks are asteroids or worlds as everywhere
+			body.setComposition(protoCloudComposition());
+		set_ambient_temperature(body);
+		addPlanet(std::move(body));
 	}
-
 }
 
 double Space::clickSystemRadius()
@@ -172,6 +215,27 @@ double Space::clickSystemRadius()
 }
 
 namespace {
+// Makes it a world that can come alive in a place of this warmth: of a habitable composition, with air in which
+// its sea stays open, a molten core for a magnetic field, and no life yet.
+void makeMild(Planet& planet, const Composition& made, double warmth)
+{
+	constexpr double CORE = 5500;	// K
+	PlanetState world = planet.getPlanet();
+	world.made = made;
+	world.core = CORE;
+	world.made.air = PlanetRules::mildAir(warmth, PlanetRules::coreWarmth(world), false);
+	planet.setPlanet(world);
+	planet.setTemp((warmth + PlanetRules::coreWarmth(world)) * (1.0 + PlanetRules::greenhouseOf(world)));
+}
+
+// What a planet or moon of a generated system is made of: chosen before its orbit, which depends on its size.
+Composition madeOf(double mass, bool mild, double warmth)
+{
+	const simrng::StreamScope random(simrng::Stream::Composition);
+	return mild ? chooseHabitableComposition(simrng::engine())
+		: chooseComposition(mass < ROCKYLIMIT ? ROCKY : TERRESTRIAL, mass, warmth, simrng::engine());
+}
+
 // The planets (and belt) of a system around a star or brown dwarf of this mass. Everything has
 // to start inside the circle, and what is made is spread over the room there is in it.
 Space::StableSystemPlan planAround(double starMass, int targetPlanets, double radius)
@@ -183,31 +247,26 @@ Space::StableSystemPlan planAround(double starMass, int targetPlanets, double ra
 	plan.starMass = starMass;
 	plan.habitableOrbit = model.habitableOrbit;
 	plan.habitableMassMax = habitableMassMax(starMass);
-	plan.otherMassMax = std::clamp(0.003 * starMass, 1.8, 8.0);
+	plan.otherMassMax = rockyMassMax(starMass);
+	plan.outerMassMax = star ? giantMassMax(starMass) : plan.otherMassMax; // no room for giants around a brown dwarf
 	if (targetPlanets <= 0)
 		return plan;
 
 	// The belt, when there is room for one, and planets inside that.
 	plan.hasAsteroidBelt = star && beltFits(model.habitableOrbit, plan.habitableMassMax, starMass, radius);
 
-	// Hill-radius based spacing: adjacent orbits stay at least ~4 mutual Hill radii
-	// apart even for the heaviest planets allowed by their mass ranges.
-	const double innerLimit = std::max(1.9 * model.radius, ROCHE_MARGIN * worldSheddingLimit(starMass));
-	constexpr double hillSpacing = 4.0;
-	const double habPairCoeff = std::cbrt((plan.habitableMassMax + plan.otherMassMax) / (3.0 * starMass));
-	const double otherPairCoeff = std::cbrt((2.0 * plan.otherMassMax) / (3.0 * starMass));
-	const auto orbitRatio = [hillSpacing](double coeff)
+	// Hill-radius based spacing, even for the heaviest planets allowed by their mass ranges.
+	const double innerLimit = std::max(1.9 * model.radius, ROCHE_MARGIN * worldSheddingLimit(starMass, EARTH_DENSITY));
+	const auto orbitRatio = [starMass, spacing = hillSpacing(targetPlanets)](double massA, double massB)
 	{
-		const double c = std::min(hillSpacing * coeff * 0.5, 0.92);
+		const double c = std::min(spacing * std::cbrt((massA + massB) / (3.0 * starMass)) * 0.5, 0.92);
 		return (1.0 + c) / (1.0 - c);
 	};
-	const double firstStep = orbitRatio(habPairCoeff);
-	const double nextStep = orbitRatio(otherPairCoeff);
 
 	std::vector<double> innerOrbits;
 	for (double orbit = model.habitableOrbit; ; )
 	{
-		orbit /= innerOrbits.empty() ? firstStep : nextStep;
+		orbit /= orbitRatio(plan.otherMassMax, innerOrbits.empty() ? plan.habitableMassMax : plan.otherMassMax);
 		if (orbit < innerLimit)
 			break;
 		innerOrbits.push_back(orbit);
@@ -215,8 +274,8 @@ Space::StableSystemPlan planAround(double starMass, int targetPlanets, double ra
 	std::vector<double> outerOrbits;
 	for (double orbit = model.habitableOrbit; static_cast<int>(outerOrbits.size()) < targetPlanets; )
 	{
-		orbit *= outerOrbits.empty() ? firstStep : nextStep;
-		if (plan.hasAsteroidBelt ? !beltFits(orbit, plan.otherMassMax, starMass, radius) : orbit > radius)
+		orbit *= orbitRatio(plan.outerMassMax, outerOrbits.empty() ? plan.habitableMassMax : plan.outerMassMax);
+		if (plan.hasAsteroidBelt ? !beltFits(orbit, plan.outerMassMax, starMass, radius) : orbit > radius)
 			break;
 		outerOrbits.push_back(orbit);
 	}
@@ -242,7 +301,7 @@ Space::StableSystemPlan planAround(double starMass, int targetPlanets, double ra
 	{
 		const double habitable = model.habitableOrbit;
 		const double farthest = plan.hasAsteroidBelt
-			? radius / beltBeyond(1.0, plan.otherMassMax, starMass).outer
+			? radius / beltBeyond(1.0, plan.outerMassMax, starMass).outer
 			: 0.9 * radius; // room for a moon
 		const double last = outerOrbits.back();
 		if (farthest > last)
@@ -265,7 +324,7 @@ Space::StableSystemPlan planAround(double starMass, int targetPlanets, double ra
 	{
 		const double outermost = plan.orbits.back();
 		const Belt belt = beltBeyond(outermost,
-			outermost == plan.habitableOrbit ? plan.habitableMassMax : plan.otherMassMax, starMass);
+			outermost == plan.habitableOrbit ? plan.habitableMassMax : plan.outerMassMax, starMass);
 		// Its outer edge is the circle: farther out than it has to be, or squeezed.
 		plan.beltInner = std::max(belt.inner, radius * belt.inner / belt.outer);
 		plan.beltOuter = radius;
@@ -359,6 +418,26 @@ void Space::generateStableSystem(double starMass, int numPlanets, double systemR
 		double ux;
 		double uy;
 		bool habitable;
+		bool giant;
+		double moonMass;	// 0: none. The two circle their common centre, which circles the star.
+		double moonOrbit;
+		double moonAngle;
+		Composition made;	// not known() for a giant
+		Composition moonMade;
+		bool moonHabitable;
+	};
+
+	// Where such a moon circles a planet with this Hill radius, or 0 when there is no room for it.
+	const auto moonOrbitOf = [](double moonMass, const Composition& moonMade, double planetMass, double planetRadius, double hill, double wanted)
+	{
+		const bool canBeTorn = RocheLimit::hasMinimumBreakupSize(moonMass);
+		const double density = worldDensity(moonMade);
+		const RocheLimit::Zones tides = RocheLimit::zones(1.0 / (canBeTorn ? density : EARTH_DENSITY), std::cbrt(planetMass), 0.0, false);
+		const double shedding = ROCHE_MARGIN * tides.shedding;
+		const double clearance = std::max(2.8 * (planetRadius + std::cbrt(moonMass) / density),
+			canBeTorn ? std::max(shedding, WARMING_TIDES * tides.stretching) : shedding);
+		const double orbit = std::max(wanted * hill, 1.02 * clearance);
+		return orbit <= MOON_HILL_LIMIT * hill ? orbit : 0.0;
 	};
 
 	// Draw every planet first so the star can recoil against their total momentum.
@@ -366,7 +445,7 @@ void Space::generateStableSystem(double starMass, int numPlanets, double systemR
 	planets.reserve(plan.planetCount);
 	const double baseAngle = uniform_random(0.0, 2.0 * PI);
 	const double angleStep = plan.planetCount > 0 ? 2.0 * PI / plan.planetCount : 0.0;
-	const double otherMassMin = std::max(0.6, 0.4 * plan.otherMassMax);
+	const bool star = bestMass >= GASGIANTLIMIT;
 	double momentumX = 0.0;
 	double momentumY = 0.0;
 	double totalMass = bestMass;
@@ -375,86 +454,119 @@ void Space::generateStableSystem(double starMass, int numPlanets, double systemR
 	{
 		const double orbit = plan.orbits[i];
 		const bool habitable = std::abs(orbit - plan.habitableOrbit) <= 1e-6 * std::max(1.0, plan.habitableOrbit);
-		const double mass = habitable
-			? uniform_random(16.0, plan.habitableMassMax)   // safely TERRESTRIAL
-			: uniform_random(otherMassMin, plan.otherMassMax);
+		double mass = habitable
+			? uniform_random(HABITABLE_MASS_MIN, plan.habitableMassMax)
+			: uniform_random(ASTEROID_LIMIT, plan.otherMassMax);
+		bool giant = false;
+		if (star && orbit > plan.habitableOrbit)
+		{
+			const simrng::StreamScope random(simrng::Stream::Composition);
+			giant = uniform_random(0.0, 1.0) < GIANT_CHANCE;
+			if (giant)
+				mass = uniform_random(GIANT_PART, 1.0) * plan.outerMassMax;
+		}
 		const double angle = baseAngle + i * angleStep + uniform_random(-0.25, 0.25) * angleStep;
-		const double speed = std::sqrt(G * (bestMass + mass) / orbit);
+
+		// Moons: guaranteed for the habitable world, occasional small ones elsewhere.
+		double moonMass = 0.0, moonOrbit = 0.0;
+		const double warmth = (star ? HABITABLE_WARMTH : HABITABLE_WARMTH_DWARF) * plan.habitableOrbit / orbit;
+		// The orbits are planned for worlds as dense as Earth. No larger one is there that tides would tear, or
+		// heat when it is the habitable one: another is chosen.
+		Composition made;
+		for (int tries = 0; tries < 50 && !giant; ++tries)
+		{
+			made = madeOf(mass, habitable, warmth);
+			const RocheLimit::Zones tides = RocheLimit::zones(1.0 / worldDensity(made), std::cbrt(bestMass), 0.0, false);
+			if (orbit > 1.01 * tides.shedding && (!habitable || orbit > WARMING_TIDES * tides.stretching))
+				break;
+		}
+		Composition moonMade;
+		bool moonHabitable = false;
+		const double radius = std::cbrt(mass) / (giant ? 0.3 : worldDensity(made));
+		const double hill = orbit * std::cbrt(mass / (3.0 * bestMass));
+		if (habitable && plan.hasMoon)
+		{
+			const double wanted = uniform_random(0.18, 0.28);
+			moonMass = uniform_random(ASTEROID_LIMIT, std::min(MOON_PART * mass, WORLD_MOON_MAX));
+			{
+				const simrng::StreamScope random(simrng::Stream::Composition);
+				moonHabitable = uniform_random(0.0, 1.0) < LIVING_MOON_CHANCE;
+			}
+			moonMade = madeOf(moonMass, moonHabitable, warmth);
+			moonOrbit = moonOrbitOf(moonMass, moonMade, mass, radius, hill, wanted);
+			if (moonOrbit <= 0.0)
+			{
+				moonMass = uniform_random(0.25, 1.2);
+				moonHabitable = false;
+				moonMade = madeOf(moonMass, false, warmth);
+				moonOrbit = moonOrbitOf(moonMass, moonMade, mass, radius, hill, wanted);
+			}
+		}
+		else if (!habitable && uniform_random(0.0, 1.0) < 0.55)
+		{
+			moonMass = uniform_random(0.03, std::min(0.8, 0.05 * mass));
+			moonMade = madeOf(moonMass, false, warmth);
+			moonOrbit = moonOrbitOf(moonMass, moonMade, mass, radius, hill, uniform_random(0.18, 0.28));
+		}
+		if (moonOrbit <= 0.0 || orbit + moonOrbit > plan.radius)
+			moonMass = 0.0;
+
+		const double pair = mass + moonMass;
+		const double speed = std::sqrt(G * (bestMass + pair) / orbit);
 		const double ux = -speed * std::sin(angle);
 		const double uy = speed * std::cos(angle);
-		planets.push_back({ orbit, mass, angle, ux, uy, habitable });
-		momentumX += mass * ux;
-		momentumY += mass * uy;
-		totalMass += mass;
+		planets.push_back({ orbit, mass, angle, ux, uy, habitable, giant, moonMass, moonOrbit, moonMass > 0.0 ? uniform_random(0.0, 2.0 * PI) : 0.0,
+			made, moonMade, moonHabitable });
+		momentumX += pair * ux;
+		momentumY += pair * uy;
+		totalMass += pair;
 	}
 
 	// The planets, moons, asteroids and dust all build on the star's velocity.
 	const double starVx = velocity.x - momentumX / totalMass;
 	const double starVy = velocity.y - momentumY / totalMass;
 
-	Planet star(bestMass, pos.x, pos.y, starVx, starVy);
-	const double starThermalOutput = star.emitsHeat() ? star.giveThermalEnergy(1) : 0.0;
+	Planet centre(bestMass, pos.x, pos.y, starVx, starVy);
+	const double starThermalOutput = centre.emitsHeat() ? centre.giveThermalEnergy(1) : 0.0;
 	const double thermalPerUnit = starThermalOutput * tempConstTwo / SBconst;
 
-	addPlanet(std::move(star));
+	addPlanet(std::move(centre));
 
 	for (const auto& spec : planets)
 	{
-		const double x = pos.x + spec.orbit * std::cos(spec.angle);
-		const double y = pos.y + spec.orbit * std::sin(spec.angle);
-		const double vx = starVx + spec.ux;
-		const double vy = starVy + spec.uy;
+		const double part = spec.moonMass / (spec.mass + spec.moonMass); // the planet's share of the circling
+		const double moonSpeed = spec.moonMass > 0.0 ? std::sqrt(G * (spec.mass + spec.moonMass) / spec.moonOrbit) : 0.0;
+		const double moonX = spec.moonOrbit * std::cos(spec.moonAngle);	// from the planet
+		const double moonY = spec.moonOrbit * std::sin(spec.moonAngle);
+		const double moonVx = -moonSpeed * std::sin(spec.moonAngle);
+		const double moonVy = moonSpeed * std::cos(spec.moonAngle);
+		const double x = pos.x + spec.orbit * std::cos(spec.angle) - part * moonX;
+		const double y = pos.y + spec.orbit * std::sin(spec.angle) - part * moonY;
+		const double vx = starVx + spec.ux - part * moonVx;
+		const double vy = starVy + spec.uy - part * moonVy;
 		const double equilibriumTemp = thermalPerUnit / std::max(spec.orbit, 1.0);
 
 		Planet planet(spec.mass, x, y, vx, vy);
-		const double parentRadius = planet.getRadius();
+		if (spec.giant)
+			planet.setType(GASGIANT);
 		if (spec.habitable)
-		{
-			// Tune atmosphere and temperature so the planet sits at the life optimum
-			// (298 K with the 300-unit atmosphere's greenhouse warming).
-			planet.setAtmospherePotensial(LIFE_PREFERRED_ATMO);
-			planet.setAtmosphere(LIFE_PREFERRED_ATMO);
-			planet.setTemp(LIFE_PREFERRED_TEMP);
-		}
+			makeMild(planet, spec.made, equilibriumTemp);
 		else
 		{
+			planet.setComposition(spec.made);
 			planet.setTemp(equilibriumTemp + planet.fusionEnergy() / (planet.getRadius() * planet.getRadius() * SBconst));
 		}
 		addPlanet(std::move(planet));
 
-		// Moons: guaranteed for the habitable world, occasional small moons elsewhere.
-		bool spawnMoon = false;
-		double moonMass = 0.0;
-		if (spec.habitable)
-		{
-			spawnMoon = plan.hasMoon;
-			moonMass = uniform_random(0.25, 1.2);
-		}
-		else if (spec.mass >= 1.2 && uniform_random(0.0, 1.0) < 0.55)
-		{
-			spawnMoon = true;
-			moonMass = uniform_random(0.03, std::min(0.8, 0.05 * spec.mass));
-		}
-		if (!spawnMoon)
+		if (spec.moonMass <= 0.0)
 			continue;
 
-		const double parentHill = spec.orbit * std::cbrt(spec.mass / (3.0 * bestMass));
-		const double moonRadius = std::cbrt(moonMass) / 0.5;
-		double moonOrbit = parentHill * uniform_random(0.18, 0.28);
-		const double minClearance = std::max(2.8 * (parentRadius + moonRadius), ROCHE_MARGIN * worldSheddingLimit(spec.mass));
-		if (moonOrbit < minClearance)
-			moonOrbit = minClearance * 1.02;
-		if (moonOrbit > MOON_HILL_LIMIT * parentHill || spec.orbit + moonOrbit > plan.radius)
-			continue;
-
-		const double moonAngle = uniform_random(0.0, 2.0 * PI);
-		const double moonSpeed = std::sqrt(G * (spec.mass + moonMass) / moonOrbit);
-		const double moonX = x + moonOrbit * std::cos(moonAngle);
-		const double moonY = y + moonOrbit * std::sin(moonAngle);
-		const double moonVx = vx - moonSpeed * std::sin(moonAngle);
-		const double moonVy = vy + moonSpeed * std::cos(moonAngle);
-		Planet moon(moonMass, moonX, moonY, moonVx, moonVy);
+		Planet moon(spec.moonMass, x + moonX, y + moonY, vx + moonVx, vy + moonVy);
 		moon.setTemp(equilibriumTemp);
+		if (spec.moonHabitable)
+			makeMild(moon, spec.moonMade, equilibriumTemp);
+		else
+			moon.setComposition(spec.moonMade);
 		addPlanet(std::move(moon));
 	}
 
@@ -467,7 +579,7 @@ void Space::generateStableSystem(double starMass, int numPlanets, double systemR
 	{
 		const double orbit = uniform_random(plan.beltInner, plan.beltOuter);
 		const double angle = uniform_random(0.0, 2.0 * PI);
-		const double mass = uniform_random(0.005, 0.03);
+		const double mass = uniform_random(0.003, 0.0099); // too light to disturb anything
 		const double speed = std::sqrt(G * (bestMass + mass) / orbit) * uniform_random(0.998, 1.002);
 		const double x = pos.x + orbit * std::cos(angle);
 		const double y = pos.y + orbit * std::sin(angle);

@@ -1,0 +1,8275 @@
+{
+ "about": "Start each planet, apply the hit if there is one, then call update(planet, warmth, timestep, light, lifeRate). Orders: parts rock, iron, water, carbon, gas, gold, gems, isotopes, methane, sulphur; air N2, CO2, O2, CH4, H2 in kPa; life ground, ocean, under ice, land, atmosphere. luck is the seed given when the planet is made. window: without memory. Allow a relative error of 1e-6 with double.",
+ "cases": [
+  {
+   "name": "Mars dries out",
+   "warmth": 244.51787417667845,
+   "light": 5682.958477508651,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 5.24,
+    "parts": [
+     0.7492,
+     0.21,
+     0.04,
+     0,
+     0,
+     0,
+     0,
+     0.0008,
+     0,
+     0
+    ],
+    "air": [
+     25,
+     120,
+     0,
+     0,
+     0
+    ],
+    "surface": 288,
+    "core": 4300,
+    "life": [
+     0.4,
+     1.2,
+     0,
+     0.3,
+     0
+    ],
+    "light": 5682.958477508651,
+    "luck": 0.7
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "3.5"
+       ],
+       [
+        "Mass",
+        "5.2"
+       ],
+       [
+        "Temperature",
+        "15°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, ice at the poles"
+       ],
+       [
+        "Ocean",
+        "Water, covers 40%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly carbon dioxide, some nitrogen (145 kPa)"
+       ],
+       [
+        "Life",
+        "Multicellular, in the ocean\nSingle celled, on land\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.24,
+      "parts": [
+       0.7492000000861326,
+       0.21,
+       0.04,
+       0,
+       0,
+       0,
+       0,
+       0.0007999999138673604,
+       0,
+       0
+      ],
+      "air": [
+       25.00016891875,
+       119.98465077504913,
+       0.012010729203169035,
+       0,
+       0
+      ],
+      "surface": 288.0105932224305,
+      "core": 4299.8231212424635,
+      "life": [
+       0.40020828993658314,
+       1.200499930561985,
+       0,
+       0.30031246745017715,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9812734082397004,
+     "limits": [
+      0.9,
+      3,
+      0,
+      1.8,
+      0.03406050413179609
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "3.5"
+       ],
+       [
+        "Mass",
+        "5.2"
+       ],
+       [
+        "Temperature",
+        "17°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, ice at the poles"
+       ],
+       [
+        "Ocean",
+        "Water, covers 40%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly carbon dioxide, some nitrogen (142 kPa)"
+       ],
+       [
+        "Life",
+        "Multicellular, in the ocean\nSingle celled, on land\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.24,
+      "parts": [
+       0.7492000516779173,
+       0.21,
+       0.04,
+       0,
+       0,
+       0,
+       0,
+       0.0007999483220826605,
+       0,
+       0
+      ],
+      "air": [
+       25.099873878447546,
+       107.840728764668,
+       9.076937853073197,
+       0,
+       0
+      ],
+      "surface": 290.5163994450955,
+      "core": 4196.399636918792,
+      "life": [
+       0.5105996084643096,
+       1.4763328951968895,
+       0,
+       0.5573597136249457,
+       0.004755530913470092
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9812734082397004,
+     "limits": [
+      0.9,
+      3,
+      0,
+      3,
+      0.05930551162475168
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "3.5"
+       ],
+       [
+        "Mass",
+        "5.2"
+       ],
+       [
+        "Temperature",
+        "-2°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, sea mostly frozen"
+       ],
+       [
+        "Ocean",
+        "Water, covers 20%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly oxygen, some carbon dioxide (141 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, on land\nLarge multicellular, in the ocean\nSingle celled, under the ice\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.24,
+      "parts": [
+       0.7492005166289778,
+       0.21,
+       0.04,
+       0,
+       0,
+       0,
+       0,
+       0.0007994833710223826,
+       0,
+       0
+      ],
+      "air": [
+       25.76447032807192,
+       40.59958180010496,
+       74.72431728393381,
+       0,
+       0
+      ],
+      "surface": 270.91149747994655,
+      "core": 3449.165233797632,
+      "life": [
+       0.8589575006880645,
+       2.6600239148923714,
+       0.2602442171025232,
+       2.0743036006622932,
+       0.04730658206944394
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9812734082397004,
+     "limits": [
+      0.9,
+      3,
+      0.2602442171025232,
+      2.4526219387288375,
+      0.05747669857421306
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water, icy",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "A desert comes alive",
+   "warmth": 274.4588383615778,
+   "light": 5700,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 7.2,
+    "parts": [
+     0.6955,
+     0.3,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.0025,
+     0,
+     0.002
+    ],
+    "air": [
+     22,
+     20,
+     0,
+     0,
+     0
+    ],
+    "surface": 283,
+    "core": 5300,
+    "life": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "light": 0,
+    "luck": 0.7
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world with air, but little water.",
+      "top": [
+       [
+        "Type",
+        "Desert world"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "7.2"
+       ],
+       [
+        "Temperature",
+        "10°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some carbon dioxide (42 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.2,
+      "parts": [
+       0.6955000002691645,
+       0.3,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0.002499999730835501,
+       0,
+       0.002
+      ],
+      "air": [
+       22.00022475,
+       20.00093,
+       0,
+       0,
+       0
+      ],
+      "surface": 283.01075039096173,
+      "core": 5300.010024688636,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9863013698630138,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Desert world",
+     "surface": "solid",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world with air, but little water.",
+      "top": [
+       [
+        "Type",
+        "Desert world"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "7.2"
+       ],
+       [
+        "Temperature",
+        "14°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some carbon dioxide (43 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.2,
+      "parts": [
+       0.6955001614934916,
+       0.3,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0.0024998385065083126,
+       0,
+       0.002
+      ],
+      "air": [
+       22.134610279733874,
+       20.557654346895408,
+       0,
+       0,
+       0
+      ],
+      "surface": 287.439596190298,
+      "core": 5305.989208649794,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9863013698630138,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Desert world",
+     "surface": "solid",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world with air, but little water.",
+      "top": [
+       [
+        "Type",
+        "Desert world"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "7.2"
+       ],
+       [
+        "Temperature",
+        "20°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly carbon dioxide, some nitrogen (49 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.2,
+      "parts": [
+       0.6955016144655541,
+       0.3,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0.002498385534444929,
+       0,
+       0.002
+      ],
+      "air": [
+       23.32481408439082,
+       25.545557428100945,
+       0,
+       0,
+       0
+      ],
+      "surface": 293.0773588182676,
+      "core": 5351.659961852081,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9863013698630138,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Desert world",
+     "surface": "solid",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Purple dawn",
+   "warmth": 267.56331723328236,
+   "light": 5700,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 7,
+    "parts": [
+     0.6955,
+     0.3,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.0025,
+     0,
+     0.002
+    ],
+    "air": [
+     30,
+     20,
+     0,
+     0,
+     0
+    ],
+    "surface": 275,
+    "core": 5300,
+    "life": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "light": 0,
+    "luck": 0.7
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world with air, but little water.",
+      "top": [
+       [
+        "Type",
+        "Desert world"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "7.0"
+       ],
+       [
+        "Temperature",
+        "2°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some carbon dioxide (50 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7,
+      "parts": [
+       0.6955000002691645,
+       0.3,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0.002499999730835501,
+       0,
+       0.002
+      ],
+      "air": [
+       30.00019097222222,
+       20.000916666666665,
+       0,
+       0,
+       0
+      ],
+      "surface": 275.01327628326396,
+      "core": 5300.008518797918,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9859154929577465,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Desert world",
+     "surface": "solid",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world with air, but little water.",
+      "top": [
+       [
+        "Type",
+        "Desert world"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "7.0"
+       ],
+       [
+        "Temperature",
+        "7°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some carbon dioxide (51 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7,
+      "parts": [
+       0.6955001614934916,
+       0.3,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0.0024998385065083126,
+       0,
+       0.002
+      ],
+      "air": [
+       30.11438344103461,
+       20.5496684387527,
+       0,
+       0,
+       0
+      ],
+      "surface": 280.4379077077968,
+      "core": 5305.126638458877,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9859154929577465,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Desert world",
+     "surface": "solid",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world with air, but little water.",
+      "top": [
+       [
+        "Type",
+        "Desert world"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "7.0"
+       ],
+       [
+        "Temperature",
+        "13°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some carbon dioxide (57 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7,
+      "parts": [
+       0.6955016144655541,
+       0.3,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0.002498385534444929,
+       0,
+       0.002
+      ],
+      "air": [
+       31.12607649722073,
+       25.466952714322225,
+       0,
+       0,
+       0
+      ],
+      "surface": 286.64396304175204,
+      "core": 5344.604759103866,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9859154929577465,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Desert world",
+     "surface": "solid",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Titan gets its sea",
+   "warmth": 92.74815917046423,
+   "light": 5700,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 5.05,
+    "parts": [
+     0.49,
+     0.06,
+     0.41,
+     0.04,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "air": [
+     137,
+     0,
+     0,
+     3,
+     0
+    ],
+    "surface": 95,
+    "core": 900,
+    "life": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "light": 0,
+    "luck": 0
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world too cold or too dark to keep all its seas open.",
+      "top": [
+       [
+        "Type",
+        "Ice world"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "5.0"
+       ],
+       [
+        "Temperature",
+        "-178°C"
+       ],
+       [
+        "Made of",
+        "Rock and water, a little iron, a little carbon"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen"
+       ],
+       [
+        "Ocean",
+        "Frozen water"
+       ],
+       [
+        "Core",
+        "Solid"
+       ],
+       [
+        "Magnetic field",
+        "None"
+       ],
+       [
+        "Air",
+        "Nitrogen (140 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.05,
+      "parts": [
+       0.49,
+       0.06,
+       0.41,
+       0.04,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "air": [
+       137,
+       0,
+       0,
+       2.9966685178328376,
+       0
+      ],
+      "surface": 95.00756394126904,
+      "core": 899.946982895565,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0
+     },
+     "field": 0,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Ice world",
+     "surface": "frozen",
+     "ocean": "frozen water",
+     "core": "solid, no magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world too cold or too dark to keep all its seas open.",
+      "top": [
+       [
+        "Type",
+        "Ice world"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "5.0"
+       ],
+       [
+        "Temperature",
+        "-176°C"
+       ],
+       [
+        "Made of",
+        "Rock and water, a little iron, a little carbon"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen"
+       ],
+       [
+        "Ocean",
+        "Frozen water"
+       ],
+       [
+        "Core",
+        "Solid"
+       ],
+       [
+        "Magnetic field",
+        "None"
+       ],
+       [
+        "Air",
+        "Nitrogen (139 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.05,
+      "parts": [
+       0.49,
+       0.06,
+       0.41,
+       0.04,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "air": [
+       137,
+       0,
+       0,
+       1.540251357097743,
+       0
+      ],
+      "surface": 97.41706151510834,
+      "core": 868.8669310426919,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0
+     },
+     "field": 0,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Ice world",
+     "surface": "frozen",
+     "ocean": "frozen water",
+     "core": "solid, no magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world too cold or too dark to keep all its seas open.",
+      "top": [
+       [
+        "Type",
+        "Ice world"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "5.0"
+       ],
+       [
+        "Temperature",
+        "-175°C"
+       ],
+       [
+        "Made of",
+        "Rock and water, a little iron, a little carbon"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen"
+       ],
+       [
+        "Ocean",
+        "Frozen water"
+       ],
+       [
+        "Core",
+        "Solid"
+       ],
+       [
+        "Magnetic field",
+        "None"
+       ],
+       [
+        "Air",
+        "Nitrogen (137 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.05,
+      "parts": [
+       0.49,
+       0.06,
+       0.41,
+       0.04,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "air": [
+       137,
+       0,
+       0,
+       0.0038179014040185992,
+       0
+      ],
+      "surface": 97.83421940745218,
+      "core": 638.1158086533014,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0
+     },
+     "field": 0,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Ice world",
+     "surface": "frozen",
+     "ocean": "frozen water",
+     "core": "solid, no magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "The lonely warm world",
+   "warmth": 0,
+   "light": 0,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 5.6,
+    "parts": [
+     0.7133,
+     0.2,
+     0.07,
+     0,
+     0,
+     0,
+     0,
+     0.0167,
+     0,
+     0
+    ],
+    "air": [
+     60,
+     10,
+     0,
+     0,
+     0
+    ],
+    "surface": 40,
+    "core": 9500,
+    "life": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "light": 0,
+    "luck": 0.7
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world warmed more by its core than by any star.",
+      "top": [
+       [
+        "Type",
+        "Radioactive world"
+       ],
+       [
+        "Radius",
+        "3.7"
+       ],
+       [
+        "Mass",
+        "5.6"
+       ],
+       [
+        "Temperature",
+        "-233°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water, rich in isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen, glowing cracks"
+       ],
+       [
+        "Ocean",
+        "Frozen water"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some carbon dioxide (70 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.6,
+      "parts": [
+       0.7133000017980189,
+       0.2,
+       0.07,
+       0,
+       0,
+       0,
+       0,
+       0.016699998201981148,
+       0,
+       0
+      ],
+      "air": [
+       60.00007361111111,
+       10.000883333333332,
+       0,
+       0,
+       0
+      ],
+      "surface": 40.01802354975497,
+      "core": 9500.561278656605,
+      "life": [
+       0,
+       0,
+       0.00002777777777777778,
+       0,
+       0
+      ],
+      "light": 0,
+      "luck": 0.7
+     },
+     "field": 0.9824561403508772,
+     "limits": [
+      0.9,
+      0,
+      1.8,
+      0,
+      0
+     ],
+     "kind": "Radioactive world",
+     "surface": "frozen",
+     "ocean": "frozen water",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world warmed more by its core than by any star.",
+      "top": [
+       [
+        "Type",
+        "Radioactive world"
+       ],
+       [
+        "Radius",
+        "3.7"
+       ],
+       [
+        "Mass",
+        "5.6"
+       ],
+       [
+        "Temperature",
+        "-224°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water, rich in isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen, glowing cracks"
+       ],
+       [
+        "Ocean",
+        "Frozen water"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some carbon dioxide (71 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.6,
+      "parts": [
+       0.7133010787765246,
+       0.2,
+       0.07,
+       0,
+       0,
+       0,
+       0,
+       0.016698921223475525,
+       0,
+       0
+      ],
+      "air": [
+       60.04409419504611,
+       10.529713514410593,
+       0,
+       0,
+       0
+      ],
+      "surface": 49.56565305363769,
+      "core": 9829.664334781259,
+      "life": [
+       0,
+       0,
+       0.016666666666666646,
+       0,
+       0
+      ],
+      "light": 0,
+      "luck": 0.7
+     },
+     "field": 0.9824561403508772,
+     "limits": [
+      0.9,
+      0,
+      1.8,
+      0,
+      0
+     ],
+     "kind": "Radioactive world",
+     "surface": "frozen",
+     "ocean": "frozen water",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world warmed more by its core than by any star.",
+      "top": [
+       [
+        "Type",
+        "Radioactive world"
+       ],
+       [
+        "Radius",
+        "3.7"
+       ],
+       [
+        "Mass",
+        "5.6"
+       ],
+       [
+        "Temperature",
+        "-142°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water, rich in isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen, glowing cracks"
+       ],
+       [
+        "Ocean",
+        "Frozen water"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some carbon dioxide (76 kPa)"
+       ],
+       [
+        "Life",
+        "Multicellular, under the ice\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.6,
+      "parts": [
+       0.7133107846299077,
+       0.2,
+       0.07,
+       0,
+       0,
+       0,
+       0,
+       0.0166892153700922,
+       0,
+       0
+      ],
+      "air": [
+       60.43449628673975,
+       15.271415773541245,
+       0,
+       0,
+       0
+      ],
+      "surface": 131.08578143131206,
+      "core": 12239.295262058165,
+      "life": [
+       0.6556394586094149,
+       0,
+       1.2550443581494415,
+       0,
+       0
+      ],
+      "light": 0,
+      "luck": 0.7
+     },
+     "field": 0.9824561403508772,
+     "limits": [
+      0.9,
+      0,
+      1.8,
+      0,
+      0
+     ],
+     "kind": "Radioactive world",
+     "surface": "frozen",
+     "ocean": "frozen water",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Life under the ice",
+   "warmth": 125.10216818341688,
+   "light": 5700,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 6.2,
+    "parts": [
+     0.6245,
+     0.24,
+     0.13,
+     0,
+     0,
+     0,
+     0,
+     0.0055,
+     0,
+     0
+    ],
+    "air": [
+     2,
+     0,
+     0,
+     0,
+     0
+    ],
+    "surface": 135,
+    "core": 5200,
+    "life": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "light": 0,
+    "luck": 0.7
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world too cold or too dark to keep all its seas open.",
+      "top": [
+       [
+        "Type",
+        "Ice world"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "6.2"
+       ],
+       [
+        "Temperature",
+        "-138°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, some water, a trace of isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen"
+       ],
+       [
+        "Ocean",
+        "Frozen water"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Nitrogen (2.0 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 6.2,
+      "parts": [
+       0.6245000005921619,
+       0.24,
+       0.13,
+       0,
+       0,
+       0,
+       0,
+       0.005499999407838102,
+       0,
+       0
+      ],
+      "air": [
+       2.000323916666667,
+       0.0009966666666666665,
+       0,
+       0,
+       0
+      ],
+      "surface": 134.9912519435875,
+      "core": 5200.303040164987,
+      "life": [
+       0,
+       0,
+       0.00002777777777777778,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9841269841269842,
+     "limits": [
+      0.9,
+      0,
+      1.8,
+      0,
+      0
+     ],
+     "kind": "Ice world",
+     "surface": "frozen",
+     "ocean": "frozen water",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world too cold or too dark to keep all its seas open.",
+      "top": [
+       [
+        "Type",
+        "Ice world"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "6.2"
+       ],
+       [
+        "Temperature",
+        "-141°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, some water, a trace of isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen"
+       ],
+       [
+        "Ocean",
+        "Frozen water"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some carbon dioxide (2.8 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 6.2,
+      "parts": [
+       0.6245003552856817,
+       0.24,
+       0.13,
+       0,
+       0,
+       0,
+       0,
+       0.0054996447143183,
+       0,
+       0
+      ],
+      "air": [
+       2.1939803351871645,
+       0.5976047394881958,
+       0,
+       0,
+       0
+      ],
+      "surface": 131.91364270332068,
+      "core": 5378.068283709802,
+      "life": [
+       0,
+       0,
+       0.016666666666666646,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9841269841269842,
+     "limits": [
+      0.9,
+      0,
+      1.8,
+      0,
+      0
+     ],
+     "kind": "Ice world",
+     "surface": "frozen",
+     "ocean": "frozen water",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world too cold or too dark to keep all its seas open.",
+      "top": [
+       [
+        "Type",
+        "Ice world"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "6.2"
+       ],
+       [
+        "Temperature",
+        "-136°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, some water, a trace of isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen"
+       ],
+       [
+        "Ocean",
+        "Frozen water"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly carbon dioxide, some nitrogen (9.8 kPa)"
+       ],
+       [
+        "Life",
+        "Multicellular, under the ice\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 6.2,
+      "parts": [
+       0.6245035518242207,
+       0.24,
+       0.13,
+       0,
+       0,
+       0,
+       0,
+       0.005496448175778883,
+       0,
+       0
+      ],
+      "air": [
+       3.9070135445393874,
+       5.940642534013594,
+       0,
+       0,
+       0
+      ],
+      "surface": 137.6114313296953,
+      "core": 6690.3716046530735,
+      "life": [
+       0.6556394586094149,
+       0,
+       1.2550443581494415,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9841269841269842,
+     "limits": [
+      0.9,
+      0,
+      1.8,
+      0,
+      0
+     ],
+     "kind": "Ice world",
+     "surface": "frozen",
+     "ocean": "frozen water",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "The gold planet falls in",
+   "warmth": 1630.1191611778563,
+   "light": 5682.958477508651,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 8,
+    "parts": [
+     0.33,
+     0.23,
+     0.038,
+     0,
+     0,
+     0.4,
+     0,
+     0.002,
+     0,
+     0
+    ],
+    "air": [
+     70,
+     10,
+     15,
+     0,
+     0
+    ],
+    "surface": 280,
+    "core": 5000,
+    "life": [
+     0.8,
+     2.5,
+     0,
+     2.3,
+     0
+    ],
+    "light": 5682.958477508651,
+    "luck": 0.7
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world rich in gold.",
+      "top": [
+       [
+        "Type",
+        "Gold world"
+       ],
+       [
+        "Radius",
+        "3.6"
+       ],
+       [
+        "Mass",
+        "8.0"
+       ],
+       [
+        "Temperature",
+        "8°C"
+       ],
+       [
+        "Made of",
+        "Gold, rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, ice at the poles"
+       ],
+       [
+        "Ocean",
+        "Water, covers 30%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (95 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, on land, dying out\nLarge multicellular, in the ocean, dying out\nSingle celled, in the ground, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 8,
+      "parts": [
+       0.3300000002153316,
+       0.23,
+       0.038,
+       0,
+       0,
+       0.4,
+       0,
+       0.001999999784668401,
+       0,
+       0
+      ],
+      "air": [
+       70.00003506944445,
+       9.99959168126978,
+       15.001249985396885,
+       0,
+       0
+      ],
+      "surface": 281.6120261822807,
+      "core": 4999.96867387293,
+      "life": [
+       0.7997778086391177,
+       2.4979175344811457,
+       0,
+       2.2974458636718422,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9876543209876544,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Gold world",
+     "surface": "solid",
+     "ocean": "open water, icy",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world rich in gold.",
+      "top": [
+       [
+        "Type",
+        "Gold world"
+       ],
+       [
+        "Radius",
+        "3.6"
+       ],
+       [
+        "Mass",
+        "8.0"
+       ],
+       [
+        "Temperature",
+        "711°C"
+       ],
+       [
+        "Made of",
+        "Gold, rock and iron"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, glowing, glowing cracks"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (95 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, in the ocean, dying out\nSingle celled, in the ground, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 8,
+      "parts": [
+       0.3679817495549055,
+       0.23,
+       0.000018379639888110277,
+       0,
+       0,
+       0.4,
+       0,
+       0.0019998708052066504,
+       0,
+       0
+      ],
+      "air": [
+       70.02101402553724,
+       10.588296489813933,
+       14.779502516567435,
+       0,
+       0
+      ],
+      "surface": 984.1813605618908,
+      "core": 4999.298049030789,
+      "life": [
+       0.4954518457929492,
+       0.1368553145672341,
+       0,
+       0.02591573885508098,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9876543209876544,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Gold world",
+     "surface": "solid, glowing",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world rich in gold.",
+      "top": [
+       [
+        "Type",
+        "Gold world"
+       ],
+       [
+        "Radius",
+        "3.6"
+       ],
+       [
+        "Mass",
+        "8.0"
+       ],
+       [
+        "Temperature",
+        "1466°C"
+       ],
+       [
+        "Made of",
+        "Gold, rock and iron"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Molten"
+       ],
+       [
+        "Ocean",
+        "Molten gold, covers 65%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some carbon dioxide (100 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 8,
+      "parts": [
+       0.36800129157244227,
+       0.23,
+       1.394448021088472e-38,
+       0,
+       0,
+       0.4,
+       0,
+       0.001998708427555951,
+       0,
+       0
+      ],
+      "air": [
+       70.20720505100951,
+       22.902203226056074,
+       6.9858855143350285,
+       0,
+       0
+      ],
+      "surface": 1739.2770036926395,
+      "core": 5317.021151775931,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9876543209876544,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Gold world",
+     "surface": "molten",
+     "ocean": "molten gold",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Io, the sulphur world",
+   "warmth": 109.78353534463113,
+   "light": 5700,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 5.04,
+    "parts": [
+     0.5991013479780329,
+     0.19970044932601097,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.03145282076884673,
+     0,
+     0.16974538192710933
+    ],
+    "air": [
+     0.05,
+     0.1,
+     0,
+     0,
+     0
+    ],
+    "surface": 110,
+    "core": 1500,
+    "life": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "light": 0,
+    "luck": 0
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world rich in sulphur.",
+      "top": [
+       [
+        "Type",
+        "Sulphur world"
+       ],
+       [
+        "Radius",
+        "3.6"
+       ],
+       [
+        "Mass",
+        "5.0"
+       ],
+       [
+        "Temperature",
+        "-163°C"
+       ],
+       [
+        "Made of",
+        "Rock, iron and sulphur, rich in isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen"
+       ],
+       [
+        "Ocean",
+        "Frozen sulphur"
+       ],
+       [
+        "Core",
+        "Solid"
+       ],
+       [
+        "Magnetic field",
+        "None"
+       ],
+       [
+        "Air",
+        "Mostly carbon dioxide, some nitrogen (0.2 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.04,
+      "parts": [
+       0.599101351364426,
+       0.19970044932601097,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0.03145281738245363,
+       0,
+       0.16974538192710933
+      ],
+      "air": [
+       0.05,
+       0.1,
+       0,
+       0,
+       0
+      ],
+      "surface": 109.99970585033748,
+      "core": 1501.3885385673093,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0
+     },
+     "field": 0,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Sulphur world",
+     "surface": "solid",
+     "ocean": "frozen sulphur",
+     "core": "solid, no magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world rich in sulphur.",
+      "top": [
+       [
+        "Type",
+        "Sulphur world"
+       ],
+       [
+        "Radius",
+        "3.6"
+       ],
+       [
+        "Mass",
+        "5.0"
+       ],
+       [
+        "Temperature",
+        "-163°C"
+       ],
+       [
+        "Made of",
+        "Rock, iron and sulphur, rich in isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen"
+       ],
+       [
+        "Ocean",
+        "Frozen sulphur"
+       ],
+       [
+        "Core",
+        "Partly molten"
+       ],
+       [
+        "Magnetic field",
+        "Weak"
+       ],
+       [
+        "Air",
+        "Mostly carbon dioxide, some nitrogen (0.2 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.04,
+      "parts": [
+       0.599103379748373,
+       0.19970044932601097,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0.03145078899850699,
+       0,
+       0.16974538192710933
+      ],
+      "air": [
+       0.05,
+       0.1,
+       0,
+       0,
+       0
+      ],
+      "surface": 109.93637208751598,
+      "core": 2314.2153065046077,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0
+     },
+     "field": 0.1664808288094335,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Sulphur world",
+     "surface": "solid",
+     "ocean": "frozen sulphur",
+     "core": "partly molten, weak magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world rich in sulphur.",
+      "top": [
+       [
+        "Type",
+        "Sulphur world"
+       ],
+       [
+        "Radius",
+        "3.6"
+       ],
+       [
+        "Mass",
+        "5.0"
+       ],
+       [
+        "Temperature",
+        "-141°C"
+       ],
+       [
+        "Made of",
+        "Rock, iron and sulphur, rich in isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen"
+       ],
+       [
+        "Ocean",
+        "Frozen sulphur"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly carbon dioxide, some nitrogen (6.1 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.04,
+      "parts": [
+       0.59912165977633,
+       0.19970044932601097,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0.03143250897055037,
+       0,
+       0.16974538192710933
+      ],
+      "air": [
+       1.5170284702963097,
+       4.544733912297179,
+       0,
+       0,
+       0
+      ],
+      "surface": 131.8815179983284,
+      "core": 8175.547259369347,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0
+     },
+     "field": 0.9805447470817121,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Sulphur world",
+     "surface": "solid",
+     "ocean": "frozen sulphur",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Earth, left alone",
+   "warmth": 281.9388486313902,
+   "light": 5682.958477508651,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 7.21,
+    "parts": [
+     0.6445000000000001,
+     0.30000000000000004,
+     0.05000000000000001,
+     0.0010000000000000002,
+     0,
+     0,
+     0,
+     0.0025000000000000005,
+     0,
+     0.0020000000000000005
+    ],
+    "air": [
+     78,
+     7,
+     21,
+     0,
+     0
+    ],
+    "surface": 292,
+    "core": 5500,
+    "life": [
+     0.9,
+     2.9,
+     0,
+     2.8,
+     0
+    ],
+    "light": 5682.958477508651,
+    "luck": 0.7
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "7.2"
+       ],
+       [
+        "Temperature",
+        "19°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, ice at the poles"
+       ],
+       [
+        "Ocean",
+        "Water, covers 50%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (106 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, on land\nLarge multicellular, in the ocean\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.21,
+      "parts": [
+       0.6445000002691645,
+       0.30000000000000004,
+       0.05000000000000001,
+       0.0010000000000000002,
+       0,
+       0,
+       0,
+       0.0024999997308355016,
+       0,
+       0.0020000000000000005
+      ],
+      "air": [
+       78.00000686111112,
+       7.000799248621679,
+       20.99941687640114,
+       0,
+       0
+      ],
+      "surface": 292.01072032817086,
+      "core": 5499.997308390995,
+      "life": [
+       0.9,
+       2.9000277739201104,
+       0,
+       2.80004166232669,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9863201094391245,
+     "limits": [
+      0.9,
+      3,
+      0,
+      3,
+      0
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "7.2"
+       ],
+       [
+        "Temperature",
+        "23°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, ice at the poles"
+       ],
+       [
+        "Ocean",
+        "Water, covers 55%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (106 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, on land\nLarge multicellular, in the ocean\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.21,
+      "parts": [
+       0.6445001614934917,
+       0.30000000000000004,
+       0.05000000000000001,
+       0.0010000000000000002,
+       0,
+       0,
+       0,
+       0.002499838506508313,
+       0,
+       0.0020000000000000005
+      ],
+      "air": [
+       78.00411237803546,
+       7.263868304954968,
+       20.69595359781674,
+       0,
+       0
+      ],
+      "surface": 296.2250225715814,
+      "core": 5498.504965285128,
+      "life": [
+       0.9,
+       2.915351827510936,
+       0,
+       2.823500619483077,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9863201094391245,
+     "limits": [
+      0.9,
+      3,
+      0,
+      3,
+      0
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "7.2"
+       ],
+       [
+        "Temperature",
+        "25°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, ice at the poles"
+       ],
+       [
+        "Ocean",
+        "Water, covers 60%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (103 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, on land\nLarge multicellular, in the ocean\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.21,
+      "parts": [
+       0.6445016144655542,
+       0.30000000000000004,
+       0.05000000000000001,
+       0.0010000000000000002,
+       0,
+       0,
+       0,
+       0.0024983855344449294,
+       0,
+       0.0020000000000000005
+      ],
+      "air": [
+       78.04085054512211,
+       6.6297152435565465,
+       18.535032746093947,
+       0,
+       0
+      ],
+      "surface": 298.52038432196315,
+      "core": 5488.155089136337,
+      "life": [
+       0.9,
+       2.9811124397162394,
+       0,
+       2.942699040627944,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9863201094391245,
+     "limits": [
+      0.9,
+      3,
+      0,
+      3,
+      0
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Earth hit by ice",
+   "warmth": 281,
+   "light": 5682.958477508651,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 7.21,
+    "parts": [
+     0.6445000000000001,
+     0.30000000000000004,
+     0.05000000000000001,
+     0.0010000000000000002,
+     0,
+     0,
+     0,
+     0.0025000000000000005,
+     0,
+     0.0020000000000000005
+    ],
+    "air": [
+     78,
+     7,
+     21,
+     0,
+     0
+    ],
+    "surface": 292,
+    "core": 5500,
+    "life": [
+     0.9,
+     2.9,
+     0,
+     2.8,
+     0
+    ],
+    "light": 5682.958477508651,
+    "luck": 0.7
+   },
+   "hit": {
+    "mass": 0.36050000000000004,
+    "parts": [
+     0.22,
+     0.03,
+     0.7,
+     0.05,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "speed": 0.12
+   },
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world whose seas turn to steam.",
+      "top": [
+       [
+        "Type",
+        "Steam world"
+       ],
+       [
+        "Radius",
+        "4.0"
+       ],
+       [
+        "Mass",
+        "7.6"
+       ],
+       [
+        "Temperature",
+        "327°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, some water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Ocean",
+        "Evaporating"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (105 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, in the ocean, dying out\nSingle celled, in the ground, dormant"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.5705,
+      "parts": [
+       0.6243196789336828,
+       0.2871428571428572,
+       0.08091841656075985,
+       0.003333333333333334,
+       0,
+       0,
+       0,
+       0.0023809521246052393,
+       0,
+       0.0019047619047619052
+      ],
+      "air": [
+       74.60287238278862,
+       11.574853445859624,
+       18.64054942134843,
+       0,
+       0
+      ],
+      "surface": 600.1812465059625,
+      "core": 5894.266282860627,
+      "life": [
+       0.7325389035314294,
+       0.3686710636958098,
+       0,
+       0.01620914377827112,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9869630402190209,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Steam world",
+     "surface": "solid",
+     "ocean": "water, boiled into the sky",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world whose seas turn to steam.",
+      "top": [
+       [
+        "Type",
+        "Steam world"
+       ],
+       [
+        "Radius",
+        "4.0"
+       ],
+       [
+        "Mass",
+        "7.6"
+       ],
+       [
+        "Temperature",
+        "171°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Ocean",
+        "Evaporating"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (105 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, in the ocean, dying out\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.5705,
+      "parts": [
+       0.6423051533302889,
+       0.2871428571428572,
+       0.06293309571113344,
+       0.003333333333333334,
+       0,
+       0,
+       0,
+       0.002380798577626965,
+       0,
+       0.0019047619047619052
+      ],
+      "air": [
+       74.61397241204779,
+       13.549678527888766,
+       17.159828956075536,
+       0,
+       0
+      ],
+      "surface": 444.02475905539245,
+      "core": 5879.485742901414,
+      "life": [
+       0.6670638595186208,
+       0.056925560588203916,
+       0,
+       0,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9869630402190209,
+     "limits": [
+      0.4047893729247164,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Steam world",
+     "surface": "solid",
+     "ocean": "water, boiled into the sky",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "7.6"
+       ],
+       [
+        "Temperature",
+        "25°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, ice at the poles"
+       ],
+       [
+        "Ocean",
+        "Water, covers 55%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (96 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, in the ocean\nMulticellular, on land\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.5705,
+      "parts": [
+       0.6568470603301332,
+       0.2871428571428572,
+       0.04839257249420915,
+       0.003333333333333334,
+       0,
+       0,
+       0,
+       0.0023794147947094595,
+       0,
+       0.0019047619047619052
+      ],
+      "air": [
+       74.71403799852544,
+       6.607141675638864,
+       14.861714906799495,
+       0,
+       0
+      ],
+      "surface": 298.135368967048,
+      "core": 5711.907747357331,
+      "life": [
+       0.8716871403903512,
+       2.1648799529036538,
+       0,
+       1.670862964612559,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9869630402190209,
+     "limits": [
+      0.9,
+      3,
+      0,
+      3,
+      0
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Earth hit by iron",
+   "warmth": 281,
+   "light": 5682.958477508651,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 7.21,
+    "parts": [
+     0.6445000000000001,
+     0.30000000000000004,
+     0.05000000000000001,
+     0.0010000000000000002,
+     0,
+     0,
+     0,
+     0.0025000000000000005,
+     0,
+     0.0020000000000000005
+    ],
+    "air": [
+     78,
+     7,
+     21,
+     0,
+     0
+    ],
+    "surface": 292,
+    "core": 5500,
+    "life": [
+     0.9,
+     2.9,
+     0,
+     2.8,
+     0
+    ],
+    "light": 5682.958477508651,
+    "luck": 0.7
+   },
+   "hit": {
+    "mass": 0.4326,
+    "parts": [
+     0.13,
+     0.86,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.01,
+     0,
+     0
+    ],
+    "speed": 0.12
+   },
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world whose seas turn to steam.",
+      "top": [
+       [
+        "Type",
+        "Steam world"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "7.6"
+       ],
+       [
+        "Temperature",
+        "385°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Ocean",
+        "Evaporating"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (92 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, in the ocean, dying out\nSingle celled, in the ground, dormant"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.6426,
+      "parts": [
+       0.615397149377692,
+       0.3316981132075472,
+       0.04715002074850046,
+       0.0009433962264150947,
+       0,
+       0,
+       0,
+       0.002924527987015115,
+       0,
+       0.0018867924528301893
+      ],
+      "air": [
+       67.70770830457091,
+       6.079694739499907,
+       18.2264675253975,
+       0,
+       0
+      ],
+      "surface": 658.3688598123265,
+      "core": 8787.40641855935,
+      "life": [
+       0.7046540235179628,
+       0.24985396129471632,
+       0,
+       0.006139373521037284,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9870844419187353,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Steam world",
+     "surface": "solid",
+     "ocean": "water, boiled into the sky",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world whose seas turn to steam.",
+      "top": [
+       [
+        "Type",
+        "Steam world"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "7.6"
+       ],
+       [
+        "Temperature",
+        "212°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Ocean",
+        "Evaporating"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (93 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, in the ground, dormant"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.6426,
+      "parts": [
+       0.6258771309276304,
+       0.3316981132075472,
+       0.036670227800604895,
+       0.0009433962264150947,
+       0,
+       0,
+       0,
+       0.0029243393849719915,
+       0,
+       0.0018867924528301893
+      ],
+      "air": [
+       67.73364196364135,
+       8.040472317786456,
+       16.772563866142566,
+       0,
+       0
+      ],
+      "surface": 485.50506391114277,
+      "core": 8700.757084690602,
+      "life": [
+       0.642627396870895,
+       0.018662416721886912,
+       0,
+       0,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9870844419187353,
+     "limits": [
+      0.03622201973563971,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Steam world",
+     "surface": "solid",
+     "ocean": "water, boiled into the sky",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "7.6"
+       ],
+       [
+        "Temperature",
+        "46°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Ocean",
+        "Water, covers 40%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (88 kPa)"
+       ],
+       [
+        "Life",
+        "Multicellular, on land\nMulticellular, in the ocean\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.6426,
+      "parts": [
+       0.6403780954217712,
+       0.3316981132075472,
+       0.022170963009635142,
+       0.0009433962264150947,
+       0,
+       0,
+       0,
+       0.002922639681803512,
+       0,
+       0.0018867924528301893
+      ],
+      "air": [
+       67.96543988462186,
+       8.201279607422412,
+       12.204467344981184,
+       0,
+       0
+      ],
+      "surface": 318.95177153339245,
+      "core": 7985.824646982676,
+      "life": [
+       0.8612833589383307,
+       1.9822612731933795,
+       0,
+       1.034383512114445,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9870844419187353,
+     "limits": [
+      0.9,
+      3,
+      0,
+      2.7272645930134107,
+      0
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Earth hit by rock",
+   "warmth": 281,
+   "light": 5682.958477508651,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 7.21,
+    "parts": [
+     0.6445000000000001,
+     0.30000000000000004,
+     0.05000000000000001,
+     0.0010000000000000002,
+     0,
+     0,
+     0,
+     0.0025000000000000005,
+     0,
+     0.0020000000000000005
+    ],
+    "air": [
+     78,
+     7,
+     21,
+     0,
+     0
+    ],
+    "surface": 292,
+    "core": 5500,
+    "life": [
+     0.9,
+     2.9,
+     0,
+     2.8,
+     0
+    ],
+    "light": 5682.958477508651,
+    "luck": 0.7
+   },
+   "hit": {
+    "mass": 0.7210000000000001,
+    "parts": [
+     0.8,
+     0.198,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.002,
+     0,
+     0
+    ],
+    "speed": 0.2
+   },
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world hot enough to melt rock.",
+      "top": [
+       [
+        "Type",
+        "Lava world"
+       ],
+       [
+        "Radius",
+        "4.0"
+       ],
+       [
+        "Mass",
+        "7.9"
+       ],
+       [
+        "Temperature",
+        "1653°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Molten"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (84 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, in the ground, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.931,
+      "parts": [
+       0.6586554348157158,
+       0.2907272727272728,
+       0.04543547453946408,
+       0.0009090909090909093,
+       0,
+       0,
+       0,
+       0.002454545190274856,
+       0,
+       0.0018181818181818186
+      ],
+      "air": [
+       62.14293458386289,
+       5.580107095399875,
+       16.7284493106707,
+       0,
+       0
+      ],
+      "surface": 1926.1437792881895,
+      "core": 8216.293043618554,
+      "life": [
+       0.30160691431062037,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9875482505291993,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Lava world",
+     "surface": "molten",
+     "ocean": "molten rock",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world whose seas turn to steam.",
+      "top": [
+       [
+        "Type",
+        "Steam world"
+       ],
+       [
+        "Radius",
+        "4.0"
+       ],
+       [
+        "Mass",
+        "7.9"
+       ],
+       [
+        "Temperature",
+        "755°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, glowing, glowing cracks"
+       ],
+       [
+        "Ocean",
+        "Evaporating"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (85 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, in the ground, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.931,
+      "parts": [
+       0.668754302676663,
+       0.2907272727272728,
+       0.035336764971491984,
+       0.0009090909090909093,
+       0,
+       0,
+       0,
+       0.0024543868972990725,
+       0,
+       0.0018181818181818186
+      ],
+      "air": [
+       62.18116833321856,
+       7.429916079322343,
+       15.39305412941673,
+       0,
+       0
+      ],
+      "surface": 1028.2859676615865,
+      "core": 8156.023471437711,
+      "life": [
+       0.07331894293683557,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9875482505291993,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Steam world",
+     "surface": "solid, glowing",
+     "ocean": "water, boiled into the sky",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "4.0"
+       ],
+       [
+        "Mass",
+        "7.9"
+       ],
+       [
+        "Temperature",
+        "41°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Ocean",
+        "Water, covers 30%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some carbon dioxide (84 kPa)"
+       ],
+       [
+        "Life",
+        "Multicellular, in the ocean\nSingle celled, on land\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.931,
+      "parts": [
+       0.6893830660862096,
+       0.2907272727272728,
+       0.014709428116333013,
+       0.0009090909090909093,
+       0,
+       0,
+       0,
+       0.0024529603429095793,
+       0,
+       0.0018181818181818186
+      ],
+      "air": [
+       62.521620414216315,
+       12.752015826218447,
+       8.441497382003469,
+       0,
+       0
+      ],
+      "surface": 314.0393670175656,
+      "core": 7411.263463975851,
+      "life": [
+       0.6982766673895868,
+       1.0987697482465137,
+       0,
+       0.5464948861874288,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9875482505291993,
+     "limits": [
+      0.9,
+      3,
+      0,
+      2.9907109110869143,
+      0
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Earth hit by isotopes",
+   "warmth": 281,
+   "light": 5682.958477508651,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 7.21,
+    "parts": [
+     0.6445000000000001,
+     0.30000000000000004,
+     0.05000000000000001,
+     0.0010000000000000002,
+     0,
+     0,
+     0,
+     0.0025000000000000005,
+     0,
+     0.0020000000000000005
+    ],
+    "air": [
+     78,
+     7,
+     21,
+     0,
+     0
+    ],
+    "surface": 292,
+    "core": 5500,
+    "life": [
+     0.9,
+     2.9,
+     0,
+     2.8,
+     0
+    ],
+    "light": 5682.958477508651,
+    "luck": 0.7
+   },
+   "hit": {
+    "mass": 0.0721,
+    "parts": [
+     0.6,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.4,
+     0,
+     0
+    ],
+    "speed": 0.1
+   },
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "7.3"
+       ],
+       [
+        "Temperature",
+        "63°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water, a trace of isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Ocean",
+        "Water, covers 65%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (103 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, in the ocean\nMulticellular, on land, dying out\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.2821,
+      "parts": [
+       0.6440594066334929,
+       0.29702970297029707,
+       0.049504950495049514,
+       0.0009900990099009903,
+       0,
+       0,
+       0,
+       0.006435642871457726,
+       0,
+       0.0019801980198019807
+      ],
+      "air": [
+       76.09301918322822,
+       6.827978811933168,
+       20.486009039786296,
+       0,
+       0
+      ],
+      "surface": 336.49777382440607,
+      "core": 5544.915138571243,
+      "life": [
+       0.8736714172883933,
+       2.1549983872925056,
+       0,
+       1.3315852419839067,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9864537191314126,
+     "limits": [
+      0.9,
+      3,
+      0,
+      0.522804409281085,
+      0
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "7.3"
+       ],
+       [
+        "Temperature",
+        "41°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water, a trace of isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Ocean",
+        "Water, covers 65%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (103 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, in the ocean\nMulticellular, on land\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.2821,
+      "parts": [
+       0.6440598216664143,
+       0.29702970297029707,
+       0.049504950495049514,
+       0.0009900990099009903,
+       0,
+       0,
+       0,
+       0.006435227838536249,
+       0,
+       0.0019801980198019807
+      ],
+      "air": [
+       76.10108817628226,
+       6.380257632211908,
+       20.11282812514367,
+       0,
+       0
+      ],
+      "surface": 314.03412284780114,
+      "core": 5756.289895330554,
+      "life": [
+       0.8794867337531894,
+       2.284522861291099,
+       0,
+       1.3912699223491036,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9864537191314126,
+     "limits": [
+      0.9,
+      3,
+      0,
+      2.990803384697146,
+      0
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "7.3"
+       ],
+       [
+        "Temperature",
+        "34°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water, a trace of isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Ocean",
+        "Water, covers 65%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (98 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, on land\nLarge multicellular, in the ocean\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.2821,
+      "parts": [
+       0.6440635619905383,
+       0.29702970297029707,
+       0.049504950495049514,
+       0.0009900990099009903,
+       0,
+       0,
+       0,
+       0.006431487514412695,
+       0,
+       0.0019801980198019807
+      ],
+      "air": [
+       76.17345628739216,
+       5.268187971767816,
+       16.83782287164005,
+       0,
+       0
+      ],
+      "surface": 306.9281926279721,
+      "core": 7325.015675700595,
+      "life": [
+       0.897837917644354,
+       2.8403554714573382,
+       0,
+       2.477712606379408,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9864537191314126,
+     "limits": [
+      0.9,
+      3,
+      0,
+      3,
+      0
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Earth hit by methane",
+   "warmth": 281,
+   "light": 5682.958477508651,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 7.21,
+    "parts": [
+     0.6445000000000001,
+     0.30000000000000004,
+     0.05000000000000001,
+     0.0010000000000000002,
+     0,
+     0,
+     0,
+     0.0025000000000000005,
+     0,
+     0.0020000000000000005
+    ],
+    "air": [
+     78,
+     7,
+     21,
+     0,
+     0
+    ],
+    "surface": 292,
+    "core": 5500,
+    "life": [
+     0.9,
+     2.9,
+     0,
+     2.8,
+     0
+    ],
+    "light": 5682.958477508651,
+    "luck": 0.7
+   },
+   "hit": {
+    "mass": 0.36050000000000004,
+    "parts": [
+     0.1,
+     0,
+     0.15,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.75,
+     0
+    ],
+    "speed": 0.08
+   },
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world whose seas turn to steam.",
+      "top": [
+       [
+        "Type",
+        "Steam world"
+       ],
+       [
+        "Radius",
+        "4.0"
+       ],
+       [
+        "Mass",
+        "7.6"
+       ],
+       [
+        "Temperature",
+        "156°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water, a little methane"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Ocean",
+        "Evaporating"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (107 kPa)"
+       ],
+       [
+        "Life",
+        "Multicellular, in the ocean, dying out\nSingle celled, on land, dying out\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.5705,
+      "parts": [
+       0.6185944047397549,
+       0.28571428571428575,
+       0.054738928849925775,
+       0.0009623711779931714,
+       0,
+       0,
+       0,
+       0.0023809521246052393,
+       0.0357042954886735,
+       0.0019047619047619052
+      ],
+      "air": [
+       75.67429720545228,
+       12.645144071893316,
+       18.64168379531474,
+       0.00730006469218214,
+       0
+      ],
+      "surface": 428.98776334678666,
+      "core": 5637.129015560273,
+      "life": [
+       0.8212947310887015,
+       1.1609001095777067,
+       0,
+       0.2839947003188046,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9869630402190209,
+     "limits": [
+      0.5724965718817477,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Steam world",
+     "surface": "solid",
+     "ocean": "water, boiled into the sky",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "4.0"
+       ],
+       [
+        "Mass",
+        "7.6"
+       ],
+       [
+        "Temperature",
+        "90°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water, a little methane"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Ocean",
+        "Water, covers 60%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (110 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, on land, dying out\nSingle celled, in the ocean\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.5705,
+      "parts": [
+       0.6284003183269107,
+       0.28571428571428575,
+       0.04493316880974819,
+       0.006471209138306578,
+       0,
+       0,
+       0,
+       0.002380798577626965,
+       0.030195457528360038,
+       0.0019047619047619052
+      ],
+      "air": [
+       75.68312611946621,
+       13.652778974691294,
+       17.56524068207846,
+       3.0063932072902593,
+       0
+      ],
+      "surface": 363.144987220746,
+      "core": 5627.6399487243925,
+      "life": [
+       0.8263043848013611,
+       0.7004635561276167,
+       0,
+       0.09975695062265788,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9869630402190209,
+     "limits": [
+      0.9,
+      0.799388988510132,
+      0,
+      0,
+      0
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "4.0"
+       ],
+       [
+        "Mass",
+        "7.6"
+       ],
+       [
+        "Temperature",
+        "25°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water, a little carbon"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, ice at the poles"
+       ],
+       [
+        "Ocean",
+        "Water, covers 55%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (101 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, in the ocean\nMulticellular, on land\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.5705,
+      "parts": [
+       0.6284448438961366,
+       0.28571428571428575,
+       0.04489002702344002,
+       0.030001079266987755,
+       0,
+       0,
+       0,
+       0.0023794147947094595,
+       0.006665587399678845,
+       0.0019047619047619052
+      ],
+      "air": [
+       75.76254991529345,
+       6.579023220229718,
+       16.53797982861746,
+       2.1240657466651798,
+       0
+      ],
+      "surface": 298.1992805445361,
+      "core": 5530.3418381952915,
+      "life": [
+       0.892232539304456,
+       2.471581006641589,
+       0,
+       1.9336741952875331,
+       0
+      ],
+      "light": 5682.958477508651,
+      "luck": 0.7
+     },
+     "field": 0.9869630402190209,
+     "limits": [
+      0.9,
+      3,
+      0,
+      3,
+      0
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Living giant",
+   "warmth": 120,
+   "light": 5700,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 250,
+    "parts": [
+     0.05,
+     0,
+     0.05,
+     0,
+     0.9,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "air": [
+     0,
+     0,
+     0,
+     1,
+     199
+    ],
+    "surface": 150,
+    "core": 9000,
+    "life": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "light": 0,
+    "luck": 0.9
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A giant ball of gas without solid ground.",
+      "top": [
+       [
+        "Type",
+        "Jupiter-like"
+       ],
+       [
+        "Radius",
+        "21"
+       ],
+       [
+        "Mass",
+        "250"
+       ],
+       [
+        "Temperature",
+        "-123°C"
+       ],
+       [
+        "Made of",
+        "Gas, a little rock, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Hydrogen (200 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 250,
+      "parts": [
+       0.05,
+       0,
+       0.05,
+       0,
+       0.9,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "air": [
+       0,
+       0,
+       0,
+       1,
+       199
+      ],
+      "surface": 150.04345140783033,
+      "core": 8999.980323116204,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0.00002777777777777778
+      ],
+      "light": 5700,
+      "luck": 0.9
+     },
+     "field": 0.9996001599360256,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      1.6
+     ],
+     "kind": "Jupiter-like",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A giant ball of gas without solid ground.",
+      "top": [
+       [
+        "Type",
+        "Jupiter-like"
+       ],
+       [
+        "Radius",
+        "21"
+       ],
+       [
+        "Mass",
+        "250"
+       ],
+       [
+        "Temperature",
+        "-105°C"
+       ],
+       [
+        "Made of",
+        "Gas, a little rock, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Hydrogen (200 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 250,
+      "parts": [
+       0.05,
+       0,
+       0.05,
+       0,
+       0.9,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "air": [
+       0,
+       0,
+       0,
+       1,
+       199
+      ],
+      "surface": 168.3565431614574,
+      "core": 8988.215445685923,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0.016666666666666646
+      ],
+      "light": 5700,
+      "luck": 0.9
+     },
+     "field": 0.9996001599360256,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      1.6
+     ],
+     "kind": "Jupiter-like",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A giant ball of gas without solid ground.",
+      "top": [
+       [
+        "Type",
+        "Jupiter-like"
+       ],
+       [
+        "Radius",
+        "21"
+       ],
+       [
+        "Mass",
+        "250"
+       ],
+       [
+        "Temperature",
+        "-90°C"
+       ],
+       [
+        "Made of",
+        "Gas, a little rock, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Hydrogen (200 kPa)"
+       ],
+       [
+        "Life",
+        "Multicellular, in the atmosphere"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 250,
+      "parts": [
+       0.05,
+       0,
+       0.05,
+       0,
+       0.9,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "air": [
+       0,
+       0,
+       0,
+       1,
+       199
+      ],
+      "surface": 183.17146537183598,
+      "core": 8883.11404227441,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       1.1173250029323603
+      ],
+      "light": 5700,
+      "luck": 0.9
+     },
+     "field": 0.9996001599360256,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      1.6
+     ],
+     "kind": "Jupiter-like",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Living rock",
+   "warmth": 90,
+   "light": 5700,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 5.3,
+    "parts": [
+     0.79,
+     0.2,
+     0.004,
+     0,
+     0,
+     0,
+     0,
+     0.006,
+     0,
+     0
+    ],
+    "air": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "surface": 100,
+    "core": 4000,
+    "life": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "light": 0,
+    "luck": 0.7
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "Bare ground with almost no air or water.",
+      "top": [
+       [
+        "Type",
+        "Rock world"
+       ],
+       [
+        "Radius",
+        "3.5"
+       ],
+       [
+        "Mass",
+        "5.3"
+       ],
+       [
+        "Temperature",
+        "-173°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a trace of isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen"
+       ],
+       [
+        "Ocean",
+        "Frozen water"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.3,
+      "parts": [
+       0.7900000006459948,
+       0.2,
+       0.004,
+       0,
+       0,
+       0,
+       0,
+       0.005999999354005203,
+       0,
+       0
+      ],
+      "air": [
+       0.00028125000000000003,
+       0.0008437499999999999,
+       0,
+       0,
+       0
+      ],
+      "surface": 99.98602206163753,
+      "core": 4000.473379431005,
+      "life": [
+       0.00002777777777777778,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9814814814814815,
+     "limits": [
+      0.9,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Rock world",
+     "surface": "solid",
+     "ocean": "frozen water",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world with air, but little water.",
+      "top": [
+       [
+        "Type",
+        "Desert world"
+       ],
+       [
+        "Radius",
+        "3.5"
+       ],
+       [
+        "Mass",
+        "5.3"
+       ],
+       [
+        "Temperature",
+        "-178°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a trace of isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen"
+       ],
+       [
+        "Ocean",
+        "Frozen water"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly carbon dioxide, some nitrogen (0.7 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.3,
+      "parts": [
+       0.7900003875843801,
+       0.2,
+       0.004,
+       0,
+       0,
+       0,
+       0,
+       0.0059996124156199504,
+       0,
+       0
+      ],
+      "air": [
+       0.18191996668632215,
+       0.5463803331727357,
+       0,
+       0,
+       0
+      ],
+      "surface": 94.87562869634108,
+      "core": 4277.3168452237915,
+      "life": [
+       0.016666666666666646,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9814814814814815,
+     "limits": [
+      0.9,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Desert world",
+     "surface": "solid",
+     "ocean": "frozen water",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world with air, but little water.",
+      "top": [
+       [
+        "Type",
+        "Desert world"
+       ],
+       [
+        "Radius",
+        "3.5"
+       ],
+       [
+        "Mass",
+        "5.3"
+       ],
+       [
+        "Temperature",
+        "-174°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a trace of isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Frozen"
+       ],
+       [
+        "Ocean",
+        "Frozen water"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly carbon dioxide, some nitrogen (7.8 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.3,
+      "parts": [
+       0.7900038747173325,
+       0.2,
+       0.004,
+       0,
+       0,
+       0,
+       0,
+       0.005996125282667848,
+       0,
+       0
+      ],
+      "air": [
+       1.9433123589646184,
+       5.901901653270497,
+       0,
+       0,
+       0
+      ],
+      "surface": 99.12908167740974,
+      "core": 6263.6512397283595,
+      "life": [
+       0.7522921480671535,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9814814814814815,
+     "limits": [
+      0.9,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Desert world",
+     "surface": "solid",
+     "ocean": "frozen water",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Desert with fast life",
+   "warmth": 280,
+   "light": 5700,
+   "timestep": 10,
+   "lifeRate": 10,
+   "start": {
+    "mass": 7.2,
+    "parts": [
+     0.6955,
+     0.3,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0.0025,
+     0,
+     0.002
+    ],
+    "air": [
+     22,
+     20,
+     0,
+     0,
+     0
+    ],
+    "surface": 283,
+    "core": 5300,
+    "life": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "light": 0,
+    "luck": 0.7
+   },
+   "hit": {
+    "mass": 0.2,
+    "parts": [
+     0.22,
+     0.03,
+     0.7,
+     0.05,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "speed": 0.1
+   },
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world whose seas turn to steam.",
+      "top": [
+       [
+        "Type",
+        "Steam world"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "7.4"
+       ],
+       [
+        "Temperature",
+        "131°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Ocean",
+        "Evaporating"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some carbon dioxide (45 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.4,
+      "parts": [
+       0.6826565301513821,
+       0.29270270270270266,
+       0.01891103767807523,
+       0.0013513513513513516,
+       0,
+       0,
+       0,
+       0.0024324321705426503,
+       0,
+       0.001945945945945946
+      ],
+      "air": [
+       23.60337821174366,
+       21.73475628831085,
+       0,
+       0,
+       0
+      ],
+      "surface": 404.48639835508163,
+      "core": 5470.270013698938,
+      "life": [
+       0.00024779982595182987,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9866666666666667,
+     "limits": [
+      0.8028714360839287,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Steam world",
+     "surface": "solid",
+     "ocean": "water, boiled into the sky",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "7.4"
+       ],
+       [
+        "Temperature",
+        "75°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Ocean",
+        "Water, covers 25%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some carbon dioxide (46 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, in the ocean\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.4,
+      "parts": [
+       0.6861365460186601,
+       0.29270270270270266,
+       0.015431178677710097,
+       0.0013513513513513516,
+       0,
+       0,
+       0,
+       0.002432275303629708,
+       0,
+       0.001945945945945946
+      ],
+      "air": [
+       23.733282117105983,
+       21.92893928078531,
+       0,
+       0,
+       0
+      ],
+      "surface": 347.86207152309953,
+      "core": 5468.896807454065,
+      "life": [
+       0.7473152966543759,
+       0.787599717921992,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9866666666666667,
+     "limits": [
+      0.9,
+      2.613877481632451,
+      0,
+      0,
+      0
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "3.9"
+       ],
+       [
+        "Mass",
+        "7.4"
+       ],
+       [
+        "Temperature",
+        "19°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, ice at the poles"
+       ],
+       [
+        "Ocean",
+        "Water, covers 20%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some oxygen (46 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, on land\nLarge multicellular, in the ocean\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 7.4,
+      "parts": [
+       0.6862077597909189,
+       0.29270270270270266,
+       0.015361378607999698,
+       0.0013513513513513516,
+       0,
+       0,
+       0,
+       0.0024308616010815837,
+       0,
+       0.001945945945945946
+      ],
+      "air": [
+       24.893403709191,
+       8.111321751309582,
+       12.865022548914673,
+       0,
+       0
+      ],
+      "surface": 292.25375990069745,
+      "core": 5436.498634040139,
+      "life": [
+       0.8999999999741674,
+       2.999999308978718,
+       0,
+       2.9997786884826936,
+       0
+      ],
+      "light": 5700,
+      "luck": 0.7
+     },
+     "field": 0.9866666666666667,
+     "limits": [
+      0.9,
+      3,
+      0,
+      3,
+      0
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Gas giant",
+   "warmth": 120,
+   "light": 5700,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 250,
+    "parts": [
+     0.04,
+     0.02,
+     0.04,
+     0,
+     0.9,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "air": [
+     0,
+     0,
+     0,
+     1,
+     199
+    ],
+    "surface": 150,
+    "core": 9000,
+    "life": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "light": 0,
+    "luck": 0
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A giant ball of gas without solid ground.",
+      "top": [
+       [
+        "Type",
+        "Jupiter-like"
+       ],
+       [
+        "Radius",
+        "21"
+       ],
+       [
+        "Mass",
+        "250"
+       ],
+       [
+        "Temperature",
+        "-123°C"
+       ],
+       [
+        "Made of",
+        "Gas, a little rock, a little water, a little iron"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Hydrogen (200 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 250,
+      "parts": [
+       0.04,
+       0.02,
+       0.04,
+       0,
+       0.9,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "air": [
+       0,
+       0,
+       0,
+       1,
+       199
+      ],
+      "surface": 150.04345140783033,
+      "core": 8999.980323116204,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0
+     },
+     "field": 0.9996001599360256,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Jupiter-like",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A giant ball of gas without solid ground.",
+      "top": [
+       [
+        "Type",
+        "Jupiter-like"
+       ],
+       [
+        "Radius",
+        "21"
+       ],
+       [
+        "Mass",
+        "250"
+       ],
+       [
+        "Temperature",
+        "-105°C"
+       ],
+       [
+        "Made of",
+        "Gas, a little rock, a little water, a little iron"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Hydrogen (200 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 250,
+      "parts": [
+       0.04,
+       0.02,
+       0.04,
+       0,
+       0.9,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "air": [
+       0,
+       0,
+       0,
+       1,
+       199
+      ],
+      "surface": 168.3565431614574,
+      "core": 8988.215445685923,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0
+     },
+     "field": 0.9996001599360256,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Jupiter-like",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A giant ball of gas without solid ground.",
+      "top": [
+       [
+        "Type",
+        "Jupiter-like"
+       ],
+       [
+        "Radius",
+        "21"
+       ],
+       [
+        "Mass",
+        "250"
+       ],
+       [
+        "Temperature",
+        "-90°C"
+       ],
+       [
+        "Made of",
+        "Gas, a little rock, a little water, a little iron"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Hydrogen (200 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 250,
+      "parts": [
+       0.04,
+       0.02,
+       0.04,
+       0,
+       0.9,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "air": [
+       0,
+       0,
+       0,
+       1,
+       199
+      ],
+      "surface": 183.17146537183598,
+      "core": 8883.11404227441,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0
+     },
+     "field": 0.9996001599360256,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Jupiter-like",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Venus",
+   "warmth": 390,
+   "light": 5700,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 6.8,
+    "parts": [
+     0.69,
+     0.31,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "air": [
+     14,
+     400,
+     0,
+     0,
+     0
+    ],
+    "surface": 560,
+    "core": 4000,
+    "life": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "light": 0,
+    "luck": 0
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A hot world under a thick blanket of air.",
+      "top": [
+       [
+        "Type",
+        "Greenhouse world"
+       ],
+       [
+        "Radius",
+        "3.7"
+       ],
+       [
+        "Mass",
+        "6.8"
+       ],
+       [
+        "Temperature",
+        "287°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Carbon dioxide (414 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 6.8,
+      "parts": [
+       0.69,
+       0.31,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "air": [
+       14.0000719296875,
+       400.0002615625,
+       0,
+       0,
+       0
+      ],
+      "surface": 560.1006072419616,
+      "core": 3999.758462320091,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0
+     },
+     "field": 0.9855072463768116,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Greenhouse world",
+     "surface": "solid",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A hot world under a thick blanket of air.",
+      "top": [
+       [
+        "Type",
+        "Greenhouse world"
+       ],
+       [
+        "Radius",
+        "3.7"
+       ],
+       [
+        "Mass",
+        "6.8"
+       ],
+       [
+        "Temperature",
+        "327°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Carbon dioxide (414 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 6.8,
+      "parts": [
+       0.69,
+       0.31,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "air": [
+       14.040962089987934,
+       400.1489992194168,
+       0,
+       0,
+       0
+      ],
+      "surface": 600.3936585890199,
+      "core": 3859.0381511713704,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0
+     },
+     "field": 0.9855072463768116,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Greenhouse world",
+     "surface": "solid",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A hot world under a thick blanket of air.",
+      "top": [
+       [
+        "Type",
+        "Greenhouse world"
+       ],
+       [
+        "Radius",
+        "3.7"
+       ],
+       [
+        "Mass",
+        "6.8"
+       ],
+       [
+        "Temperature",
+        "356°C"
+       ],
+       [
+        "Made of",
+        "Rock and iron"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid"
+       ],
+       [
+        "Core",
+        "Partly molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Carbon dioxide (415 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 6.8,
+      "parts": [
+       0.69,
+       0.31,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "air": [
+       14.212656990937026,
+       400.77454637122696,
+       0,
+       0,
+       0
+      ],
+      "surface": 628.7224069188399,
+      "core": 2838.740859378846,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 5700,
+      "luck": 0
+     },
+     "field": 0.7713334445716251,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Greenhouse world",
+     "surface": "solid",
+     "ocean": "none",
+     "core": "partly molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Random 1",
+   "warmth": 50,
+   "light": 26023.02459301427,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 5.444108151198153,
+    "parts": [
+     0.25574948975951,
+     0.04703690840514103,
+     0,
+     0.010368334787655632,
+     0.28095679246532407,
+     0,
+     0,
+     0.15192877453988463,
+     0.04289330479636762,
+     0.21106639524611698
+    ],
+    "air": [
+     0,
+     0,
+     37.37458043098605,
+     1.5030685692231103,
+     3.6714093867161117
+    ],
+    "surface": 654.659000503853,
+    "core": 7555.802210234106,
+    "life": [
+     2.3555128492880613,
+     1.6565602112095803,
+     1.6313546171877533,
+     1.8039217160549015,
+     0
+    ],
+    "light": 26023.02459301427,
+    "luck": 0.06975754210725427
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world wrapped in a deep layer of gas.",
+      "top": [
+       [
+        "Type",
+        "Gas dwarf"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "5.4"
+       ],
+       [
+        "Temperature",
+        "380°C"
+       ],
+       [
+        "Made of",
+        "Gas, rock, sulphur and isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly oxygen (43 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, in the ground, dying out\nMulticellular, on land, dying out\nMulticellular, in the ocean, dying out\nMulticellular, under the ice, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.444108151198153,
+      "parts": [
+       0.255749506117043,
+       0.04703690840514103,
+       0,
+       0.010368334787655632,
+       0.28095679246532407,
+       0,
+       0,
+       0.15192875818235166,
+       0.04289330479636762,
+       0.21106639524611698
+      ],
+      "air": [
+       0,
+       0.00518968850919066,
+       37.36939074247686,
+       1.5030685692231103,
+       3.6714093867161117
+      ],
+      "surface": 653.5739387406851,
+      "core": 7556.689304977368,
+      "life": [
+       2.3548586310311124,
+       1.6462107453740382,
+       1.621613010414451,
+       1.7869648776268934,
+       0
+      ],
+      "light": 26023.02459301427,
+      "luck": 0.06975754210725427
+     },
+     "field": 0.9819628338277657,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Gas dwarf",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world wrapped in a deep layer of gas.",
+      "top": [
+       [
+        "Type",
+        "Gas dwarf"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "5.4"
+       ],
+       [
+        "Temperature",
+        "-9°C"
+       ],
+       [
+        "Made of",
+        "Gas, rock, sulphur and isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Mostly oxygen (43 kPa)"
+       ],
+       [
+        "Life",
+        "Multicellular, in the ground, dying out\nSingle celled, on land, dying out\nSingle celled, in the ocean, dying out\nSingle celled, under the ice, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.444108151198153,
+      "parts": [
+       0.25575930396282515,
+       0.04703690840514103,
+       0,
+       0.010368334787655632,
+       0.28095679246532407,
+       0,
+       0,
+       0.15191896033656935,
+       0.04289330479636762,
+       0.21106639524611698
+      ],
+      "air": [
+       0,
+       2.902399557002205,
+       34.472180873983845,
+       1.5030685692231103,
+       3.6714093867161117
+      ],
+      "surface": 264.58721455064585,
+      "core": 8068.17921889406,
+      "life": [
+       1.9938985796673672,
+       0.47475809152047305,
+       0.5523265749309643,
+       0.20901482282047032,
+       0
+      ],
+      "light": 26023.02459301427,
+      "luck": 0.06975754210725427
+     },
+     "field": 0.9819628338277657,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Gas dwarf",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world wrapped in a deep layer of gas.",
+      "top": [
+       [
+        "Type",
+        "Gas dwarf"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "5.4"
+       ],
+       [
+        "Temperature",
+        "-113°C"
+       ],
+       [
+        "Made of",
+        "Gas, rock, sulphur and isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Carbon dioxide and oxygen (43 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, in the ground, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.444108151198153,
+      "parts": [
+       0.25584760326883627,
+       0.04703690840514103,
+       0,
+       0.010368334787655632,
+       0.28095679246532407,
+       0,
+       0,
+       0.15183066103055765,
+       0.04289330479636762,
+       0.21106639524611698
+      ],
+      "air": [
+       0,
+       20.85885963073301,
+       16.51572080025304,
+       1.5030685692231103,
+       3.6714093867161117
+      ],
+      "surface": 160.52586380059,
+      "core": 11762.858681005044,
+      "life": [
+       0.44489890940092064,
+       0.005274085995202071,
+       0.027498720947473687,
+       0,
+       0
+      ],
+      "light": 26023.02459301427,
+      "luck": 0.06975754210725427
+     },
+     "field": 0.9819628338277657,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Gas dwarf",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Random 2",
+   "warmth": 150,
+   "light": 990.8204851672053,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 71.77053806903024,
+    "parts": [
+     0.06693476220562528,
+     0,
+     0,
+     0,
+     0,
+     0.2115888730307007,
+     0.49206084865923705,
+     0.2294155161044371,
+     0,
+     0
+    ],
+    "air": [
+     299.61672353934057,
+     0,
+     0,
+     0,
+     135.9836315198756
+    ],
+    "surface": 1366.2036413970304,
+    "core": 9690.302660688758,
+    "life": [
+     0,
+     2.2020096278283745,
+     2.955960372230038,
+     0,
+     0
+    ],
+    "light": 990.8204851672053,
+    "luck": 0.08500373759306967
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world rich in rubies.",
+      "top": [
+       [
+        "Type",
+        "Ruby world"
+       ],
+       [
+        "Radius",
+        "8.4"
+       ],
+       [
+        "Mass",
+        "72"
+       ],
+       [
+        "Temperature",
+        "1092°C"
+       ],
+       [
+        "Made of",
+        "Rubies and isotopes, a little rock"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Partly molten"
+       ],
+       [
+        "Ocean",
+        "Molten gold, covers 20%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "None"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some hydrogen (436 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, in the ocean, dying out\nLarge multicellular, under the ice, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 71.77053806903024,
+      "parts": [
+       0.06693478690583024,
+       0,
+       0,
+       0,
+       0,
+       0.2115888730307007,
+       0.49206084865923705,
+       0.22941549140423215,
+       0,
+       0
+      ],
+      "air": [
+       299.6149349897318,
+       0.00027399859041565833,
+       0,
+       0,
+       135.98038455434832
+      ],
+      "surface": 1365.4396259858324,
+      "core": 9690.465806899132,
+      "life": [
+       0,
+       2.1879860781352805,
+       2.937951253863835,
+       0,
+       0
+      ],
+      "light": 990.8204851672053,
+      "luck": 0.08500373759306967
+     },
+     "field": 0,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Ruby world",
+     "surface": "melting",
+     "ocean": "molten gold",
+     "core": "molten, no magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world rich in rubies.",
+      "top": [
+       [
+        "Type",
+        "Ruby world"
+       ],
+       [
+        "Radius",
+        "8.4"
+       ],
+       [
+        "Mass",
+        "72"
+       ],
+       [
+        "Temperature",
+        "717°C"
+       ],
+       [
+        "Made of",
+        "Rubies and isotopes, a little rock"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, glowing, glowing cracks"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "None"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some hydrogen (433 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, under the ice, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 71.77053806903024,
+      "parts": [
+       0.06694958185072247,
+       0,
+       0,
+       0,
+       0,
+       0.2115888730307007,
+       0.49206084865923705,
+       0.2294006964593399,
+       0,
+       0
+      ],
+      "air": [
+       298.5455100912587,
+       0.16552433844252334,
+       0,
+       0,
+       134.0493182347084
+      ],
+      "surface": 990.517838559502,
+      "core": 9786.107412482568,
+      "life": [
+       0,
+       0.04764569864521491,
+       0.07555887921187662,
+       0,
+       0
+      ],
+      "light": 990.8204851672053,
+      "luck": 0.08500373759306967
+     },
+     "field": 0,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Ruby world",
+     "surface": "solid, glowing",
+     "ocean": "none",
+     "core": "molten, no magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world rich in rubies.",
+      "top": [
+       [
+        "Type",
+        "Ruby world"
+       ],
+       [
+        "Radius",
+        "8.4"
+       ],
+       [
+        "Mass",
+        "72"
+       ],
+       [
+        "Temperature",
+        "12°C"
+       ],
+       [
+        "Made of",
+        "Rubies and isotopes, a little rock"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, glowing cracks"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "None"
+       ],
+       [
+        "Air",
+        "Mostly nitrogen, some hydrogen (409 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 71.77053806903024,
+      "parts": [
+       0.06708291558504433,
+       0,
+       0,
+       0,
+       0,
+       0.2115888730307007,
+       0.49206084865923705,
+       0.22926736272501752,
+       0,
+       0
+      ],
+      "air": [
+       289.0753010689149,
+       1.7506012976990846,
+       0,
+       0,
+       117.83284936951033
+      ],
+      "surface": 285.1129369959349,
+      "core": 10561.112360103656,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 990.8204851672053,
+      "luck": 0.08500373759306967
+     },
+     "field": 0,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Ruby world",
+     "surface": "solid",
+     "ocean": "none",
+     "core": "molten, no magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Random 3",
+   "warmth": 250,
+   "light": 7679.748879745603,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 9.705907735830518,
+    "parts": [
+     0.4700364290500226,
+     0,
+     0.254032807516204,
+     0.273347635551912,
+     0,
+     0,
+     0,
+     0.0025831278818614317,
+     0,
+     0
+    ],
+    "air": [
+     0,
+     56.380081994356246,
+     276.8726828702005,
+     0,
+     0
+    ],
+    "surface": 295.0123162331166,
+    "core": 5663.634116761386,
+    "life": [
+     0,
+     2.1267764610238373,
+     0.3577010314911604,
+     2.1519077899865806,
+     0
+    ],
+    "light": 7679.748879745603,
+    "luck": 0.7028699244838208
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "4.8"
+       ],
+       [
+        "Mass",
+        "9.7"
+       ],
+       [
+        "Temperature",
+        "22°C"
+       ],
+       [
+        "Made of",
+        "Rock, carbon and water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Under water, ice at the poles"
+       ],
+       [
+        "Ocean",
+        "Water, covers 80%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "None"
+       ],
+       [
+        "Air",
+        "Mostly oxygen, some carbon dioxide (333 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, on land, dying out\nLarge multicellular, in the ocean\nSingle celled, under the ice, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 9.705907735830518,
+      "parts": [
+       0.470158917538053,
+       0,
+       0.2539103193062881,
+       0.273347635551912,
+       0,
+       0,
+       0,
+       0.002583127603746903,
+       0,
+       0
+      ],
+      "air": [
+       0.00014817993580062971,
+       56.37916693085526,
+       276.8045534976232,
+       0,
+       0
+      ],
+      "surface": 295.0262917759069,
+      "core": 5663.639317091515,
+      "life": [
+       0.0003749218858496439,
+       2.126868843203216,
+       0.357502363886443,
+       2.1495181091773414,
+       0.0001333506001215401
+      ],
+      "light": 7679.748879745603,
+      "luck": 0.7028699244838208
+     },
+     "field": 0,
+     "limits": [
+      0.9,
+      2.459398500016291,
+      0,
+      0,
+      0.47991212959199997
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, no magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "4.8"
+       ],
+       [
+        "Mass",
+        "9.7"
+       ],
+       [
+        "Temperature",
+        "25°C"
+       ],
+       [
+        "Made of",
+        "Rock, carbon and water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, ice at the poles"
+       ],
+       [
+        "Ocean",
+        "Water, covers 85%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "None"
+       ],
+       [
+        "Air",
+        "Mostly oxygen, some carbon dioxide (292 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, in the ocean\nMulticellular, on land, dying out\nSingle celled, under the ice, dying out\nSingle celled, in the atmosphere\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 9.705907735830518,
+      "parts": [
+       0.5369959150505813,
+       0,
+       0.18707348837898263,
+       0.273347635551912,
+       0,
+       0,
+       0,
+       0.002582961018524986,
+       0,
+       0
+      ],
+      "air": [
+       0.09098848524579173,
+       52.90636068742057,
+       239.34241139839892,
+       0,
+       0
+      ],
+      "surface": 298.29275972949637,
+      "core": 5666.803069330772,
+      "life": [
+       0.1990792952357574,
+       2.177840022713328,
+       0.25630398888795514,
+       1.1096889695060517,
+       0.10052464112303539
+      ],
+      "light": 7679.748879745603,
+      "luck": 0.7028699244838208
+     },
+     "field": 0,
+     "limits": [
+      0.9,
+      2.459398500016291,
+      0,
+      0.07483453587711986,
+      0.7660569397668345
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water",
+     "core": "molten, no magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world with water, air and the light of a star.",
+      "top": [
+       [
+        "Type",
+        "Earth-like"
+       ],
+       [
+        "Radius",
+        "4.6"
+       ],
+       [
+        "Mass",
+        "9.7"
+       ],
+       [
+        "Temperature",
+        "5°C"
+       ],
+       [
+        "Made of",
+        "Rock and carbon, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Surface",
+        "Solid, sea mostly frozen"
+       ],
+       [
+        "Ocean",
+        "Water, covers 20%"
+       ],
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "None"
+       ],
+       [
+        "Air",
+        "Mostly oxygen, some carbon dioxide (108 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, in the ocean\nMulticellular, on land\nSingle celled, in the atmosphere, dying out\nSingle celled, in the ground"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 9.705907735830518,
+      "parts": [
+       0.7015498533066096,
+       0,
+       0.02252105140801366,
+       0.273347635551912,
+       0,
+       0,
+       0,
+       0.00258145973346561,
+       0,
+       0
+      ],
+      "air": [
+       0.8694073902414949,
+       30.637424616148834,
+       76.88339912446004,
+       0,
+       0
+      ],
+      "surface": 277.812726244298,
+      "core": 5690.402344262175,
+      "life": [
+       0.8261235012385133,
+       2.3965743118845304,
+       0.012760624217719858,
+       1.8876981869564438,
+       0.05941710178130171
+      ],
+      "light": 7679.748879745603,
+      "luck": 0.7028699244838208
+     },
+     "field": 0,
+     "limits": [
+      0.9,
+      2.459398500016291,
+      0,
+      2.459398500016291,
+      0
+     ],
+     "kind": "Earth-like",
+     "surface": "solid",
+     "ocean": "open water, icy",
+     "core": "molten, no magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Random 4",
+   "warmth": 300,
+   "light": 83.54562101885676,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 15.112573274768222,
+    "parts": [
+     0.04320416987733216,
+     0.18803442556302202,
+     0.3008927239382418,
+     0.22051077249293044,
+     0.2382639054146301,
+     0,
+     0,
+     0.007763683109129831,
+     0,
+     0.0013303196047136938
+    ],
+    "air": [
+     220.5922698542295,
+     147.58851461264715,
+     0.0033147046730207853,
+     77.25316223568258,
+     259.88595301418104
+    ],
+    "surface": 30.975159080581236,
+    "core": 10658.403622917831,
+    "life": [
+     2.62345838570036,
+     0,
+     0.8108257837593555,
+     0,
+     0
+    ],
+    "light": 83.54562101885676,
+    "luck": 0.6952288532629609
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world wrapped in a deep layer of gas.",
+      "top": [
+       [
+        "Type",
+        "Gas dwarf"
+       ],
+       [
+        "Radius",
+        "5.3"
+       ],
+       [
+        "Mass",
+        "15"
+       ],
+       [
+        "Temperature",
+        "-241°C"
+       ],
+       [
+        "Made of",
+        "Water, gas and carbon, a trace of isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Hydrogen and nitrogen (705 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, in the ground, dying out\nSingle celled, under the ice, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 15.112573274768222,
+      "parts": [
+       0.043204170713215306,
+       0.18803442556302202,
+       0.3008927239382418,
+       0.22051077249293044,
+       0.2382639054146301,
+       0,
+       0,
+       0.007763682273246682,
+       0,
+       0.0013303196047136938
+      ],
+      "air": [
+       220.5922698542295,
+       147.58851507299082,
+       0.0033142443293408055,
+       77.25316223568258,
+       259.88595301418104
+      ],
+      "surface": 31.815226769280684,
+      "core": 10658.477165517903,
+      "life": [
+       2.622729748464189,
+       0,
+       0.8103754500948676,
+       0,
+       0
+      ],
+      "light": 83.54562101885676,
+      "luck": 0.6952288532629609
+     },
+     "field": 0.993426490167455,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0.9
+     ],
+     "kind": "Gas dwarf",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world wrapped in a deep layer of gas.",
+      "top": [
+       [
+        "Type",
+        "Gas dwarf"
+       ],
+       [
+        "Radius",
+        "5.3"
+       ],
+       [
+        "Mass",
+        "15"
+       ],
+       [
+        "Temperature",
+        "107°C"
+       ],
+       [
+        "Made of",
+        "Water, gas and carbon, a trace of isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Hydrogen and nitrogen (705 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, in the ground, dying out\nSingle celled, under the ice, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 15.112573274768222,
+      "parts": [
+       0.04320467139104959,
+       0.18803442556302202,
+       0.3008927239382418,
+       0.22051077249293044,
+       0.2382639054146301,
+       0,
+       0,
+       0.007763181595412373,
+       0,
+       0.0013303196047136938
+      ],
+      "air": [
+       220.5922698542295,
+       147.5887796417996,
+       0.0030496755205584596,
+       77.25316223568258,
+       259.88595301418104
+      ],
+      "surface": 379.7321559760798,
+      "core": 10706.088566945707,
+      "life": [
+       2.2207095795063965,
+       0,
+       0.580982061484106,
+       0,
+       0
+      ],
+      "light": 83.54562101885676,
+      "luck": 0.6952288532629609
+     },
+     "field": 0.993426490167455,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0.807937606019328
+     ],
+     "kind": "Gas dwarf",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world wrapped in a deep layer of gas.",
+      "top": [
+       [
+        "Type",
+        "Gas dwarf"
+       ],
+       [
+        "Radius",
+        "5.3"
+       ],
+       [
+        "Mass",
+        "15"
+       ],
+       [
+        "Temperature",
+        "417°C"
+       ],
+       [
+        "Made of",
+        "Water, gas and carbon, a trace of isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Hydrogen and nitrogen (705 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, in the ground, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 15.112573274768222,
+      "parts": [
+       0.04320918355691619,
+       0.18803442556302202,
+       0.3008927239382418,
+       0.22051077249293044,
+       0.2382639054146301,
+       0,
+       0,
+       0.007758669429545795,
+       0,
+       0.0013303196047136938
+      ],
+      "air": [
+       220.5922698542295,
+       147.59038875260754,
+       0.001440564712624725,
+       77.25316223568258,
+       259.88595301418104
+      ],
+      "surface": 689.8217356198588,
+      "core": 11163.01520247715,
+      "life": [
+       0.495507284118429,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 83.54562101885676,
+      "luck": 0.6952288532629609
+     },
+     "field": 0.993426490167455,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Gas dwarf",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Random 5",
+   "warmth": 500,
+   "light": 510.0443749688566,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 5.015051068551079,
+    "parts": [
+     0,
+     0.0017614839993487506,
+     0.04713048200555314,
+     0.00749422106620207,
+     0.43520432234945233,
+     0,
+     0,
+     0,
+     0,
+     0.5084094905794437
+    ],
+    "air": [
+     0,
+     0,
+     0.5353914188885164,
+     0,
+     145.93614778474398
+    ],
+    "surface": 202.3839458891504,
+    "core": 5954.118342138827,
+    "life": [
+     0.3562286866363138,
+     0.20114693348295987,
+     2.3743120233993977,
+     2.369357196846977,
+     0
+    ],
+    "light": 510.0443749688566,
+    "luck": 0.6231761407107115
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world wrapped in a deep layer of gas.",
+      "top": [
+       [
+        "Type",
+        "Gas dwarf"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "5.0"
+       ],
+       [
+        "Temperature",
+        "-70°C"
+       ],
+       [
+        "Made of",
+        "Sulphur and gas, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Hydrogen (146 kPa)"
+       ],
+       [
+        "Life",
+        "Large multicellular, on land, dying out\nLarge multicellular, under the ice, dying out\nSingle celled, in the ocean, dying out\nSingle celled, in the ground, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.015051068551079,
+      "parts": [
+       0,
+       0.0017614839993487506,
+       0.04713048200555314,
+       0.00749422106620207,
+       0.43520432234945233,
+       0,
+       0,
+       0,
+       0,
+       0.5084094905794437
+      ],
+      "air": [
+       0,
+       0.00007434236485026613,
+       0.5353170765236661,
+       0,
+       145.93614778474398
+      ],
+      "surface": 203.12905491302632,
+      "core": 5953.733742932099,
+      "life": [
+       0.35612974796547753,
+       0.20097938086167927,
+       2.372993327502509,
+       2.366726039763999,
+       0
+      ],
+      "light": 510.0443749688566,
+      "luck": 0.6231761407107115
+     },
+     "field": 0.9804498530591745,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0.9
+     ],
+     "kind": "Gas dwarf",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world wrapped in a deep layer of gas.",
+      "top": [
+       [
+        "Type",
+        "Gas dwarf"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "5.0"
+       ],
+       [
+        "Temperature",
+        "186°C"
+       ],
+       [
+        "Made of",
+        "Sulphur and gas, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Hydrogen (146 kPa)"
+       ],
+       [
+        "Life",
+        "Multicellular, under the ice, dying out\nSingle celled, on land, dying out\nSingle celled, in the ocean, dying out\nSingle celled, in the ground, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.015051068551079,
+      "parts": [
+       0,
+       0.0017614839993487506,
+       0.04713048200555314,
+       0.00749422106620207,
+       0.43520432234945233,
+       0,
+       0,
+       0,
+       0,
+       0.5084094905794437
+      ],
+      "air": [
+       0,
+       0.038930388708027786,
+       0.4964610301804886,
+       0,
+       145.93614778474398
+      ],
+      "surface": 459.6108804412741,
+      "core": 5734.0049311678995,
+      "life": [
+       0.30154107311942585,
+       0.10971952647439749,
+       1.5299974745391842,
+       0.8023593014156442,
+       0
+      ],
+      "light": 510.0443749688566,
+      "luck": 0.6231761407107115
+     },
+     "field": 0.9804498530591745,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0.16061451612281286
+     ],
+     "kind": "Gas dwarf",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world wrapped in a deep layer of gas.",
+      "top": [
+       [
+        "Type",
+        "Gas dwarf"
+       ],
+       [
+        "Radius",
+        "3.8"
+       ],
+       [
+        "Mass",
+        "5.0"
+       ],
+       [
+        "Temperature",
+        "288°C"
+       ],
+       [
+        "Made of",
+        "Sulphur and gas, a little water"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Hydrogen (146 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, in the ground, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.015051068551079,
+      "parts": [
+       0,
+       0.0017614839993487506,
+       0.04713048200555314,
+       0.00749422106620207,
+       0.43520432234945233,
+       0,
+       0,
+       0,
+       0,
+       0.5084094905794437
+      ],
+      "air": [
+       0,
+       0.29959493973256657,
+       0.23579647915594984,
+       0,
+       145.93614778474398
+      ],
+      "surface": 560.9235586923927,
+      "core": 4164.066938933953,
+      "life": [
+       0.06728290793646872,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 510.0443749688566,
+      "luck": 0.6231761407107115
+     },
+     "field": 0.9804498530591745,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Gas dwarf",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  },
+  {
+   "name": "Random 6",
+   "warmth": 1200,
+   "light": 9899.915421847254,
+   "timestep": 10,
+   "lifeRate": 1,
+   "start": {
+    "mass": 5.001481592921083,
+    "parts": [
+     0.7219185502375023,
+     0,
+     0.0008905560254368057,
+     0.002172221756630643,
+     0.18489501961975746,
+     0,
+     0,
+     0.09012365236067284,
+     0,
+     0
+    ],
+    "air": [
+     0,
+     0,
+     1.2119585950856495,
+     158.42914324920187,
+     0.009649989047929467
+    ],
+    "surface": 1354.1264837135122,
+    "core": 10245.403563603759,
+    "life": [
+     0.8054669899865985,
+     1.5120178540237248,
+     0.1824562568217516,
+     1.981154731940478,
+     0.3171068513765931
+    ],
+    "light": 9899.915421847254,
+    "luck": 0.793319649528712
+   },
+   "hit": null,
+   "expected": [
+    {
+     "updates": 1,
+     "window": {
+      "about": "A world wrapped in a deep layer of gas.",
+      "top": [
+       [
+        "Type",
+        "Gas dwarf"
+       ],
+       [
+        "Radius",
+        "3.6"
+       ],
+       [
+        "Mass",
+        "5.0"
+       ],
+       [
+        "Temperature",
+        "1082°C"
+       ],
+       [
+        "Made of",
+        "Rock and gas, rich in isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Methane (160 kPa)"
+       ],
+       [
+        "Life",
+        "Multicellular, on land, dying out\nMulticellular, in the ocean, dying out\nSingle celled, under the ice, dying out\nSingle celled, in the atmosphere, dying out\nSingle celled, in the ground, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.001481592921083,
+      "parts": [
+       0.7219185599407374,
+       0,
+       0.0008905560254368057,
+       0.002172221756630643,
+       0.18489501961975746,
+       0,
+       0,
+       0.09012364265743775,
+       0,
+       0
+      ],
+      "air": [
+       0,
+       0.0001682878448934222,
+       1.211790307240756,
+       158.42914324920187,
+       0.009649989047929467
+      ],
+      "surface": 1355.0540141275887,
+      "core": 10246.248090705902,
+      "life": [
+       0.8035674363379973,
+       1.5023885330413007,
+       0.1813446464102499,
+       1.9625319056884236,
+       0.31499983688613564
+      ],
+      "light": 9899.915421847254,
+      "luck": 0.793319649528712
+     },
+     "field": 0.9803978514518681,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Gas dwarf",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 600,
+     "window": {
+      "about": "A world wrapped in a deep layer of gas.",
+      "top": [
+       [
+        "Type",
+        "Gas dwarf"
+       ],
+       [
+        "Radius",
+        "3.6"
+       ],
+       [
+        "Mass",
+        "5.0"
+       ],
+       [
+        "Temperature",
+        "1429°C"
+       ],
+       [
+        "Made of",
+        "Rock and gas, rich in isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Methane (160 kPa)"
+       ],
+       [
+        "Life",
+        "Single celled, in the ground, dying out"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.001481592921083,
+      "parts": [
+       0.7219243719908234,
+       0,
+       0.0008905560254368057,
+       0.002172221756630643,
+       0.18489501961975746,
+       0,
+       0,
+       0.0901178306073515,
+       0,
+       0
+      ],
+      "air": [
+       0,
+       0.095825952981208,
+       1.1161326421044415,
+       158.42914324920187,
+       0.009649989047929467
+      ],
+      "surface": 1702.2804251708756,
+      "core": 10749.838897800239,
+      "life": [
+       0.19534271999509784,
+       0.03271609084200313,
+       0.004663861667484168,
+       0.006853561779704864,
+       0.005808014578957253
+      ],
+      "light": 9899.915421847254,
+      "luck": 0.793319649528712
+     },
+     "field": 0.9803978514518681,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Gas dwarf",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    },
+    {
+     "updates": 6000,
+     "window": {
+      "about": "A world wrapped in a deep layer of gas.",
+      "top": [
+       [
+        "Type",
+        "Gas dwarf"
+       ],
+       [
+        "Radius",
+        "3.6"
+       ],
+       [
+        "Mass",
+        "5.0"
+       ],
+       [
+        "Temperature",
+        "1860°C"
+       ],
+       [
+        "Made of",
+        "Rock and gas, rich in isotopes"
+       ]
+      ],
+      "bottom": [
+       [
+        "Core",
+        "Molten"
+       ],
+       [
+        "Magnetic field",
+        "Strong"
+       ],
+       [
+        "Air",
+        "Methane (160 kPa)"
+       ]
+      ]
+     },
+     "planet": {
+      "mass": 5.001481592921083,
+      "parts": [
+       0.7219767508504747,
+       0,
+       0.0008905560254368057,
+       0.002172221756630643,
+       0.18489501961975746,
+       0,
+       0,
+       0.0900654517476995,
+       0,
+       0
+      ],
+      "air": [
+       0,
+       0.6847244054834272,
+       0.5272341896022223,
+       158.42914324920187,
+       0.009649989047929467
+      ],
+      "surface": 2133.2080218281626,
+      "core": 14532.210598166537,
+      "life": [
+       0,
+       0,
+       0,
+       0,
+       0
+      ],
+      "light": 9899.915421847254,
+      "luck": 0.793319649528712
+     },
+     "field": 0.9803978514518681,
+     "limits": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "kind": "Gas dwarf",
+     "surface": "none, only gas",
+     "ocean": "none",
+     "core": "molten, strong magnetic field"
+    }
+   ]
+  }
+ ]
+}

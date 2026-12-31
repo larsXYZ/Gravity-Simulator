@@ -2,6 +2,8 @@
 
 Status: **DONE** (2026-12-28), for v1.5, including the user's feedback.
 
+**Changed 2026-12-29** (section B of [play-test-3.md](play-test-3.md)): only "Sol" (`resources/scenarios/sol.json`) comes with the game. The other seven files are test scenes in `scenarios/`. Sol replaces the solar system described below: heavier bodies (no mass under 6, Jupiter 205) and wider, up to Neptune at 24,700 (it was 15,400). The opening view is as close as before. What follows is as it was on 2026-12-28.
+
 User request (2026-12-28):
 > "Add a task there to expose the scenarios to the user via a GUI menu. It shall have an icon in the bottom right of the simulator and contain a few pre-made scenarios. One of the scenarios shall be a 'recreation of the solar system'"
 >

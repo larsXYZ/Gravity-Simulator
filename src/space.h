@@ -48,6 +48,7 @@ struct Missile {
 
 class DiagnosticsUi;
 class VisualizationManager;
+struct LayerContext;
 
 class Space
 {
@@ -57,6 +58,7 @@ public:
 private:
 	double total_mass{0.0};
 	int next_id{0};
+	int next_people_id{1};	// a civilization that is born gets the next one
 	float timestep{ TIMESTEP_VALUE_START };
 	double curr_time{ 0.0 };
 	int iteration{0};
@@ -69,6 +71,17 @@ private:
 	struct SimEvent { int iteration; double time; const char* kind; int id; const char* type; double mass; int otherId; };
 	std::deque<SimEvent> sim_events;
 	void recordEvent(const char* kind, const Planet& body, int otherId = -1);
+	void addSimEvent(const SimEvent& event);
+
+	// Super rare worlds that exist now, by id, to notice when they appear and are lost.
+	struct RareWorld { WorldClass worldClass; double mass; };
+	std::map<int, RareWorld> rare_worlds;
+	void updateRareWorlds();
+	// Temperature of a cold body there, without its air. Also sees bodies that join in the next step.
+	double placeTemperature(sf::Vector2f pos, int exceptId = -1) const;
+	void findStarlight(Planet& planet) const;	// of the star that warms it most
+	void updateStarlight();
+	void updatePlanets();
 
 	// Real time spent, for UDP METRICS.
 	double update_ms{ 0.0 };
@@ -81,6 +94,7 @@ private:
 	std::vector<LifeEvent> life_events;
 	std::unordered_map<int, LifeSnapshot> life_snapshots;
 	std::unordered_map<int, double> life_event_cooldown;
+	std::unordered_map<int, std::string> life_brought;	// by a body that fell on it in this update: who, for the ticker
 	std::string event_shown[3];
 	int hovered_event{ -1 };
     bool is_mouse_on_gui{ false };
@@ -90,9 +104,10 @@ private:
 	std::vector<Planet> pending_planets;
 	std::unique_ptr<IParticleContainer> particles;
 	size_t spare_dust = 0; // room made by removing dust that no new dust has taken yet
-	sf::FloatRect dust_in_view; // what the last picture showed: dust there is not missed unnoticed
+	std::vector<sf::FloatRect> dust_in_view{ sf::FloatRect() }; // what the last pictures showed: dust there is not missed unnoticed
 	std::vector<Explosion> explosions;
 	std::vector<StarshineFade> starshine_fades;
+	std::vector<TornBodyFade> torn_body_fades;
 	std::vector<Missile> missiles;
 	Bound bound;
 	
@@ -105,6 +120,7 @@ private:
 		BodyType type;
 		double strongestAttractorMag;
 		int strongestAttractorId;
+		int strongestAttractorIdx;
 		float mass_cbrt;
 		double accumulatedHeat;
 		double thermalEnergyOutput;
@@ -139,13 +155,20 @@ private:
 	tgui::ListBox::Ptr functions = std::make_shared<tgui::ListBox>();
 	tgui::Tabs::Ptr temperatureUnitSelector = std::make_shared<tgui::Tabs>();
 	tgui::Label::Ptr temperatureUnitLabel = tgui::Label::create();
-	tgui::Label::Ptr timeStepLabel = std::make_shared<tgui::Label>();
 	tgui::Label::Ptr saveStateInfo = std::make_shared<tgui::Label>();
-	tgui::Label::Ptr pausedInfo = std::make_shared<tgui::Label>();
 	tgui::Label::Ptr eventLabels[3] = { tgui::Label::create(), tgui::Label::create(), tgui::Label::create() };
 	tgui::ComboBox::Ptr objectTypeSelector = std::make_shared<tgui::ComboBox>();
+	tgui::ComboBox::Ptr objectMadeOfSelector = std::make_shared<tgui::ComboBox>();
 	tgui::Slider::Ptr massSlider = std::make_shared<tgui::Slider>();
-	tgui::Slider::Ptr timeStepSlider = std::make_shared<tgui::Slider>();
+
+	// Pause and the four speeds, at the top right. The face of a button shows its state.
+	static constexpr int SPEED_BUTTONS = 5;	// the first is pause
+	enum class SpeedFace { Plain, Chosen, Paused, Back };	// back: the speed a pause goes back to
+	tgui::Panel::Ptr speedStrip = tgui::Panel::create();
+	tgui::Picture::Ptr speedButtons[SPEED_BUTTONS];
+	tgui::Texture speedFaces[SPEED_BUTTONS][4];
+	void setupSpeedButtons();
+	void stepSpeed(int direction);	// to the next button slower (-1) or faster (1)
 	tgui::CheckBox::Ptr autoBound = tgui::CheckBox::create("Auto Bound");
 
 	tgui::ChildWindow::Ptr quitDialog = tgui::ChildWindow::create("Quit?");
@@ -206,6 +229,8 @@ private:
 	tgui::Label::Ptr autoBoundSizeLabel = tgui::Label::create();
 	tgui::Slider::Ptr fuelBurnSlider = tgui::Slider::create();
 	tgui::Label::Ptr fuelBurnLabel = tgui::Label::create();
+	tgui::Slider::Ptr lifeRateSlider = tgui::Slider::create();
+	tgui::Label::Ptr lifeRateLabel = tgui::Label::create();
 	tgui::Slider::Ptr predBodiesSlider = tgui::Slider::create();
 	tgui::Label::Ptr predBodiesLabel = tgui::Label::create();
 	tgui::Slider::Ptr predMassRatioSlider = tgui::Slider::create();
@@ -243,13 +268,16 @@ private:
 	void secondKick();
 	void applyContacts(std::vector<CollisionEvent>& collision_events, std::vector<RocheEvent>& roche_events);
 	void applyTides();
+	void feedClouds();
 	void heatByTides(Planet& victim, double stretch) const;
 	void addStream(const Planet& victim, const Planet& heavy, double lost_part);
 	size_t makeDustRoom(size_t wanted, double share = 1.0);
+	void addEjecta(const Planet& fallen, const Planet& world, sf::Vector2f place, sf::Vector2f impact);
 	void absorbCollidedPlanets(const std::vector<CollisionEvent>& collision_events);
 	void killBurntOutStars();
 	void launchColonyShips();
 	void updateLifeEvents();
+	void announce(const std::string& text, sf::Color color, int id);
 	void applyBounds();
 	void launchMissiles();
 	void updateMissiles();
@@ -264,7 +292,8 @@ public:
 	void full_reset(sf::View& view, const sf::RenderWindow & window);
 
 	std::vector<int> disintegratePlanet(Planet planet, const Planet* heavy = nullptr);	/* No reference due to addition of new planets possibly invalidating references */
-	std::vector<int> explodePlanet(Planet planet, CelestialBody* remnant = nullptr);	/* No reference due to addition of new planets possibly invalidating references */
+	std::vector<int> explodePlanet(Planet planet, CelestialBody* remnant = nullptr, bool pieces = true);	/* No reference due to addition of new planets possibly invalidating references */
+	void destroyByWeapon(Planet planet); // the Explode tool and the shots of the ship
 	void checkChandrasekharLimit();
 
 	// What "Generate system" makes of a circle. The preview shows it, the generator builds it.
@@ -275,6 +304,7 @@ public:
 		double habitableOrbit{ 0.0 }; // 0 without a habitable world
 		double habitableMassMax{ 0.0 };
 		double otherMassMax{ 0.0 };
+		double outerMassMax{ 0.0 };   // beyond the habitable world, where there can be giants
 		std::vector<double> orbits;
 		int planetCount{ 0 };
 		double moonOrbit{ 0.0 };      // of the only moon, when the centre is a world
@@ -284,8 +314,14 @@ public:
 		bool hasAsteroidBelt{ false };
 	};
 
-	void randomPlanets(int totmass, int antall, double radius, sf::Vector2f pos, sf::Vector2f velocity = {});
-	static double protoMass(int totmass, int antall, double radius); // what a proto-system will weigh
+	// What a proto-system in a circle of this radius is made of: the bodies around its centre, and about its mass.
+	struct ProtoPlan
+	{
+		int objects{ 0 };
+		double mass{ 0.0 };
+	};
+	static ProtoPlan protoPlan(double radius);
+	void randomPlanets(double radius, sf::Vector2f pos, sf::Vector2f velocity = {});
 	static double clickSystemRadius(); // the smallest complete system, made by a click
 	static StableSystemPlan planStableSystem(double starMassHint, int requestedPlanets, double systemRadius);
 	void generateStableSystem(double starMass, int numPlanets, double systemRadius, sf::Vector2f pos, sf::Vector2f velocity = {});
@@ -296,7 +332,7 @@ public:
 	double matterFallingInto(const Planet& hole) const;
 	bool launchColonyShip(Planet& source);
 	void updateColonyShips();
-	void drawColonyShips(sf::RenderTarget& window);
+	void drawColonyShips(sf::RenderTarget& window, float zoom);
 	void drawEventLink(sf::RenderWindow& window, const sf::View& worldView);
 	void giveRings(const Planet & planet, int inner, int outer);
 	
@@ -319,9 +355,10 @@ public:
 	std::string historyJson(int sinceIteration) const;
 	std::string lagrangeJson();
 	void runSim(sf::Vector2i window_size, bool fullscreen, int udp_port = 0);
-	void drawLifeVisuals(sf::RenderTarget& window, const Planet& p);
-	void drawCivConnections(sf::RenderTarget& window, const Planet& p, bool drawIndicatorsOnColonies = false);
-	void drawEffects(sf::RenderTarget & window);
+	void drawWorld(LayerContext& picture);
+	void drawLifeVisuals(sf::RenderTarget& window, const Planet& p, float zoom);
+	void drawCivConnections(sf::RenderTarget& window, const Planet& p, float zoom, bool drawIndicatorsOnColonies = false);
+	void drawEffects(sf::RenderTarget & window, float zoom);
 	void drawMissiles(sf::RenderTarget& window);
 	void drawDust(sf::RenderTarget &window);
 	void giveId(Planet &p);
@@ -340,6 +377,7 @@ public:
 	const std::vector<Planet>& getPlanets() const { return planets; }
 	const ObjectInfo& getObjectInfo() const { return object_info; }
 	void syncConfigToWidgets();
+	void updateSpeedButtons();	// lights the button of the present speed or pause
 	void refreshOptionLabels();
 	// Persistent Options-menu settings (%APPDATA%/Gravity-Simulator/options.json).
 	void loadOptions();
@@ -372,7 +410,6 @@ public:
 	friend class NewObjectInOrbitFunction;
 	friend class RemoveObjectFunction;
 	friend class AddRingsFunction;
-	friend class TrackObjectFunction;
 	friend class ShowObjectInfoFunction;
 	friend class AdvancedInOrbitFunction;
 	friend class ExplodeObjectFunction;

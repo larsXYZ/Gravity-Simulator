@@ -104,6 +104,7 @@ std::string Space::dumpState(const sf::View* view) const
 	oss << ",\"viz_density\":" << config.viz_density;
 	oss << ",\"timestep\":" << jsonNum(config.timestep_slider_value);
 	oss << ",\"fuel_burn_rate\":" << jsonNum(config.fuel_burn_rate);
+	oss << ",\"life_rate\":" << jsonNum(config.life_rate);
 	oss << ",\"rng_seed\":" << config.rng_seed;
 	oss << ",\"predictor_max_bodies\":" << config.predictor_max_bodies;
 	oss << ",\"predictor_mass_ratio\":" << jsonNum(config.predictor_mass_ratio);
@@ -135,12 +136,28 @@ std::string Space::dumpState(const sf::View* view) const
 			<< ",\"fuel\":" << jsonNum(p.getFuel())
 			<< ",\"age\":" << jsonNum(p.getAge())
 			<< ",\"life_level\":" << static_cast<int>(p.getLife().getTypeEnum())
-			<< ",\"atmo_cur\":" << jsonNum(p.atmoCur)
-			<< ",\"atmo_pot\":" << jsonNum(p.atmoPot)
 			<< ",\"atmo_r\":" << (int)p.atmoColor.r
 			<< ",\"atmo_g\":" << (int)p.atmoColor.g
 			<< ",\"atmo_b\":" << (int)p.atmoColor.b
-			<< ",\"life_biomass\":" << jsonNum(p.getLife().getBmass())
+			<< ",\"class\":\"" << className(p.getWorldClass()) << "\"";
+		for (int i = 0; i < Composition::PARTS; ++i)
+			oss << ",\"made_" << Composition::PART_NAMES[i] << "\":" << jsonNum(p.state.made.body[i]);
+		if (p.isWorld())
+		{
+			for (int i = 0; i < Composition::AIRS; ++i)
+				oss << ",\"air_" << Composition::AIR_NAMES[i] << "\":" << jsonNum(p.state.made.air[i]); // kPa
+			oss << ",\"core\":" << jsonNum(p.state.core);
+			for (int i = 0; i < PLACES; ++i)
+				oss << ",\"life_" << PlanetRules::PLACE_NAMES[i] << "\":" << jsonNum(p.state.life[i]);
+			oss << ",\"life_light\":" << jsonNum(p.state.light)
+				<< ",\"luck\":" << jsonNum(p.state.luck)
+				<< ",\"warmth\":" << jsonNum(p.warmth)
+				<< ",\"starlight\":" << jsonNum(p.starlight)
+				<< ",\"life_natural\":" << p.getLife().getNaturalLevel()
+				<< ",\"life_settled\":" << jsonNum(p.getLife().getSettled())
+				<< ",\"life_timer\":" << p.getLife().getTimer();
+		}
+		oss << ",\"life_biomass\":" << jsonNum(p.getLife().getBmass())
 			<< ",\"civ_id\":" << p.getLife().getId()
 			<< ",\"civ_name\":\"" << jsonEscape(p.getLife().getCivName()) << "\""
 			<< ",\"civ_desc\":\"" << jsonEscape(p.getLife().getDesc()) << "\""
@@ -150,6 +167,12 @@ std::string Space::dumpState(const sf::View* view) const
 		// Only bodies changed by tides
 		if (p.tidal_stretch > 0.0)
 			oss << ",\"tidal_stretch\":" << jsonNum(p.tidal_stretch) << ",\"tidal_angle\":" << jsonNum(p.tidal_angle);
+		if (p.isWorld() && p.seaFloor > PlanetRules::seaLevel(p.getPlanet()))
+			oss << ",\"sea_floor\":" << jsonNum(p.seaFloor);
+		if (p.isWorld() && p.state.form != CARBON_LIFE && PlanetRules::isAlive(p.state))
+			oss << ",\"life_form\":\"" << PlanetRules::FORM_NAMES[p.state.form] << "\"";
+		if (p.piece)
+			oss << ",\"piece\":1";
 		if (p.swelling != 1.0)
 			oss << ",\"swelling\":" << jsonNum(p.swelling);
 		oss << "}";
@@ -278,6 +301,8 @@ void Space::loadOptions()
 	readBool("layer_lagrange", config.layer_lagrange);
 	if (jsonNumberAt(json, "fuel_burn_rate", 0, v) && std::isfinite(v))
 		config.fuel_burn_rate = std::clamp(v, 0.0, FUEL_BURN_MAX);
+	if (jsonNumberAt(json, "life_rate", 0, v) && std::isfinite(v))
+		config.life_rate = std::clamp(v, 0.0, LIFE_RATE_MAX);
 	if (jsonNumberAt(json, "autobound_size", 0, v) && std::isfinite(v))
 		config.autobound_size = autoboundSize(v);
 	if (jsonNumberAt(json, "temperature_unit", 0, v) && std::isfinite(v))
@@ -313,6 +338,7 @@ void Space::saveOptions()
 	out << "  \"autobound\": " << (config.autobound ? 1 : 0) << ",\n";
 	out << "  \"autobound_size\": " << config.autobound_size << ",\n";
 	out << "  \"fuel_burn_rate\": " << jsonNum(config.fuel_burn_rate) << ",\n";
+	out << "  \"life_rate\": " << jsonNum(config.life_rate) << ",\n";
 	out << "  \"temperature_unit\": " << config.temperature_unit << ",\n";
 	out << "  \"layer_gravity\": " << (config.layer_gravity ? 1 : 0) << ",\n";
 	out << "  \"layer_temperature\": " << (config.layer_temperature ? 1 : 0) << ",\n";
@@ -356,6 +382,87 @@ static bool parseSaveSubType(const std::string& name, StellarSubType& out)
 	return false;
 }
 
+static double savedNumber(const std::string& obj, const std::string& key, double usual)
+{
+	double v;
+	return jsonNumberAt(obj, key, 0, v) && std::isfinite(v) ? std::max(0.0, v) : usual;
+}
+
+// What is missing in files from older versions, and in bodies written by hand, is the same on every load.
+// Worlds with life or at a mild temperature then get what keeps them alive: iron, a hot core with a trace of
+// isotopes, water, and air for the warmth of their place. The rules settle the rest.
+static PlanetState savedPlanet(const std::string& obj, const Planet& p, int id, int level, double warmth)
+{
+	PlanetState planet;
+	if (p.isCompactRemnant())
+		return planet;
+	std::default_random_engine dice(static_cast<uint32_t>(id) * 2654435761u + 7u);
+	const double luck = std::uniform_real_distribution<double>(0.0, 1.0)(dice);
+	const bool colony = level >= INTELLIGENT_INTERPLANETARY;	// lives anywhere
+	const bool alive = level != NONE && p.getType() <= TERRESTRIAL && !(colony && p.getType() == ROCKY);
+	const bool mild = alive || (p.getType() == TERRESTRIAL && p.getTemp() >= 250.0 && p.getTemp() <= 350.0);
+
+	const Composition usual = defaultComposition(p.getType(), p.getMass(), p.getTemp(), alive, id);
+	auto& made = planet.made;
+	for (int i = 0; i < Composition::PARTS; ++i)
+		made.body[i] = savedNumber(obj, std::string("made_") + Composition::PART_NAMES[i], 0.0);
+	const bool knownBody = made.known();
+	if (!knownBody)
+		made.body = usual.body;
+	made.normalize();
+	if (!p.isWorld())
+		return planet;
+
+	double v;
+	const bool isNew = jsonNumberAt(obj, "core", 0, v);
+	constexpr double WARM_CORE = 5500;	// K
+	planet.mass = p.getMass();
+	planet.surface = p.getTemp();
+	if (!isNew && !jsonNumberAt(obj, "made_isotopes", 0, v))	// not known before
+	{
+		made.body[Composition::ISOTOPES] = mild ? 0.0025 : usual.body[Composition::ISOTOPES];
+		made.normalize();
+	}
+	planet.core = isNew ? savedNumber(obj, "core", 0.0) : mild ? WARM_CORE : chooseCore(made, p.getMass(), p.getTemp(), dice);
+	planet.luck = std::min(savedNumber(obj, "luck", luck), 1.0);
+
+	// Air: now kPa of each gas, before that shares of atmo_cur.
+	for (int i = 0; i < Composition::AIRS; ++i)
+		made.air[i] = savedNumber(obj, std::string("air_") + Composition::AIR_NAMES[i], 0.0);
+	const double given = made.pressure(), oldPressure = savedNumber(obj, "atmo_cur", -1.0);
+	if (!isNew && p.getType() == GASGIANT)	// the pressure of giants was not kept
+		made.air = usual.air;
+	else if (oldPressure >= 0.0 && given > 0.0)
+		for (double& gas : made.air) gas *= oldPressure / given;
+	else if (!isNew && given <= 0.0)
+	{
+		if (mild)
+			made.air = PlanetRules::mildAir(warmth, PlanetRules::coreWarmth(planet), level >= MULTICELL_COMPLEX);
+		else if (oldPressure < 0.0)
+			made.air = usual.air;
+		else if (usual.pressure() > 0.0)
+			for (int i = 0; i < Composition::AIRS; ++i) made.air[i] = usual.air[i] / usual.pressure() * oldPressure;
+		else
+			made.air[Composition::N2] = oldPressure;
+	}
+
+	// Life: before it had places, there was one level for the whole planet.
+	planet.light = savedNumber(obj, "life_light", 0.0);
+	std::string form;
+	if (jsonStringAt(obj, "life_form", 0, form))
+		for (int i = 0; i < FORMS; ++i)
+			if (form == PlanetRules::FORM_NAMES[i]) planet.form = static_cast<Form>(i);
+	if (isNew)
+		for (int i = 0; i < PLACES; ++i)
+			planet.life[i] = std::min(savedNumber(obj, std::string("life_") + PlanetRules::PLACE_NAMES[i], 0.0), 3.0);
+	else if (alive && level != COLONY)
+	{
+		planet.life[OCEAN] = planet.life[LAND] = level == SINGLECELL ? 0.5 : level == MULTICELL_SIMPLE ? 1.5 : 2.5;
+		planet.life[GROUND] = 0.5;
+	}
+	return planet;
+}
+
 bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 {
 	// The description of a scenario may contain anything; it is only for the menu.
@@ -371,7 +478,9 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 	if (bodiesEnd == std::string::npos) { err = "malformed bodies array"; return false; }
 
 	std::vector<Planet> loaded;
-	int maxId = -1;
+	std::vector<std::string> texts;	// of each body
+	std::unordered_set<int> ids;
+	int maxId = -1, maxPeopleId = 0;
 	size_t pos = bodiesPos;
 	while (true) {
 		size_t objStart = json.find('{', pos);
@@ -410,13 +519,12 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 		if (jsonNumberAt(obj, "tidal_stretch", 0, v) && std::isfinite(v)) p.tidal_stretch = std::clamp(v, 0.0, RocheLimit::MAX_STRETCH);
 		if (jsonNumberAt(obj, "tidal_angle", 0, v) && std::isfinite(v)) p.tidal_angle = v;
 		if (jsonNumberAt(obj, "swelling", 0, v) && std::isfinite(v)) {
-			p.swelling = std::clamp(v, 1.0, 10.0);
+			p.swelling = std::clamp(v, 0.1, 10.0);
 			p.updateDensity();
 			p.updateRadius();
 		}
 		if (jsonNumberAt(obj, "age", 0, v) && std::isfinite(v)) p.age = v;
-		if (jsonNumberAt(obj, "atmo_cur", 0, v) && std::isfinite(v)) p.atmoCur = std::max(0.0, v);
-		if (jsonNumberAt(obj, "atmo_pot", 0, v) && std::isfinite(v)) p.atmoPot = std::max(0.0, v);
+		p.piece = savedNumber(obj, "piece", 0.0) > 0.0;
 		double ar, ag, ab;
 		if (jsonNumberAt(obj, "atmo_r", 0, ar) && jsonNumberAt(obj, "atmo_g", 0, ag) && jsonNumberAt(obj, "atmo_b", 0, ab))
 			p.atmoColor = sf::Color(
@@ -425,7 +533,10 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 				static_cast<sf::Uint8>(std::clamp(ab, 0.0, 255.0)));
 		if (jsonNumberAt(obj, "life_level", 0, v) && std::isfinite(v)) {
 			const int lvl = std::clamp(static_cast<int>(v), 0, 7);
-			p.setLifeLevel(static_cast<lType>(lvl));
+			const double natural = savedNumber(obj, "life_natural", lvl < INTELLIGENT_TRIBAL ? lvl : 0);
+			p.life.setLifeLevel(static_cast<lType>(std::clamp(static_cast<int>(natural), 0, 3)));
+			if (lvl >= INTELLIGENT_TRIBAL)
+				p.life.setLifeLevel(static_cast<lType>(lvl));
 			if (jsonNumberAt(obj, "life_biomass", 0, v) && std::isfinite(v)) p.life.setBiomass(v);
 			std::string civName, civDesc;
 			if (jsonStringAt(obj, "civ_name", 0, civName) && !civName.empty()) p.life.giveCivName(civName);
@@ -442,16 +553,41 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 		if (jsonStringAt(obj, "name", 0, name) && !name.empty()) p.setName(name);
 		double idv;
 		if (jsonNumberAt(obj, "id", 0, idv) && std::isfinite(idv)) {
-			p.giveID(static_cast<int>(idv));
-			maxId = std::max(maxId, static_cast<int>(idv));
+			const int saved = static_cast<int>(idv);
+			p.giveID(saved >= 0 && ids.insert(saved).second ? saved : -1);
+			maxId = std::max(maxId, saved);
 		}
-		// Restore civilization membership after giveID() (which resets the life id
-		// to the planet id), so colonies keep their parent civilization link.
 		double civIdv;
-		if (jsonNumberAt(obj, "civ_id", 0, civIdv) && std::isfinite(civIdv))
+		if (p.life.hasCivilization() && jsonNumberAt(obj, "civ_id", 0, civIdv) && std::isfinite(civIdv)) {
 			p.life.giveId(static_cast<int>(civIdv));
+			maxPeopleId = std::max(maxPeopleId, static_cast<int>(civIdv));
+		}
+		p.life.setTimers(savedNumber(obj, "life_settled", 0.0), static_cast<int>(savedNumber(obj, "life_timer", 0.0)));
+		std::string savedClass;
+		if (jsonStringAt(obj, "class", 0, savedClass)) // near a limit it depends on what it was
+			p.worldClass = classFromName(savedClass).value_or(WorldClass::None);
 		loaded.push_back(std::move(p));
+		texts.push_back(obj);
 	}
+
+	// What the planets are like, now that the warmth of every place is known.
+	for (size_t i = 0; i < loaded.size(); ++i) {
+		Planet& p = loaded[i];
+		const std::string& obj = texts[i];
+		double v, heat = 0.0;
+		for (size_t k = 0; k < loaded.size() && p.isWorld(); ++k)
+			if (k != i && loaded[k].emitsHeat())
+				heat += loaded[k].giveThermalEnergy(1) / std::max(p.getDist(loaded[k]), 1.0);
+		p.setWarmth(savedNumber(obj, "warmth", heat * tempConstTwo / SBconst));
+		if (jsonNumberAt(obj, "starlight", 0, v) && std::isfinite(v)) p.setStarlight(v);
+		const int id = jsonNumberAt(obj, "id", 0, v) ? p.getId() : static_cast<int>(i);
+		p.setPlanet(savedPlanet(obj, p, id, p.getLife().getStoredLevel(), p.getWarmth()));
+		p.setSeaFloor(std::clamp(savedNumber(obj, "sea_floor", 0.0), 0.0, 1.0));
+	}
+
+	// Bodies without an id of their own get a new one, the same on every load.
+	for (Planet& p : loaded)
+		if (p.getId() < 0) p.giveID(++maxId);
 
 	// Parse particles into a scratch container first; only committed below.
 	std::unique_ptr<IParticleContainer> newParticles;
@@ -471,19 +607,33 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 	pending_planets.clear();
 	explosions.clear();
 	starshine_fades.clear();
+	torn_body_fades.clear();
 	missiles.clear();
 	if (newParticles) particles = std::move(newParticles);
 	else particles->clear();
 	life_events.clear();
 	sim_events.clear();
+	rare_worlds.clear();
 	life_snapshots.clear();
 	life_event_cooldown.clear();
+	life_brought.clear();
 	colony_ships.clear();
 	colony_launch_cooldown.clear();
 	bound.setActiveState(false);
 	endScenario();
 	++sim_epoch;
 	if (maxId + 1 > next_id) next_id = maxId + 1;
+	next_people_id = std::max(next_people_id, maxPeopleId + 1);
+	for (Planet& planet : planets)	// not before all of them are there; the kind of world also depends on it
+	{
+		if (planet.isWorld() && !planet.knowsStarlight())
+		{
+			findStarlight(planet);
+			if (planet.state.light == 0.0) planet.state.light = planet.getStarlight();	// of an older file
+		}
+		if (planet.getLife().hasCivilization() && planet.getLife().getId() < 0) planet.life.giveId(next_people_id++);
+		planet.updateDerived();
+	}
 
 	double v;
 	if (jsonNumberAt(json, "curr_time", 0, v) && std::isfinite(v)) curr_time = v;
@@ -493,8 +643,7 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 	// Loading a savestate keeps the current transport settings:
 	// paused state and timestep are not overwritten by the file.
 	const bool wasPaused = config.paused;
-	float wasTimestep = timeStepSlider ? static_cast<float>(timeStepSlider->getValue()) : config.timestep_slider_value;
-	if (wasTimestep <= 0.0f) wasTimestep = config.timestep_slider_value;
+	const float wasTimestep = std::min(config.timestep_slider_value, MAX_TIMESTEP);
 
 	const size_t cfgPos = json.find("\"config\"");
 	if (cfgPos != std::string::npos) {
@@ -533,6 +682,8 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 		if (jsonNumberAt(json, "layer_lagrange", cfgPos, v)) config.layer_lagrange = v != 0.0;
 		if (jsonNumberAt(json, "timestep", cfgPos, v) && std::isfinite(v)) config.timestep_slider_value = static_cast<float>(v);
 		if (jsonNumberAt(json, "fuel_burn_rate", cfgPos, v) && std::isfinite(v)) config.fuel_burn_rate = std::clamp(v, 0.0, FUEL_BURN_MAX);
+		// Files without it are older: the normal pace.
+		config.life_rate = jsonNumberAt(json, "life_rate", cfgPos, v) && std::isfinite(v) ? std::clamp(v, 0.0, LIFE_RATE_MAX) : 1.0;
 		if (jsonNumberAt(json, "rng_seed", cfgPos, v) && std::isfinite(v)) {
 			config.rng_seed = static_cast<uint32_t>(v);
 			simrng::seed(static_cast<uint32_t>(v));

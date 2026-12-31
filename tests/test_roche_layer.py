@@ -327,7 +327,7 @@ def test_a_heavy_new_object_has_the_area_around_itself(scene, tmp_path, placing)
         around(-250, -100)
 
     scene.press_key("N")
-    scene.ui_set("object_type", "Rocky")
+    scene.ui_set("object_type", "Asteroid")
     scene.ui_set("mass", 3)  # no area with the planet
     scene.move(*scene.world_to_window(-250, -100))
     assert edges(scene, tmp_path, star) == limits(scene, star), "the usual one"
@@ -374,7 +374,7 @@ def test_the_area_follows_the_mass_and_the_tool(scene, tmp_path, placing):
         scene.move(*scene.world_to_window(0, 200))
         return has_area(scene, tmp_path, star)
     assert shown()
-    for kind, mass, seen in (("Rocky", 3, False), ("Rocky", 10, True), ("Star", 900, False)):  # too small, torn, merges
+    for kind, mass, seen in (("Asteroid", 3, False), ("Rocky", 10, True), ("Star", 900, False)):  # too small, torn, merges
         scene.ui_set("object_type", kind)
         scene.ui_set("mass", mass)
         assert shown() == seen, (kind, mass)
@@ -431,7 +431,7 @@ def test_placing_without_an_area_shows_the_pair(scene, tmp_path, placing):
     show(scene, star, planet, 1280)
     alone = what_the_layer_adds(scene, tmp_path)
     scene.press_key("O")
-    scene.ui_set("object_type", "Rocky")
+    scene.ui_set("object_type", "Asteroid")
     scene.ui_set("mass", 3)  # too small to be torn
     scene.move(*scene.world_to_window(-150, 100))
     box = (560, 260, 700, 440)
@@ -461,3 +461,20 @@ def test_black_holes_do_not_bend_the_areas_while_placing(tmp_path, holes):
     assert sum(sum(straight.getpixel(p)) > 30 for p in places) > 0.9 * len(places), "no area here"
     wrong = [p for p in places if max(abs(a - b) for a, b in zip(bent.getpixel(p), straight.getpixel(p))) > 6]
     assert len(wrong) < 0.02 * len(places), (len(wrong), len(places), wrong[:3])
+
+
+def test_no_rings_without_gravity(scene, tmp_path, placing):
+    """Without the layer the orbit tool draws rings itself, but not when there are no tides."""
+    star, _ = placing
+    scene.cmd("SET layer_roche 0")
+    scene.press_key("O")
+    scene.move(*scene.world_to_window(0, 0))
+    scene.press()
+    scene.move(*scene.world_to_window(150, 0))
+    orbit = pytest.approx(150, abs=3)  # the red circle of the new orbit
+    *tides, outer = rings(scene, tmp_path, star)
+    assert tides == limits(scene, star) and outer == orbit
+    scene.cmd("SET gravity 0")
+    assert rings(scene, tmp_path, star) == [orbit]
+    scene.cmd("SET gravity 1")
+    cancel(scene)

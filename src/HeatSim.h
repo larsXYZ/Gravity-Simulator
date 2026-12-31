@@ -14,6 +14,7 @@ sf::Color heat_color(double temp);
 // What something with a colour of its own looks like at a temperature: unchanged up
 // to 450 K, only the colour of the heat from 1,100 K.
 sf::Color heated_color(sf::Color own, double temp);
+sf::Color heated_color(sf::Color own, double temp, sf::Color hot); // hot: heat_color(temp), when it is known
 
 // Calculates energy lost due to cooling (Stefan-Boltzmann law variant)
 double calculate_cooling(double temp, double radius, double timestep);

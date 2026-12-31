@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include "HeatSim.h"
+#include "tidal_shape.h"
 
 namespace
 {
@@ -28,6 +29,20 @@ namespace
 		}
 		return light > FLASH_LIMIT ? FLASH_LIMIT / light : 1.0;
 	}
+}
+
+void TornBodyFade::update(const CelestialBody* heavy, bool gravity, double timestep)
+{
+	age += timestep;
+	if (heavy)
+	{
+		const sf::Vector2f line = heavy->getPosition() - body.getPosition();
+		const double dist = std::max(std::hypot(line.x, line.y), 0.1f);
+		if (gravity)
+			body.setVelocity(body.getVelocity() + static_cast<float>(G * heavy->getMass() / (dist * dist * dist) * timestep) * line);
+		body.followTide(body.getTidalStretch(), line, turnRate(body, *heavy), timestep);
+	}
+	body.setPosition(body.getPosition() + static_cast<float>(timestep) * body.getVelocity());
 }
 
 void drawExplosions(ShapeBatch& shapes, const std::vector<Explosion>& explosions)

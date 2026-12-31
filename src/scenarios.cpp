@@ -254,6 +254,7 @@ bool Space::startScenario(const Scenario& scenario, sf::View& view, std::string&
 	config.gravity_enabled = loaded.gravity_enabled;
 	config.heat_enabled = loaded.heat_enabled;
 	config.fuel_burn_rate = loaded.fuel_burn_rate;
+	config.life_rate = loaded.life_rate;
 	config.autobound = loaded.autobound;
 	config.autobound_size = loaded.autobound_size;
 	config.max_particles = loaded.max_particles;
@@ -340,6 +341,7 @@ SimConfig Space::userOptions() const
 	restore(&SimConfig::gravity_enabled);
 	restore(&SimConfig::heat_enabled);
 	restore(&SimConfig::fuel_burn_rate);
+	restore(&SimConfig::life_rate);
 	restore(&SimConfig::autobound);
 	restore(&SimConfig::autobound_size);
 	restore(&SimConfig::max_particles);

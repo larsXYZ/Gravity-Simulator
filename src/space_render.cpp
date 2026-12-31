@@ -5,6 +5,50 @@
 #include "HeatSim.h"
 #include "physics_utils.h"
 #include "particles/particle_container.h"
+#include "visualization.h"
+
+// All of the world, without what belongs to the tools and panels.
+void Space::drawWorld(LayerContext& picture)
+{
+	BloomEffect& bloom = picture.bloom;
+	const auto lenses = body_renderer.findLenses(planets, picture.worldView, picture.window.getSize());
+	const bool useScene = bloom.isAvailable() && (config.bloom_enabled || !lenses.empty());
+	sf::RenderTarget& target = useScene ? bloom.getSceneTarget() : picture.window;
+	picture.scene = &target;
+
+	// Black holes bend the scene, but not the layers that show values.
+	const bool keepExact = useScene && !lenses.empty() && visualizations->hasExact(picture);
+	if (keepExact)
+		visualizations->drawExact(picture, bloom.getExactTarget());
+
+	target.clear(keepExact ? sf::Color::Transparent : sf::Color::Black);
+	target.setView(picture.worldView);
+
+	// Layer underlays (field heatmaps) go behind the planets in the scene target.
+	visualizations->drawScene(picture);
+
+	body_renderer.draw(target, planets);
+	ship.draw(target);
+	drawDust(target);
+	body_renderer.drawTornBodies(target, torn_body_fades);
+	drawEffects(target, picture.zoom);
+	drawColonyShips(target, picture.zoom);
+
+	if (bound.isActive())
+		bound.render(target, picture.zoom);
+
+	if (useScene)
+	{
+		picture.window.clear(sf::Color::Black);
+		bloom.apply(picture.window, lenses, config.bloom_enabled);
+	}
+
+	picture.window.setView(picture.worldView);
+	body_renderer.drawBlackHoles(picture.window, planets);
+
+	// Layer overlays (life rings / civ connections) go on top, crisp and unbloomed.
+	visualizations->drawOverlay(picture);
+}
 
 void Space::drawEventLink(sf::RenderWindow& window, const sf::View& worldView)
 {
@@ -92,14 +136,12 @@ void Space::renderMST(sf::RenderTarget& window, const std::vector<size_t>& membe
 	}
 }
 
-void Space::drawLifeVisuals(sf::RenderTarget& window, const Planet& p)
+void Space::drawLifeVisuals(sf::RenderTarget& window, const Planet& p, float zoom)
 {
 	lType lt = p.getLife().getTypeEnum();
 	if (lt < 1) return;
 
 	sf::Vector2f pos(p.getx(), p.gety());
-	float zoom = click_and_drag_handler.get_zoom();
-
 	float indicatorRad = p.getRadius() + 5.0f;
 
 	sf::CircleShape indicator(indicatorRad);
@@ -118,14 +160,14 @@ void Space::drawLifeVisuals(sf::RenderTarget& window, const Planet& p)
 	window.draw(indicator);
 }
 
-void Space::drawCivConnections(sf::RenderTarget& window, const Planet& p, bool drawIndicatorsOnColonies)
+void Space::drawCivConnections(sf::RenderTarget& window, const Planet& p, float zoom, bool drawIndicatorsOnColonies)
 {
 	if (p.getLife().getTypeEnum() < 6) return;
 
 	std::vector<size_t> members;
 	for (const auto& planet : planets)
 	{
-		if (planet.getLife().getId() == p.getLife().getId())
+		if (planet.getLife().hasCivilization() && planet.getLife().getId() == p.getLife().getId())
 		{
 			members.push_back(&planet - &planets[0]);
 		}
@@ -138,7 +180,7 @@ void Space::drawCivConnections(sf::RenderTarget& window, const Planet& p, bool d
 		for (size_t idx : members)
 		{
 			if (&planets[idx] != &p)
-				drawLifeVisuals(window, planets[idx]);
+				drawLifeVisuals(window, planets[idx], zoom);
 		}
 	}
 }
@@ -150,6 +192,9 @@ void Space::updateEffects()
 		explosion.update(timestep);
 	for (auto& fade : starshine_fades)
 		fade.update(timestep);
+	for (auto& torn : torn_body_fades)
+		torn.update(findPlanetPtr(torn.heavy_id), config.gravity_enabled, timestep);
+	std::erase_if(torn_body_fades, [](const TornBodyFade& t) { return t.left() < 0.01; });
 	std::erase_if(explosions, [](const Explosion& e) { return e.isOver(); });
 	std::erase_if(starshine_fades, [](const StarshineFade& f) { return f.isOver(); });
 }
@@ -168,7 +213,7 @@ double Space::matterFallingInto(const Planet& hole) const
 	return std::min(amount, 1.0);
 }
 
-void Space::drawEffects(sf::RenderTarget &window)
+void Space::drawEffects(sf::RenderTarget &window, float zoom)
 {
 	shapes.begin(window);
 	drawStarshineFades(shapes, starshine_fades);
@@ -182,7 +227,7 @@ void Space::drawEffects(sf::RenderTarget &window)
         ship.renderProjectiles(window);
         ship.renderTug(window, *this);
         ship.renderCharge(window);
-        ship.renderTrajectory(window, click_and_drag_handler.get_zoom());
+        ship.renderTrajectory(window, zoom);
     }
 
 }
@@ -190,7 +235,7 @@ void Space::drawEffects(sf::RenderTarget &window)
 void Space::drawDust(sf::RenderTarget &window)
 {
     const sf::View& view = window.getView();
-    dust_in_view = { view.getCenter() - view.getSize() / 2.0f, view.getSize() };
+    dust_in_view.push_back({ view.getCenter() - view.getSize() / 2.0f, view.getSize() });
     particles->render_all(window);
 }
 

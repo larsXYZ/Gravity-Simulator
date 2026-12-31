@@ -110,3 +110,22 @@ def test_abandoned_game_closes_itself():
         assert sim.process.wait(10) == 0
     finally:
         sim.close()
+
+
+def test_bodies_without_an_id_get_one_each(sim, tmp_path):
+    """They all had the same: then a dying star multiplied its pieces for ever."""
+    path = tmp_path / "no_ids.json"
+    body = dict(y=0, xv=0, yv=0, mass=5, type="ROCKY")
+    star = dict(x=0, y=5000, xv=0, yv=0, mass=1000, type="STAR", fuel=0.001)
+    path.write_text(json.dumps({"bodies": [dict(body, x=0), dict(body, x=1000, id=1), dict(body, x=2000, id=1), dict(body, x=3000), star]}))
+    sim.load(path)
+    sim.batch(["SET fuel_burn 1", "SET max_particles 0"])
+    ids = sim.cmd("LIST").split()
+    assert len(set(ids)) == 5 and "1" in ids and all(int(i) >= 0 for i in ids)
+    sim.load(path)
+    assert sim.cmd("LIST").split() == ids, "the same on every load"
+    sim.batch(["SET fuel_burn 1", "SET max_particles 0"])
+    for _ in range(20):
+        sim.step(1)
+        assert int(sim.cmd("COUNT")) < 1000
+    assert len(sim.history("STAR_DEATH")) == 1

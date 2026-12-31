@@ -174,10 +174,21 @@ void DiagnosticsUi::layoutToast()
 	const float w = std::min(560.0f, std::max(260.0f, static_cast<float>(winSize.x) * 0.8f));
 	const float x = (static_cast<float>(winSize.x) - w) * 0.5f;
 	toastPanel_->setSize(w, kToastHeight);
-	toastPanel_->setPosition(std::max(0.0f, x), 10.0f);
 	toastLabel_->setMaximumTextWidth(w - 24.0f);
 	toastLabel_->setSize(w - 24.0f, kToastHeight - 14.0f);
 	toastDismiss_->setSize(w, kToastHeight);
+	placeToast();
+}
+
+// At the top centre, but below the speed buttons where the window is too narrow for both.
+void DiagnosticsUi::placeToast()
+{
+	const float winWidth = static_cast<float>(window_.getSize().x);
+	const float w = toastPanel_->getSize().x;
+	const float x = std::max(0.0f, (winWidth - w) * 0.5f);
+	const tgui::Widget::Ptr buttons = gui_.get("speed_buttons");
+	const bool covers = buttons && space_->config.show_gui && x + w > buttons->getPosition().x - 5.0f;
+	toastPanel_->setPosition(x, covers ? buttons->getPosition().y + buttons->getSize().y + 5.0f : 10.0f);
 }
 
 void DiagnosticsUi::startNextToast()
@@ -276,6 +287,7 @@ void DiagnosticsUi::update(Space& space)
 	// Toast timer / hover pause / auto-dismiss.
 	if (toastActive_)
 	{
+		placeToast(); // F1 or a new window size may have changed the place
 		const sf::Vector2i mp = input::mousePosition(window_);
 		const bool hovered = toastPanel_->isVisible() &&
 			toastPanel_->isMouseOnWidget(sf::Vector2f(static_cast<float>(mp.x), static_cast<float>(mp.y)));

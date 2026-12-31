@@ -31,6 +31,9 @@ namespace RocheLimit {
 
     // Part of the mass lost per time unit at the inner edge of the shedding zone.
     inline constexpr double SHEDDING_RATE = 1.0 / 1000.0;
+    // Air goes first: a world with solid ground that sheds a small part of its mass loses this many
+    // times that part of its air. Half of it is gone after 0.35% of the mass, 99% after 2.3%.
+    inline constexpr double AIR_SHEDDING = 200.0;
     // Extra length at the breakup limit.
     inline constexpr double MAX_STRETCH = 0.4;
 
@@ -40,7 +43,9 @@ namespace RocheLimit {
     // A body that sheds until it is of a denser type (gas giant to terrestrial world) keeps
     // its looseness, and with it its limits, as long as it sheds. Afterwards it shrinks to
     // the normal size of its new type within about this time.
-    inline constexpr double SETTLING_TIME = 1500.0;
+    inline constexpr double SETTLING_TIME = 150.0;
+    // The gas-rich pieces of a torn body start as dense as rock and become clouds within about this time.
+    inline constexpr double PUFFING_TIME = 10000.0;
 
     // Tides heat a body towards this temperature at the breakup limit, and less when it
     // is stretched less. The body follows within about TIDAL_HEATING_TIME.
@@ -105,6 +110,11 @@ namespace RocheLimit {
     inline double shedMass(double mass, double depth, double dt) {
         if (depth <= 0.0 || mass <= MINIMUM_BREAKUP_SIZE) return 0.0;
         return std::min(mass * (1.0 - std::exp(-SHEDDING_RATE * depth * dt)), mass - MINIMUM_BREAKUP_SIZE);
+    }
+
+    // Part of the air that is left after losing this part of the mass. A power, so that the size of the timestep does not matter.
+    inline double keptAir(double lostPart) {
+        return std::pow(1.0 - lostPart, AIR_SHEDDING);
     }
 
     // Temperature after dt of being heated towards target. Never cools, and exponential

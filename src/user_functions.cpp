@@ -5,10 +5,12 @@
 #include "input.h"
 #include "physics_utils.h"
 #include "roche_limit.h"
+#include "StringConstants.h"
 #include "visualization.h"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <limits>
 #include <sstream>
 
 
@@ -47,21 +49,59 @@ void setFunctionGUIFromHotkeys(tgui::ListBox::Ptr listbox, const sf::Event& even
 	}
 }
 
-void fillTextBox(tgui::TextArea::Ptr textbox, double mass)
+// Of the body the tools add. The slider only knows floats: 4.99 would be 4.9899998.
+double newMass(const FunctionContext& context)
 {
-	Planet temp(mass);
-	textbox->setText("Mass:   " + PhysicsUtils::massText(mass));
+	return std::round(context.mass_slider->getValue() * 100.0) / 100.0;
+}
+
+// Shown for rocky and terrestrial worlds, between the type and the mass.
+void showMadeOf(const FunctionContext& context)
+{
+	const auto type = context.object_type_selector->getSelectedItem();
+	const bool shown = type == StringConstants::PLANET_ROCKY || type == StringConstants::PLANET_TERRESTRIAL;
+	if (shown == context.made_of_selector->isVisible())
+		return;
+	context.made_of_selector->setVisible(shown);
+	context.mass_slider->setPosition(5, tgui::bindBottom(shown ? context.made_of_selector : context.object_type_selector) + UI_SEPERATION_DISTANCE);
+}
+
+// Makes a new body of what the player has chosen. With "Random" that is rolled when it is added.
+Planet madeAsChosen(const FunctionContext& context, Planet body)
+{
+	if (context.object_type_selector->getSelectedItem() == StringConstants::PLANET_GAS_CLOUD)
+		body.setComposition(cloudComposition());
+	const auto kind = classFromName(context.made_of_selector->getSelectedItem().toStdString());
+	if (kind && context.made_of_selector->isVisible())
+	{
+		PlanetState planet = body.getPlanet();
+		PlanetRules::makeOf(planet, *kind);
+		body.setPlanet(planet);
+	}
+	return body;
+}
+
+// With as many decimals as the slider has steps. Below the mass, a tool can say how it is used.
+void showNewObject(const FunctionContext& context, const char* hint = nullptr)
+{
+	showMadeOf(context);
+	const float step = context.mass_slider->getStep();
+	char fine[16];
+	std::snprintf(fine, sizeof fine, "%.*f", step < 0.05f ? 2 : 1, newMass(context));
+	std::string text = "Mass:   " + (step < 0.5f ? fine : PhysicsUtils::massText(newMass(context)));
+	if (hint)
+		text = text + "\n" + hint;
+	context.new_object_info->setText(text);
 }
 
 namespace PredictionConfig
 {
 	constexpr int PREDICTION_LENGTH = 200;
-	constexpr float PREDICTION_STEP_SIZE = 50.0f;
 }
 
 using PhysicsBody = PhysicsUtils::PhysicsBody;
 
-PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, const Planet& subject, int steps, int maxBodies, double massRatio, double corridorFactor)
+PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, const Planet& subject, int steps, int maxBodies, double massRatio, double corridorFactor, float dt, bool gravity)
 {
 	// Selection: simulate the most relevant bodies (cap from settings).
 	// Relevance = strongest gravitational pull on the subject sampled along
@@ -77,7 +117,6 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 	const sf::Vector2f subjPos0 = subject.getPosition();
 	const sf::Vector2f subjVel0 = subject.getVelocity();
 	const double subjSpeed = std::hypot(subjVel0.x, subjVel0.y);
-	const float dt = PredictionConfig::PREDICTION_STEP_SIZE;
 	const double pathLength = subjSpeed * steps * dt;
 
 	std::vector<Candidate> candidates;
@@ -173,6 +212,7 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 
 	auto accelFromBodies = [&](const sf::Vector2f& at, int skipIndex, double extraMass, const sf::Vector2f& extraPos, double targetMass) {
 		Acceleration2D acc{ 0, 0 };
+		if (!gravity) return acc;
 		auto addPull = [&](double dx, double dy, double m) {
 			const double dist2 = std::max(dx * dx + dy * dy, 0.01);
 			const double dist = std::sqrt(dist2);
@@ -221,7 +261,7 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 			const double dist = std::sqrt(dx * dx + dy * dy);
 			const double rad_dist = subj_radius + a.radius;
 
-			if (!subject.isCompactRemnant() && RocheLimit::hasMinimumBreakupSize(subj_mass) &&
+			if (gravity && !torn.isCompactRemnant() && RocheLimit::hasMinimumBreakupSize(subj_mass) &&
 				RocheLimit::canDisrupt(subj_mass, a.mass, a.type == BLACKHOLE || a.type == NEUTRONSTAR || a.type == WHITEDWARF))
 			{
 				const double looseness = RocheLimit::looseness(subj_radius, subj_mass);
@@ -234,14 +274,17 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 				if (const double lost = RocheLimit::shedMass(subj_mass, zones.sheddingDepth(dist), dt); lost > 0.0)
 				{
 					shedding = true;
-					torn.loseMass(lost);
+					torn.splitOff(lost); // its outer layers, where it is known what it is made of
 					a.mass += lost;
 					subj_mass = torn.getMass();
 					subj_radius = torn.getRadius();
 				}
 			}
 
-			if (dist < rad_dist)
+			// As in the simulation, with the velocity in the middle of the step.
+			const Acceleration2D& acc = accB1[&a - bodies.data()];
+			const sf::Vector2f velocity = a.velocity - vel + 0.5f * dt * sf::Vector2f(acc.x - acc1.x, acc.y - acc1.y);
+			if (PhysicsUtils::collide(dx, dy, velocity, subj_radius, a.radius, dt))
 			{
 				if (subj_mass < a.mass)
 				{
@@ -258,7 +301,7 @@ PredictionResult predict_trajectory(const std::vector<Planet>& planets_orig, con
 
 					torn.incMass(a.mass);
 					subj_mass += a.mass;
-					subj_radius = std::cbrt(subj_mass) / 0.5;
+					subj_radius = torn.getRadius();
 
 					a.mass = 0;
 				}
@@ -326,9 +369,20 @@ void updateGuiSize(tgui::TextArea::Ptr textbox, int = 0)
 // A body as the tools make it.
 Planet newBody(const FunctionContext& context, sf::Vector2f position)
 {
-	Planet body(context.mass_slider->getValue(), position.x, position.y);
+	Planet body(newMass(context), position.x, position.y);
 	body.giveID(-1); // not that of another body
-	return body;
+	return madeAsChosen(context, std::move(body));
+}
+
+// The body in the preview: a dot when it is too small to see, as it will be drawn itself.
+void drawPreview(const FunctionContext& context, double radius, sf::Vector2f position, sf::Color color)
+{
+	const float shown = std::max(static_cast<float>(radius), 0.8f * context.zoom);
+	sf::CircleShape circle(shown);
+	circle.setOrigin(shown, shown);
+	circle.setPosition(position);
+	circle.setFillColor(color);
+	context.window.draw(circle);
 }
 
 class IUserFunction
@@ -342,6 +396,7 @@ public:
 	{
 		context.mass_slider->setVisible(false);
 		context.object_type_selector->setVisible(false);
+		context.made_of_selector->setVisible(false);
 		context.new_object_info->setVisible(true); // Always show for instructions
 	};
 	virtual void execute(FunctionContext& context) {}
@@ -351,6 +406,7 @@ public:
         context.new_object_info->setVisible(false);
         context.mass_slider->setVisible(false);
         context.object_type_selector->setVisible(false);
+        context.made_of_selector->setVisible(false);
 		reset();
 	};
 };
@@ -382,7 +438,7 @@ public:
 
 	void execute(FunctionContext& context) override
 	{
-		fillTextBox(context.new_object_info, context.mass_slider->getValue());
+		showNewObject(context);
         updateGuiSize(context.new_object_info, 1);
 
 
@@ -396,25 +452,21 @@ public:
 			}
 			if (mouseToggle)
 			{
-				Planet R(context.mass_slider->getValue());
-				sf::CircleShape tempCircle(R.getRadius());
-				tempCircle.setOrigin(R.getRadius(), R.getRadius());
-				tempCircle.setPosition(start_pos);
-				tempCircle.setFillColor(sf::Color(255, 0, 0, 100));
-				context.window.draw(tempCircle);
+				Planet R = newBody(context, start_pos);
+				drawPreview(context, R.getRadius(), start_pos, sf::Color(255, 0, 0, 100));
 				
 				const auto to_now = context.mouse_pos_world - start_pos;
 				
 				// TRAJECTORY PREDICTION
 				const auto speed_multiplier{ 0.002 };
-				R.setPosition(start_pos);
 				R.setVelocity({
 					static_cast<float>(-speed_multiplier * to_now.x),
 					static_cast<float>(-speed_multiplier * to_now.y)
 				});
 				
 				auto result = predict_trajectory(context.space.planets, R, PredictionConfig::PREDICTION_LENGTH,
-					context.space.config.predictor_max_bodies, context.space.config.predictor_mass_ratio, context.space.config.predictor_corridor_factor);
+					context.space.config.predictor_max_bodies, context.space.config.predictor_mass_ratio, context.space.config.predictor_corridor_factor,
+					50.0f, context.space.config.gravity_enabled);
 				if (!result.path.empty())
 				{
 					context.window.draw(&result.path[0], result.path.size(), sf::PrimitiveType::LineStrip);
@@ -476,21 +528,97 @@ public:
 			mouseToggle = false;
 			const auto to_now = context.mouse_pos_world - start_pos;
 			const auto speed_multiplier{ 0.002 };
-			Planet R(context.mass_slider->getValue(), start_pos.x, start_pos.y, -speed_multiplier * to_now.x, -speed_multiplier * to_now.y);
+			Planet R(newMass(context), start_pos.x, start_pos.y, -speed_multiplier * to_now.x, -speed_multiplier * to_now.y);
 			context.space.set_ambient_temperature(R);
-			context.space.addPlanet(std::move(R));
+			context.space.addPlanet(madeAsChosen(context, std::move(R)));
 		}
+	}
+};
+
+constexpr double PICK_REACH_PX = 12.0;
+constexpr double DESTROY_REACH_PX = 6.0; // Remove and Explode: less by mistake
+
+// The body meant by a click at the mouse, -1 when none. A body counts when its disc is under the mouse or its
+// centre is within reachPx screen pixels of it. Of those under the mouse the smallest is meant (a moon in front of a
+// giant), else the one whose centre is nearest.
+static int bodyAtMouse(const FunctionContext& context, double reachPx = PICK_REACH_PX)
+{
+	const double pixel = context.view.getSize().x / context.window.getSize().x; // in the world
+
+	int under = -1, near = -1;
+	double smallest = std::numeric_limits<double>::max();
+	double nearest = reachPx * pixel;
+	for (const auto& planet : context.space.getPlanets())
+	{
+		const double dist = std::hypot(planet.getx() - context.mouse_pos_world.x,
+			planet.gety() - context.mouse_pos_world.y);
+		if (dist < std::max(planet.getRadius(), 0.8 * pixel)) // as large as it is drawn
+		{
+			if (planet.getRadius() < smallest)
+			{
+				under = planet.getId();
+				smallest = planet.getRadius();
+			}
+		}
+		else if (dist <= nearest)
+		{
+			near = planet.getId();
+			nearest = dist;
+		}
+	}
+	return under >= 0 ? under : near;
+}
+
+// The press that picks the body a tool goes on with, on release or with the next click.
+class BodyPick
+{
+	bool was_down{ false };
+	bool beside{ false }; // picked from off its disc: letting go there does nothing
+	sf::Vector2i at{};
+public:
+	// Every frame, so that a button held on is not taken for a new press.
+	bool pressed()
+	{
+		const bool down = input::isMouseDown(sf::Mouse::Left);
+		const bool result = down && !was_down;
+		was_down = down;
+		return result;
+	}
+
+	void forget() { was_down = false; }
+
+	int pick(const FunctionContext& context)
+	{
+		const int id = bodyAtMouse(context);
+		beside = false;
+		at = context.mouse_pos_window;
+		for (const auto& planet : context.space.getPlanets())
+			if (planet.getId() == id)
+				beside = std::hypot(planet.getx() - context.mouse_pos_world.x,
+					planet.gety() - context.mouse_pos_world.y) >= planet.getRadius();
+		return id;
+	}
+
+	// A click beside a body, the mouse not moved, places nothing by it.
+	bool stillBeside(const FunctionContext& context)
+	{
+		const sf::Vector2i moved = context.mouse_pos_window - at;
+		if (std::hypot(static_cast<float>(moved.x), static_cast<float>(moved.y)) >= 5.0f)
+			beside = false;
+		return beside;
 	}
 };
 
 class NewObjectInOrbitFunction : public IUserFunction
 {
+	static constexpr const char* HINT = "Select type/mass, then drag from the parent to the orbit.";
 	enum class InOrbitFunctionState
 	{
 		INACTIVE,
 		PARENT_FOUND,
 	} state{InOrbitFunctionState::INACTIVE};
 	int target_planet_id{ -1 };
+	BodyPick picker;
 
 	void reset() override
 	{
@@ -504,8 +632,9 @@ public:
 		context.mass_slider->setVisible(true);
 		context.object_type_selector->setVisible(true);
 		context.new_object_info->setVisible(true);
-        context.new_object_info->setText("Select type/mass, click parent, then click orbit.");
+        context.new_object_info->setText(HINT);
         updateGuiSize(context.new_object_info, 1);
+		picker.forget();
 	}
 
 	std::optional<sf::Vector2f> placingAt(const FunctionContext& context) const override
@@ -515,27 +644,20 @@ public:
 
 	void execute(FunctionContext& context) override
 	{
-		fillTextBox(context.new_object_info, context.mass_slider->getValue());
+		showNewObject(context, HINT);
         updateGuiSize(context.new_object_info, 1);
 
+		const bool pressed = picker.pressed();
 		switch (state)
 		{
 		case InOrbitFunctionState::INACTIVE:
 			{
-				if (!input::isMouseDown(sf::Mouse::Left) || context.is_mouse_on_widgets)
+				if (!pressed || context.is_mouse_on_widgets)
 					break;
 
-				for (const auto & planet : context.space.planets)
-				{
-					const auto dist = std::hypot(planet.getx() - context.mouse_pos_world.x,
-														planet.gety() - context.mouse_pos_world.y);
-					if (dist < planet.getRadius())
-					{
-						target_planet_id = planet.getId();
-						state = InOrbitFunctionState::PARENT_FOUND;
-						break;
-					}
-				}
+				target_planet_id = picker.pick(context);
+				if (target_planet_id >= 0)
+					state = InOrbitFunctionState::PARENT_FOUND;
 
 				break;
 			}
@@ -548,10 +670,17 @@ public:
 					break;
 				}
 
+				if (picker.stillBeside(context))
+				{
+					if (!input::isMouseDown(sf::Mouse::Left))
+						reset();
+					break;
+				}
+
 				const auto rad = std::hypot(context.mouse_pos_world.x - target->getx(),
 													context.mouse_pos_world.y - target->gety());
 
-				Planet temp_planet(context.mass_slider->getValue());
+				const Planet temp_planet = newBody(context, context.mouse_pos_world);
 
 				sf::CircleShape orbit_visualizer(rad);
 				orbit_visualizer.setPosition(sf::Vector2f(target->getx(), target->gety()));
@@ -575,36 +704,32 @@ public:
 				context.window.draw(center_point);
 
 				//DRAWING ROCHE LIMIT, unless its layer shows it
-				if (!context.space.config.layer_roche)
+				if (!context.space.config.layer_roche && context.space.config.gravity_enabled)
 					drawTidalRings(context.window, temp_planet, *target, 255);
 
 				//DRAWING PLANET
-				sf::CircleShape bump(temp_planet.getRadius());
-				bump.setOrigin(temp_planet.getRadius(), temp_planet.getRadius());
-				bump.setFillColor(sf::Color::Red);
-				bump.setPosition(context.mouse_pos_world);
-				context.window.draw(bump);
+				drawPreview(context, temp_planet.getRadius(), context.mouse_pos_world, sf::Color::Red);
 
 				if (!input::isMouseDown(sf::Mouse::Left))
 				{
 
-					const auto speed = sqrt(G * (target->getMass() + context.mass_slider->getValue()) / rad);
+					const auto speed = sqrt(G * (target->getMass() + newMass(context)) / rad);
 					const auto angle = atan2(context.mouse_pos_world.y - target->gety(), context.mouse_pos_world.x - target->getx());
 
 					//To keep total momentum change = 0
-					const float normalizing_speed = context.mass_slider->getValue() * speed / (context.mass_slider->getValue() + target->getMass());
+					const float normalizing_speed = newMass(context) * speed / (newMass(context) + target->getMass());
 
 					target->setVelocity({ target->getxv() - normalizing_speed * cosf(angle + PI / 2.0),
 											target->getyv() - normalizing_speed * sinf(angle + PI / 2.0) });
 
-					Planet new_planet(context.mass_slider->getValue(),
+					Planet new_planet(newMass(context),
 						target->getx() + rad * cos(angle),
 						target->gety() + rad * sin(angle),
 						target->getxv() + speed * cos(angle + PI / 2.0),
 						target->getyv() + speed * sin(angle + PI / 2.0));
 
 					context.space.set_ambient_temperature(new_planet);
-					context.space.addPlanet(std::move(new_planet));
+					context.space.addPlanet(madeAsChosen(context, std::move(new_planet)));
 
 					reset();
 				}
@@ -616,29 +741,24 @@ public:
 
 class RemoveObjectFunction : public IUserFunction
 {
+	BodyPick picker;
 public:
     void on_selection(FunctionContext& context) override
     {
         IUserFunction::on_selection(context);
         context.new_object_info->setText("Click on an object to remove it.");
         updateGuiSize(context.new_object_info, 1);
+		picker.forget();
     }
 
 	void execute(FunctionContext& context) override
 	{
-		if (!input::isMouseDown(sf::Mouse::Left) || context.is_mouse_on_widgets)
+		// One body a click: a held button takes nothing that comes under it.
+		if (!picker.pressed() || context.is_mouse_on_widgets)
 			return;
 
-		for (auto& planet : context.space.planets)
-		{
-			const auto dist = std::hypot(planet.getx() - context.mouse_pos_world.x,
-				planet.gety() - context.mouse_pos_world.y);
-			if (dist < planet.getRadius())
-			{
-				planet.markForRemoval();
-				return;
-			}
-		}
+		if (Planet* planet = context.space.findPlanetPtr(bodyAtMouse(context, DESTROY_REACH_PX)))
+			planet->markForRemoval();
 	}
 };
 
@@ -670,6 +790,7 @@ class AddRingsFunction : public IUserFunction
 
 	int target_planet_id{ -1 };
 	double inner_rad{ -1.0 };
+	BodyPick picker;
 
 	void reset() override
 	{
@@ -682,30 +803,24 @@ public:
     void on_selection(FunctionContext& context) override
     {
         IUserFunction::on_selection(context);
-        context.new_object_info->setText("Click an object to start adding rings.");
+        context.new_object_info->setText("Drag from an object to the inner edge, then click the outer edge.");
         updateGuiSize(context.new_object_info, 1);
+		picker.forget();
     }
 
 	void execute(FunctionContext& context) override
 	{
+		const bool pressed = picker.pressed();
 		switch (state)
 		{
 		case AddRingsFunctionState::INACTIVE:
 		{
-			if (!input::isMouseDown(sf::Mouse::Left) || context.is_mouse_on_widgets)
+			if (!pressed || context.is_mouse_on_widgets)
 				return;
 
-			for (const auto& planet : context.space.planets)
-			{
-				const auto dist = std::hypot(planet.getx() - context.mouse_pos_world.x,
-					planet.gety() - context.mouse_pos_world.y);
-				if (dist < planet.getRadius())
-				{
-					target_planet_id = planet.getId();
-					state = AddRingsFunctionState::PARENT_FOUND;
-					break;
-				}
-			}
+			target_planet_id = picker.pick(context);
+			if (target_planet_id >= 0)
+				state = AddRingsFunctionState::PARENT_FOUND;
 
 			break;
 		}
@@ -721,7 +836,7 @@ public:
 				const auto rad = std::hypot(context.mouse_pos_world.x - parent->getx(),
 													context.mouse_pos_world.y - parent->gety());
 
-				if (rad < parent->getRadius())
+				if (rad < parent->getRadius() || picker.stillBeside(context))
 				{
 					if (!input::isMouseDown(sf::Mouse::Left))
 						reset();
@@ -948,10 +1063,10 @@ public:
 			context.window.setView(context.window.getDefaultView());
 
 			sf::Text t;
-			t.setString("Planets: " + std::to_string((int)((NUMBER_OF_OBJECT_MULTIPLIER * rad) + 1))
-				+ "\nMass: ca " + std::to_string(Space::protoMass(static_cast<int>(MASS_MULTIPLIER * cbrt(rad)),
-					static_cast<int>(NUMBER_OF_OBJECT_MULTIPLIER * rad), rad))
-				+ "\nRadius: " + std::to_string(rad)
+			const auto plan = Space::protoPlan(rad);
+			t.setString("Objects: " + std::to_string(plan.objects + 1)
+				+ "\nMass: ca " + std::to_string(std::lround(plan.mass))
+				+ "\nRadius: " + std::to_string(std::lround(rad))
 				+ drag.speedText());
 			t.setPosition(static_cast<float>(screenPos.x + 10), static_cast<float>(screenPos.y));
 			t.setFillColor(sf::Color::Red);
@@ -964,7 +1079,7 @@ public:
 			if (!input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
 			{
 				if (drag.dragged(context.window)) // a click makes nothing, also when the view moved under the mouse
-					context.space.randomPlanets(MASS_MULTIPLIER * cbrt(rad), NUMBER_OF_OBJECT_MULTIPLIER * rad, rad, location, drag.velocity());
+					context.space.randomPlanets(rad, location, drag.velocity());
 				reset();
 			}
 			break;
@@ -1108,52 +1223,14 @@ public:
 	}
 };
 
-class TrackObjectFunction : public IUserFunction
-{
-public:
-    void on_selection(FunctionContext& context) override
-    {
-        IUserFunction::on_selection(context);
-        context.new_object_info->setText("Click on an object to follow it.");
-        updateGuiSize(context.new_object_info, 1);
-    }
-
-	void handle_event(FunctionContext& context, sf::Event event) override
-	{
-		if (event.type != sf::Event::EventType::MouseButtonReleased)
-			return;
-
-		if (event.mouseButton.button == sf::Mouse::Left && !context.is_mouse_on_widgets)
-		{
-            // Check spaceship
-            if (context.space.ship.isExist())
-            {
-                 sf::Vector2f ship_pos = context.space.ship.getpos();
-                 float dist = std::hypot(ship_pos.x - context.mouse_pos_world.x, ship_pos.y - context.mouse_pos_world.y);
-                 // Simple hit box for ship (approx 10 units radius)
-                 if (dist < 10.0f)
-                 {
-                     context.space.object_tracker.activate_for_spaceship();
-                     return;
-                 }
-            }
-
-			for (const auto& planet : context.space.planets)
-			{
-				const auto dist = std::hypot(planet.getx() - context.mouse_pos_world.x,
-					planet.gety() - context.mouse_pos_world.y);
-				if (dist >= planet.getRadius())
-					continue;
-				context.space.object_tracker.activate(planet.getId());
-				return;
-			}
-			context.space.object_tracker.deactivate();
-		}
-	}
-};
-
 class ShowObjectInfoFunction : public IUserFunction
 {
+	bool was_down{ false };
+
+	void reset() override
+	{
+		was_down = false;
+	}
 public:
 	void on_selection(FunctionContext& context) override
 	{
@@ -1170,24 +1247,21 @@ public:
 
 	void execute(FunctionContext& context) override
 	{
-		if (input::isMouseDown(sf::Mouse::Left) && !context.is_mouse_on_widgets)
+		// Chosen at the press only: bodies moving past a held button do not change it.
+		const bool down = input::isMouseDown(sf::Mouse::Left);
+		if (down && !was_down && !context.is_mouse_on_widgets)
 		{
-			for (const auto& planet : context.space.planets)
-			{
-				const auto dist = std::hypot(planet.getx() - context.mouse_pos_world.x,
-					planet.gety() - context.mouse_pos_world.y);
-				if (dist >= planet.getRadius())
-					continue;
-
-				context.space.object_info.activate(planet.getId());
-				return;
-			}
+			const int id = bodyAtMouse(context);
+			if (id >= 0)
+				context.space.object_info.activate(id);
 		}
+		was_down = down;
 	}
 };
 
 class AdvancedInOrbitFunction : public IUserFunction
 {
+	static constexpr const char* HINT = "Select type/mass, select objects, then Ctrl-Click to place in orbit.";
 	std::vector<int> object_ids;
 public:
 
@@ -1197,7 +1271,7 @@ public:
 		context.mass_slider->setVisible(true);
 		context.object_type_selector->setVisible(true);
 		context.new_object_info->setVisible(true);
-        context.new_object_info->setText("Select type/mass, select objects, then Ctrl-Click to place in orbit.");
+        context.new_object_info->setText(HINT);
         updateGuiSize(context.new_object_info, 1);
 	}
 
@@ -1213,39 +1287,38 @@ public:
 
 		if (event.mouseButton.button == sf::Mouse::Left && !context.is_mouse_on_widgets)
 		{
-			for (const auto& planet : context.space.planets)
+			// A plain click picks a body or lets go of it; with Ctrl it only places, also close to a body.
+			if (!input::isKeyDown(sf::Keyboard::LControl))
 			{
-				if (std::hypot(planet.getx() - context.mouse_pos_world.x,
-					planet.gety() - context.mouse_pos_world.y) < planet.getRadius())
-				{
-					auto match = std::find(object_ids.begin(), object_ids.end(), planet.getId());
-					if (match == object_ids.end())
-						object_ids.push_back(planet.getId());
-					else
-						object_ids.erase(match);
-				}
+				const int id = bodyAtMouse(context);
+				if (id < 0)
+					return;
+				const auto match = std::find(object_ids.begin(), object_ids.end(), id);
+				if (match == object_ids.end())
+					object_ids.push_back(id);
+				else
+					object_ids.erase(match);
 			}
-
-			if (input::isKeyDown(sf::Keyboard::LControl))
+			else if (!object_ids.empty())
 			{
 				const auto massCenterInfoVector(context.space.centerOfMass(object_ids));
 				const auto massCenterVelocity = context.space.centerOfMassVelocity(object_ids);
 				const auto rad = std::hypot(context.mouse_pos_world.x - massCenterInfoVector.x,
 					context.mouse_pos_world.y - massCenterInfoVector.y);
-				const auto speed = sqrt(G * (massCenterInfoVector.z + context.mass_slider->getValue()) / rad);
+				const auto speed = sqrt(G * (massCenterInfoVector.z + newMass(context)) / rad);
 				const auto angle = atan2(context.mouse_pos_world.y - massCenterInfoVector.y,
 					context.mouse_pos_world.x - massCenterInfoVector.x);
-				const float adjust_speed = context.mass_slider->getValue() * speed / (context.mass_slider->getValue() + massCenterInfoVector.z);
+				const float adjust_speed = newMass(context) * speed / (newMass(context) + massCenterInfoVector.z);
 
 
-				Planet new_planet(context.mass_slider->getValue(),
+				Planet new_planet(newMass(context),
 					massCenterInfoVector.x + rad * cos(angle),
 					massCenterInfoVector.y + rad * sin(angle),
 					(massCenterVelocity.x + speed * cos(angle + PI / 2.0) - adjust_speed * cos(angle + PI / 2.0)),
 					(massCenterVelocity.y + speed * sin(angle + PI / 2.0) - adjust_speed * sin(angle + PI / 2.0)));
 
 				context.space.set_ambient_temperature(new_planet);
-				context.space.addPlanet(std::move(new_planet));
+				context.space.addPlanet(madeAsChosen(context, std::move(new_planet)));
 
 				for (const auto id : object_ids)
 				{
@@ -1268,7 +1341,7 @@ public:
 
 	void execute(FunctionContext& context) override
 	{
-		fillTextBox(context.new_object_info, context.mass_slider->getValue());
+		showNewObject(context, HINT);
 		updateGuiSize(context.new_object_info, 1);
 
 		std::erase_if(object_ids,
@@ -1312,12 +1385,7 @@ public:
 				context.window.draw(indicator);
 
 				//DRAWING PLANET
-				Planet temp(context.mass_slider->getValue());
-				sf::CircleShape bump(temp.getRadius());
-				bump.setOrigin(temp.getRadius(), temp.getRadius());
-				bump.setFillColor(sf::Color::Red);
-				bump.setPosition(context.mouse_pos_world);
-				context.window.draw(bump);
+				drawPreview(context, newBody(context, context.mouse_pos_world).getRadius(), context.mouse_pos_world, sf::Color::Red);
 			}
 		}
 	}
@@ -1340,15 +1408,10 @@ public:
 
 		if (event.mouseButton.button == sf::Mouse::Left && !context.is_mouse_on_widgets)
 		{
-			for (const auto planet : context.space.planets)
-			{
-				if (std::hypot(planet.getx() - context.mouse_pos_world.x,
-					planet.gety() - context.mouse_pos_world.y) < planet.getRadius())
-				{
-					context.space.explodePlanet(planet);
-					return;
-				}
-			}
+			// Not one that is destroyed already: while time stands still it is there until the next update.
+			const Planet* planet = context.space.findPlanetPtr(bodyAtMouse(context, DESTROY_REACH_PX));
+			if (planet && !planet->isMarkedForRemoval())
+				context.space.destroyByWeapon(*planet);
 		}
 	}
 };
@@ -1420,7 +1483,6 @@ public:
 		executioners[FunctionType::ADD_RINGS] = std::make_shared<AddRingsFunction>();
 		executioners[FunctionType::PROTO_SYSTEM] = std::make_shared<ProtoSystemFunction>();
 		executioners[FunctionType::GENERATE_SYSTEM] = std::make_shared<GenerateSystemFunction>();
-		executioners[FunctionType::FOLLOW_OBJECT] = std::make_shared<TrackObjectFunction>();
 		executioners[FunctionType::SHOW_INFO] = std::make_shared<ShowObjectInfoFunction>();
 		executioners[FunctionType::ADVANCED_OBJECT_IN_ORBIT] = std::make_shared<AdvancedInOrbitFunction>();
 		executioners[FunctionType::EXPLODE_OBJECT] = std::make_shared<ExplodeObjectFunction>();

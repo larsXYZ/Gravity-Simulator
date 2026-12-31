@@ -26,6 +26,10 @@ namespace testmode
 	void disableShaders();
 	bool shadersDisabled();
 
+	// Worlds without their clouds, to look at what lies under them (SET clouds 0, only in test mode).
+	void showClouds(bool show);
+	bool cloudsHidden();
+
 	// File that receives the UDP port, for a port chosen by the system.
 	void setPortFile(const std::string& path);
 	void writePort(unsigned short port);

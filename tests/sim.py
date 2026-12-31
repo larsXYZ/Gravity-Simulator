@@ -26,6 +26,15 @@ ROOT = Path(__file__).resolve().parent.parent
 G = 0.00667  # src/CONSTANTS.h
 
 
+def world_radius(body):
+    """How large a rocky or terrestrial body has to be: the volumes of what it is made of add up."""
+    density = dict(rock=1, iron=2.7, water=0.65, carbon=0.8, gold=3, gems=1, isotopes=1, methane=0.5, sulphur=0.7)
+    earth = dict(rock=64.5, iron=30, water=5, carbon=0.1, isotopes=0.25, sulphur=0.2)
+    def volume(made):  # gas is as dense as Earth's mix
+        return sum(share / density[part] if part != "gas" else share * volume(earth) for part, share in made.items()) / sum(made.values())
+    return 2 * (body["mass"] * volume(body["made_of"]) / volume(earth)) ** (1 / 3)
+
+
 class SimError(RuntimeError):
     pass
 
@@ -139,16 +148,16 @@ class Sim:
             replies += answer
         return replies
 
-    DEFAULTS = dict(seed=1, timestep=1, fuel_burn=0, gravity=1, heat=1, bloom=1, gui=1, system_insight=0,
+    DEFAULTS = dict(seed=1, timestep=1, fuel_burn=0, life_rate=1, gravity=1, heat=1, bloom=1, gui=1, system_insight=0,
                     autobound=0, autobound_size=8000, viz_density=50, max_particles=10000, layer_gravity=0, layer_temperature=0,
                     layer_gravity_vectors=0, layer_life=0, layer_trails=0, layer_habitability=0,
                     layer_orbit=0, layer_roche=0, layer_lagrange=0)
 
     def reset(self, **settings):
-        """Empty, paused space with DEFAULTS, whatever was changed before."""
+        """Empty, paused space with DEFAULTS, whatever was changed before. None leaves a setting alone."""
         self.release_all()
         settings = {**self.DEFAULTS, **settings}
-        self.batch(["PAUSE", "RESET"] + [f"SET {k} {v}" for k, v in settings.items()])
+        self.batch(["PAUSE", "RESET"] + [f"SET {k} {v}" for k, v in settings.items() if v is not None])
 
     def add(self, x, y, xv, yv, mass, type="", subtype=""):
         return int(self.cmd(f"ADD {x} {y} {xv} {yv} {mass} {type} {subtype}".rstrip()).split()[1])

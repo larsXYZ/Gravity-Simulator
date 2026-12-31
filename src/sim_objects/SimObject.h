@@ -9,7 +9,7 @@ protected:
     sf::Vector2f velocity;
     sf::Vector2f acceleration{0.f, 0.f};
     bool has_acceleration = false; // not when new, loaded or moved by hand: Space works it out before the next step
-    int id;
+    int id = -1;
     double mass;
     double radius = 0.0;
     double density = 0.0;

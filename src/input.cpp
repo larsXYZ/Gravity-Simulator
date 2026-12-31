@@ -17,9 +17,18 @@ namespace
 	std::set<sf::Mouse::Button> virtual_buttons;
 	std::set<sf::Keyboard::Key> virtual_keys;
 	std::set<sf::Keyboard::Key> held_keys; // as of the event being handled
+	bool repeat = false; // the event being handled
 	std::deque<std::vector<sf::Event>> actions;
 	std::deque<sf::Event> virtual_events; // of the action being done in this frame
 	bool action_undrawn = false;
+
+	// What a key types; 0 for nothing.
+	sf::Uint32 letterOf(const sf::Event::KeyEvent& key)
+	{
+		if (key.code >= sf::Keyboard::A && key.code <= sf::Keyboard::Z)
+			return (key.shift ? 'A' : 'a') + (key.code - sf::Keyboard::A);
+		return key.code == sf::Keyboard::Comma ? ',' : key.code == sf::Keyboard::Period ? '.' : key.code == sf::Keyboard::Space ? ' ' : 0;
+	}
 
 	void startNextAction()
 	{
@@ -58,6 +67,14 @@ namespace
 				break;
 			}
 			virtual_events.push_back(event);
+			if (event.type == sf::Event::KeyPressed && !event.key.control)
+				if (const sf::Uint32 letter = letterOf(event.key))
+				{
+					sf::Event text{}; // follows from Windows as well
+					text.type = sf::Event::TextEntered;
+					text.text.unicode = letter;
+					virtual_events.push_back(text);
+				}
 		}
 		actions.pop_front();
 		action_undrawn = true;
@@ -87,6 +104,7 @@ bool input::update(const sf::Window& window)
 
 void input::handleEvent(const sf::Event& event)
 {
+	repeat = event.type == sf::Event::KeyPressed && held_keys.count(event.key.code);
 	if (event.type == sf::Event::GainedFocus)
 		focus_click = true;
 	else if (event.type == sf::Event::LostFocus)
@@ -134,6 +152,11 @@ bool input::wasKeyDown(sf::Keyboard::Key key)
 	return held_keys.count(key) > 0;
 }
 
+bool input::isRepeat()
+{
+	return repeat;
+}
+
 sf::Vector2i input::mousePosition(const sf::Window& window)
 {
 	return is_virtual ? virtual_mouse : sf::Mouse::getPosition(window);
@@ -141,8 +164,10 @@ sf::Vector2i input::mousePosition(const sf::Window& window)
 
 bool input::pollEvent(sf::Window& window, sf::Event& event)
 {
-	if (window.pollEvent(event))
-		return true;
+	// Also a hidden window gets focus events, which made the next click a focus_click, and those of
+	// the user's game controller.
+	if (!is_virtual)
+		return window.pollEvent(event);
 	if (virtual_events.empty())
 		return false;
 	event = virtual_events.front();

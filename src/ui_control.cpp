@@ -88,6 +88,8 @@ namespace
 	std::string valueOf(const tgui::Widget::Ptr& widget)
 	{
 		if (const auto box = as<tgui::RadioButton>(widget)) return box->isChecked() ? "1" : "0";
+		if (const auto picture = as<tgui::Picture>(widget); picture && picture->hasUserData()) // a speed button
+			return picture->getUserData<tgui::String>().toStdString();
 		if (const auto slider = as<tgui::Slider>(widget)) return number(slider->getValue());
 		if (const auto items = itemsOf(widget))
 		{

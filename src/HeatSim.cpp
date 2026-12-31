@@ -50,8 +50,13 @@ sf::Color heat_color(double temp)
 
 sf::Color heated_color(sf::Color own, double temp)
 {
+	return heated_color(own, temp, heat_color(temp));
+}
+
+sf::Color heated_color(sf::Color own, double temp, sf::Color hot)
+{
 	const double t = std::clamp((temp - 450.0) / (1100.0 - 450.0), 0.0, 1.0);
-	return mix_colors(own, heat_color(temp), t * t * (3.0 - 2.0 * t));
+	return mix_colors(own, hot, t * t * (3.0 - 2.0 * t));
 }
 
 double calculate_cooling(double temp, double radius, double timestep)

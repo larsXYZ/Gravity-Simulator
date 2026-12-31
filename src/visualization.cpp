@@ -370,25 +370,14 @@ namespace
 
 	// --- layer: habitability heatmap ----------------------------------------
 	//
-	// Spatial field showing the UNION of possible habitability at each point of
-	// the simulation area for a hypothetical TERRESTRIAL planet over every
-	// attainable atmosphere A in [0, maxAtmo] (0..600 kPa):
+	// How well life on land could do at each place of the simulation area, on a planet with a sea and the best
+	// air for that place:
 	//   T_eq(x) = ambient equilibrium temperature (same model as TemperatureLayer)
-	//   T_body(x, A) = T_eq(x) * (1 + greenHouseEffectMult * A)  (game's greenhouse model)
-	//   supportedBiomass(A) = 100000 / (1 + LIFE_PREFERRED_TEMP_MULTIPLIER*(T_body-298)^2
-	//                                       + LIFE_PREFERRED_ATMO_MULTIPLIER*(A-300)^2) - 5000
-	// A region counts as habitable if ANY atmosphere would support life there, so
-	// at each point we take max_{A in [0, maxAtmo]} supportedBiomass(A) (clamped >= 0,
-	// normalized by 95000). The denominator is a convex quadratic in A, so the
-	// maximizing atmosphere is found analytically and clamped to the valid range:
-	//   a = T_eq * greenHouseEffectMult, b = T_eq - 298
-	//   A* = clamp((M_atmo*300 - M_temp*a*b) / (M_temp*a^2 + M_atmo), 0, maxAtmo)
-	// This is O(1) per sample after the flux sum and exact (no atmosphere sampling loop).
-	// The resulting normalized biomass is strongly peaked near T_eq ~ 240 K (where
-	// greenhouse warming with A = 300 reaches 298 K) with a long, low-biomass
-	// fringe; normalize() applies a log compression so that whole possible region
-	// is visible (transparent = uninhabitable, translucent orange/yellow fringe,
-	// greener/brighter = strongly habitable).
+	//   T(x, g) = T_eq(x) * (1 + g), where the air can make the greenhouse g anything from GREENHOUSE_LEAST
+	//             (just enough nitrogen to live) to GREENHOUSE_MOST (about 300 kPa of CO2)
+	//   habitability = the greatest PlanetRules::landComfort(T), found by taking the T nearest to the comfortable
+	//             middle. O(1) per sample after the flux sum.
+	// Transparent = uninhabitable, translucent orange/yellow fringe, green = all is well.
 
 	const std::vector<ColorStop>& habitabilityStops()
 	{
@@ -420,15 +409,8 @@ namespace
 			if (sources.empty()) return false;
 
 			const double fluxToTemp = tempConstTwo / SBconst;
-			const double preferredTemp = static_cast<double>(LIFE_PREFERRED_TEMP);
-			const double preferredAtmo = static_cast<double>(LIFE_PREFERRED_ATMO);
-			const double maxAtmoD = static_cast<double>(maxAtmo);
-			const double tempMult = LIFE_PREFERRED_TEMP_MULTIPLIER;
-			const double atmoMult = LIFE_PREFERRED_ATMO_MULTIPLIER;
-			const double greenhouse = greenHouseEffectMult;
-			constexpr double kMaxSupportedBiomass = 100000.0;
-			constexpr double kBiomassFloor = 5000.0;
-			constexpr double kBiomassNorm = kMaxSupportedBiomass - kBiomassFloor; // 95000
+			constexpr double GREENHOUSE_LEAST = 0.01, GREENHOUSE_MOST = 0.48;
+			constexpr double COMFORTABLE = 295.0;	// K, in the middle of the best temperatures
 
 			const int stride = cols + 1;
 			for (int gy = 0; gy <= rows; ++gy)
@@ -450,34 +432,9 @@ namespace
 					}
 					const double tEq = fluxToTemp * flux;
 					double normalized = 0.0;
-					// Any T_eq beyond ~1e5 K is hopelessly uninhabitable; cap to keep
-					// the analytic quadratic well-conditioned (and avoid overflow).
-					if (std::isfinite(tEq) && tEq >= 0.0 && tEq <= 1.0e5)
-					{
-						// Minimize the biomass denominator over atmosphere A in [0, maxAtmo]:
-						//   a = T_eq * greenhouse, b = T_eq - preferredTemp
-						//   d/dA [tempMult*(b + a*A)^2 + atmoMult*(A - preferredAtmo)^2] = 0
-						//   => A* = (atmoMult*preferredAtmo - tempMult*a*b)
-						//           / (tempMult*a^2 + atmoMult)
-						const double a = tEq * greenhouse;
-						const double b = tEq - preferredTemp;
-						const double denomA = tempMult * a * a + atmoMult;
-						double bestAtmo = denomA > 0.0
-							? (atmoMult * preferredAtmo - tempMult * a * b) / denomA
-							: preferredAtmo;
-						bestAtmo = std::clamp(bestAtmo, 0.0, maxAtmoD);
-						const double tBody = tEq * (1.0 + greenhouse * bestAtmo);
-						const double dt = tBody - preferredTemp;
-						const double da = bestAtmo - preferredAtmo;
-						const double denominator =
-							1.0 + tempMult * dt * dt + atmoMult * da * da;
-						if (std::isfinite(denominator) && denominator > 0.0)
-						{
-							double biomass = kMaxSupportedBiomass / denominator - kBiomassFloor;
-							if (biomass < 0.0 || !std::isfinite(biomass)) biomass = 0.0;
-							normalized = std::clamp(biomass / kBiomassNorm, 0.0, 1.0);
-						}
-					}
+					if (std::isfinite(tEq) && tEq > 0.0)
+						normalized = PlanetRules::landComfort(std::clamp(COMFORTABLE,
+							tEq * (1.0 + GREENHOUSE_LEAST), tEq * (1.0 + GREENHOUSE_MOST)));
 					outRaw[static_cast<size_t>(gy) * stride + gx] = static_cast<float>(normalized);
 				}
 			}
@@ -493,14 +450,8 @@ namespace
 
 		float normalize(float rawValue) const override
 		{
-			// Log-compress normalized biomass: the atmosphere-union envelope has a
-			// sharp peak at the ideal T_eq and a wide low-biomass fringe, and a
-			// linear mapping would hide that fringe as flat dark red. log10(1 + 999n)/3
-			// maps 0 -> 0 (uninhabitable), small positive -> visible orange/yellow,
-			// 1 -> 1, preserving the red/orange/yellow/green gradient's meaning.
-			const float n = std::clamp(rawValue, 0.0f, 1.0f);
-			if (n <= 0.0f) return 0.0f;
-			return std::clamp(std::log10(1.0f + 999.0f * n) / 3.0f, 0.0f, 1.0f);
+			// The fringe is narrow: raised a little, so that it can be seen.
+			return std::sqrt(std::clamp(rawValue, 0.0f, 1.0f));
 		}
 
 		sf::Color colorForNormalized(float t) const override
@@ -764,7 +715,7 @@ namespace
 			const auto& planets = ctx.space.getPlanets();
 			// Life rings for every living world (same visuals the info panel uses).
 			for (const auto& p : planets)
-				ctx.space.drawLifeVisuals(ctx.window, p);
+				ctx.space.drawLifeVisuals(ctx.window, p, ctx.zoom);
 
 			// One connection MST per civilization (interplanetary stage and up).
 			std::unordered_set<int> drawnCivs;
@@ -773,7 +724,7 @@ namespace
 				if (p.getLife().getTypeEnum() < 6) continue;
 				const int civId = p.getLife().getId();
 				if (drawnCivs.insert(civId).second)
-					ctx.space.drawCivConnections(ctx.window, p, false);
+					ctx.space.drawCivConnections(ctx.window, p, ctx.zoom);
 			}
 		}
 
@@ -905,7 +856,7 @@ namespace
 				{
 					t.points.push_back(pos);
 					t.lastPoint = pos;
-					while (t.points.size() > maxPoints) t.points.pop_front();
+					if (t.points.size() > maxPoints) t.points.erase(t.points.begin(), t.points.end() - maxPoints);
 					t.color = trailColorForBody(p); // stars change color as they cool
 					dirty_ = true;
 				}
@@ -916,15 +867,16 @@ namespace
 		// Under the bodies, so that black holes bend the trails too.
 		void drawScene(const LayerContext& ctx) override
 		{
-			if (dirty_ || zoom_ != ctx.zoom) rebuildRibbons(ctx);
-			ctx.scene->draw(ribbons_);
+			const sf::FloatRect view(ctx.worldView.getCenter() - ctx.worldView.getSize() / 2.0f, ctx.worldView.getSize());
+			if (dirty_ || view_ != view) rebuildRibbons(ctx, view);
+			ctx.scene->draw(ribbons_.data(), ribbons_.size(), sf::TriangleStrip);
 		}
 
 
 	private:
 		struct BodyTrail
 		{
-			std::deque<sf::Vector2f> points;
+			std::vector<sf::Vector2f> points;
 			sf::Vector2f lastPoint{};
 			sf::Color color{ 220, 220, 225 };
 		};
@@ -933,6 +885,7 @@ namespace
 		static constexpr size_t kTrailMinPoints = 128;
 		static constexpr size_t kTrailMaxPoints = 6000;
 		static constexpr float kTrailMinStep = 0.01f;
+		static constexpr int kTrailAlpha = 200; // where the body is
 		static constexpr float kTrailWidthPx = 1.6f; // on the screen, at any zoom
 		// The trail of the selected body: covers its line of the layer.
 		static constexpr float kSelectedWidthPx = 3.0f;
@@ -967,7 +920,7 @@ namespace
 
 		void clearAll()
 		{
-			if (!trails_.empty() || !selected_.empty() || ribbons_.getVertexCount() != 0)
+			if (!trails_.empty() || !selected_.empty() || !ribbons_.empty())
 			{
 				trails_.clear();
 				selected_.clear();
@@ -996,28 +949,42 @@ namespace
 			dirty_ = true;
 		}
 
-		void rebuildRibbons(const LayerContext& ctx)
+		void rebuildRibbons(const LayerContext& ctx, const sf::FloatRect& view)
 		{
 			ribbons_.clear();
+			// Opacity is kTrailAlpha * (part of the trail)^0.65, rounded. This is from which part on it is more than i.
+			static const auto brighter = []
+			{
+				std::array<double, kTrailAlpha> parts;
+				for (int i = 0; i < kTrailAlpha; ++i)
+					parts[i] = std::pow((i + 0.5) / kTrailAlpha, 1.0 / 0.65);
+				return parts;
+			}();
 			for (const auto& body : ctx.space.getPlanets())
 			{
 				const auto found = trails_.find(body.getId());
 				if (found == trails_.end()) continue;
 				const BodyTrail& t = found->second;
 				const std::size_t n = t.points.size() + 1; // and where the body is now
-				appendRibbon(ribbons_, n, 0.5f * kTrailWidthPx * ctx.zoom,
+				int alpha = 0;
+				appendRibbon(ribbons_, n, 0.5f * kTrailWidthPx * ctx.zoom, view,
 					[&](std::size_t i) { return i < t.points.size() ? t.points[i] : body.getPosition(); },
-					[&](std::size_t i) { return withAlpha(t.color, 200.0 * std::pow(static_cast<double>(i) / (n - 1), 0.65)); });
+					[&](std::size_t i)
+					{
+						while (alpha < kTrailAlpha && static_cast<double>(i) / (n - 1) >= brighter[alpha])
+							++alpha;
+						return sf::Color(t.color.r, t.color.g, t.color.b, static_cast<sf::Uint8>(alpha));
+					});
 			}
 			if (const Planet* body = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().get_target_id()))
-				appendRibbon(ribbons_, selected_.empty() ? 0 : selected_.size() + 1, 0.5f * kSelectedWidthPx * ctx.zoom,
+				appendRibbon(ribbons_, selected_.empty() ? 0 : selected_.size() + 1, 0.5f * kSelectedWidthPx * ctx.zoom, view,
 					[&](std::size_t i) { return i < selected_.size() ? selected_[i].position : body->getPosition(); },
 					[&](std::size_t i)
 					{
 						const int age = i < selected_.size() ? ctx.iteration - selected_[i].iteration : 0;
 						return withAlpha(kSelectedColor, kSelectedColor.a * (1.0 - static_cast<double>(age) / kSelectedLifetime));
 					});
-			zoom_ = ctx.zoom;
+			view_ = view;
 			dirty_ = false;
 		}
 
@@ -1030,8 +997,8 @@ namespace
 		int selection_{ 0 };
 		int selectedIteration_{ -1 };
 		std::unordered_map<int, BodyTrail> trails_;
-		sf::VertexArray ribbons_{ sf::PrimitiveType::TriangleStrip };
-		float zoom_{ 0.0f };
+		std::vector<sf::Vertex> ribbons_; // of the picture with this view
+		sf::FloatRect view_;
 		int lastIteration_{ -1 };
 		int epoch_{ -1 };
 		bool dirty_{ false };
@@ -1588,6 +1555,12 @@ void HeatmapFieldLayer::drawScene(const LayerContext& ctx)
 }
 
 // --- VisualizationManager ---------------------------------------------------
+
+LayerContext::LayerContext(Space& space, sf::RenderTarget& window, BloomEffect& bloom, const sf::View& worldView, float zoom)
+	: space(space), window(window), bloom(bloom), worldView(worldView), zoom(zoom), iteration(space.get_iteration())
+	, screenWidth(window.getSize().x), screenHeight(window.getSize().y), vizDensity(space.config.viz_density)
+{
+}
 
 bool IVisualizationLayer::isVisible(const LayerContext& ctx) const
 {

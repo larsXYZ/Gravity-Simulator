@@ -8,6 +8,7 @@
 
 class Space;
 class CelestialBody;
+class BloomEffect;
 
 // The breakup limit, and fainter around it the start of the shedding zone.
 // Draws nothing when the heavy body cannot tear this victim. Needs a world view.
@@ -28,19 +29,22 @@ float vizCellSizePx(int density);
 // screen. Shared by HeatmapFieldLayer and any future grid-sampling layers.
 VizGridSize vizGridSize(unsigned int screenWidth, unsigned int screenHeight, int density);
 
-// Per-frame data handed to every visualization layer.
-// The scene target already has the world view (mainView) set by Space::runSim.
+// One picture of the world: from where, how near and onto what. Space::drawWorld draws it, and
+// it is handed to every visualization layer.
 struct LayerContext
 {
+	LayerContext(Space& space, sf::RenderTarget& window, BloomEffect& bloom, const sf::View& worldView, float zoom);
+
 	Space& space;
-	sf::RenderTarget* scene;   // Pre-bloom scene target (world view); underlay goes here.
-	sf::RenderWindow& window;  // Final window; overlays and screen-space legends go here.
+	sf::RenderTarget& window;  // Where the picture ends up; overlays and screen-space legends go here.
+	BloomEffect& bloom;        // With textures as large as the picture.
 	const sf::View& worldView; // Camera view in world coordinates.
-	float zoom{ 1.0f };        // World units per screen pixel (click_and_drag_handler zoom).
-	int iteration{ 0 };
-	unsigned int screenWidth{ 0 };
-	unsigned int screenHeight{ 0 };
-	int vizDensity{ VIZ_DENSITY_DEFAULT };
+	float zoom;                // World units per pixel.
+	sf::RenderTarget* scene{ nullptr }; // Pre-bloom scene target (world view), set by drawWorld; underlay goes here.
+	int iteration;
+	unsigned int screenWidth;
+	unsigned int screenHeight;
+	int vizDensity;
 
 	const CelestialBody* placedBody{ nullptr };  // being placed with a tool
 

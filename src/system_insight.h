@@ -13,7 +13,7 @@ class Space;
 class CelestialBody;
 
 // "System Insight" panel: a live, sortable, filterable table of every body in
-// the simulation. Double-clicking a row pans the view to that body and opens
+// the simulation but gas clouds. Double-clicking a row pans the view to that body and opens
 // the existing Object Info panel.
 class SystemInsight
 {
@@ -32,6 +32,11 @@ public:
 
 	SystemInsight();
 
+	// Name, Type, Mass, Radius, Temp, Speed, Life. Type holds the longest type name ("Supermassive black
+	// hole"), Life the longest "Interplan. <civ name>".
+	static constexpr int kColumnCount = 7;
+	static constexpr float kColumnWidths[kColumnCount] = { 100.0f, 132.0f, 48.0f, 44.0f, 52.0f, 48.0f, 132.0f };
+
 	// Builds the TGUI widgets and adds the panel to the GUI (starts hidden).
 	void setup(Space& space, tgui::Gui& gui);
 
@@ -43,6 +48,10 @@ public:
 	void toggle(Space& space);
 
 	int get_selected_id() const { return selected_id; }
+
+	// What a double click on a row does: the camera jumps to the body and Object Info opens, in the next
+	// update(). Nothing when the body is gone. Also for the event ticker; works with the panel closed.
+	void go_to(int id);
 
 	// Clears the selected row/connector line (used when the scene is cleared).
 	void clear_selection();
