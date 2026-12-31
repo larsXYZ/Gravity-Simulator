@@ -1,6 +1,7 @@
 # Speed buttons instead of the timestep slider
 
 Status: **BUILT** (2026-12-31, branch `v15/speedbuttons`). The user chose B: "Lets go five button".
+Then: "Can you make the gui slightly smaller? 20 percent", "Just the speed controls.." -> buttons about 25 x 19 instead of 32 x 24.
 
 User: "Also can we consider new designs for the timestep slider? maybe play, and two levels og fast forward and a pause? that would simplify things and we could merge in the pause text to be a pause icon instead. subagent design task"
 
