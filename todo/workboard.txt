@@ -28,7 +28,7 @@ Order: planet-port -> clean-up -> trailer -> release.
 
 === v1.6 (user, 2026-12-29: improved "civ tech") ================================
 [DESIGN]      v1.6-plan     All of 1.6 as one design, ten questions for the user -> v1.6-plan.md
-[IN_PROGRESS] groundwork    Drawing as one function, cheaper dust and trails; invisible, branch v16/groundwork -> v1.6-plan.md
+[BUILT]       groundwork    Drawing as one function, cheaper dust and trails, nothing visible; branch v16/groundwork, could go into 1.5 -> v1.6-plan.md
 [PLANNED]     civ-tech      From single cells to interplanetary weapons: tech, government, population, living standard -> civ-tech-tree.md
 [PLANNED]     civ-battles   Civilizations fight each other: missiles, nukes, death ray -> civ-battles.md
 [DESIGN]      viewports     Small windows that keep an object in sight while you look around -> viewports.md
