@@ -3,6 +3,7 @@ Branch: feature/v1.5        Last updated: 2026-12-30
 States: IN_PROGRESS | PAUSED | BUILT (waits for the user's play test) | READY_NEXT | PLANNED | REQUESTED | DESIGN | DONE | BLOCKED
 Each line links to a detailed PBI file in this folder.
 Order: planet-port -> clean-up -> trailer -> release.
+Stopped 2026-12-31: go on with continue-here.md
 
 === v1.5, ROUND 1 ===============================================================
 
