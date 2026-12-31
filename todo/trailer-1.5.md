@@ -147,3 +147,8 @@ Open: the header over 7E lies on the glow of the star (check.py reports it).
 User (2026-12-30): "I love your version, but please tweak the world on 00:29 the small ocean is a bit confusing - otherwise that version looks great."
 -> 5K: as 5C, the desert has no lake before the impact. Final picks: 1C 2D 3F 4F 5K 6H 7E 8A 9G 10aE 10bE 11A 12A 13G 14D 15H.
 Rendered: `captures/trailer/trailer_1.5_final.mp4` (1080p60, 28 MB).
+
+## Filming again with the new features (user, 2026-12-31, for the night)
+
+User: "If you have more time before tomorrow you can begin reshooting the trailer, and decide if we need more shots for the new features".
+After clouds on worlds, gas clouds and the fixes are joined and tested: film the chosen versions again with that game (1C 2D 3F 4F 5K 6H 7E 8A 9G 10aE 10bE 11A 12A 13G 14D 15H), same framing and beats. Candidates for new shots: gas clouds merging into a star; choosing and mixing what a world is made of (list and sliders). The first final version (`trailer_1.5_final.mp4`) stays.
