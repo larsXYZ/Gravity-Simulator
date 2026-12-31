@@ -30,3 +30,7 @@ Graphs, scripts and raw results: `trailer/trailer1.5/captures/protosearch/` (not
 - Stage 2, suggested: stricter limit on heavy bodies at the start, mass also below today's (0.7 to 1.1), then pictures of the best three.
 
 User (2026-12-31) on "should gas that falls into a star count as new fuel?": "yes and give me a playable version to test asap". Being built in `v15/planets`; stage 2 of the search follows with that game.
+
+## Star fuel measured (81a03a1), 6 systems each, times at timestep 5
+Mean death of the star: radius 600 at 14.8 -> 16.4 minutes, radius 1200 at 10.2 -> 12.6 minutes. At 10 minutes (180,000 units) radius 1200 keeps 91% instead of 74%. All stars are dead by 30 minutes, with and without. Clouds of 18% gas only make up for the faster burning. Lasting longer needs slower burning (`BASE_FUEL_BURN_RATE`, all stars) or the player's Fuel burn option. A gas giant of 320 that falls into a dying star of 1000 keeps it alive about ten times as long; its size jumps at once.
+Stage 2 of the search started with this game.
