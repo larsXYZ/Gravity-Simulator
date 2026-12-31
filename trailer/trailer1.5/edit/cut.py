@@ -32,6 +32,7 @@ frame_of = lambda beat: 0 if beat == 0 else round(at(beat) * FPS)
 MUSIC, SEAM, XFADE = [(0, 16), (12, 28), (38, None)], .07, .03
 JOINS = [64, 128]              # film beats at which the song jumps
 LAST_NOTE = 128 + 8            # song bar 40 = film beat 136
+LONG = False                   # with the gas clouds (16) and a world of one's own (17): use_long()
 END_BEAT, END_MAX = 128, 8.2   # end card: from this beat, at most this long (the ring has died away by then)
 
 
@@ -102,8 +103,8 @@ def parse_picks(text):
     """'1B 2A 10aC 10D' -> {'1': 'B', '2': 'A', '10a': 'D', '10b': 'D'}"""
     picks = {}
     for w in text.split():
-        m = re.fullmatch(r"0*(\d+)([ab]?)([A-K])", w)
-        if not m: raise SystemExit(f"--pick: '{w}' is not a shot and a letter A to K")
+        m = re.fullmatch(r"0*(\d+)([ab]?)([A-Z]\d?)", w)
+        if not m: raise SystemExit(f"--pick: '{w}' is not a shot and a version such as C or C2")
         for k in ([m[1] + m[2]] if m[1] != "10" or m[2] else ["10a", "10b"]): picks[k] = m[3]
     return picks
 
@@ -120,6 +121,7 @@ def plan(picks=None):
         """The clips of a shot in their order: of the picked version, else these."""
         if shot not in choices: return names
         found = []
+        if picks.get(shot, "A") not in choices[shot]: raise SystemExit(f"shot {shot} has no version {picks.get(shot, 'A')} in choices.json: {' '.join(choices[shot])}")
         for e in choices[shot][picks.get(shot, "A")]["clips"]: k = key(e["take"]); k += "/" + picks.get(shot, "A"); T[k] = Take(e["take"], e.get("moments", {})); found.append(k); marked[k] = e.get("emphasis")
         return found
 
@@ -172,17 +174,22 @@ def plan(picks=None):
     # 10: star at the black hole, then the supernova: the burst on bar 25
     c, = clips("10a", "10_hole"); real(96, 99, c, 3.8, 10)
     c, = clips("10b", "10_supernova"); on_beat(99, 103, c, T[c].moment("death", 2.98, "flash", "supernova", "burst"), 1, 10, flash=1)
+    n = 103
+    if LONG:      # 16: gas clouds become a star, on bar 27
+        c, = clips("16", "16"); on_beat(103, 111, c, T[c].moment("star", 6.0), 5, 16); n = 111
     # 11: one system, one layer after the other, without a jump in the motion
-    for i, c in enumerate(clips("11", "11_orbit", "11_roche", "11_lagrange")): real(103 + 3 * i, 106 + 3 * i, c, 1.0 + 3 * i * BEAT, 11)
+    for i, c in enumerate(clips("11", "11_orbit", "11_roche", "11_lagrange")): real(n + 3 * i, n + 3 + 3 * i, c, 1.0 + 3 * i * BEAT, 11)
+    if LONG:      # 17: a world of one's own
+        c, = clips("17", "17"); real(120, 130, c, 1.0, 17, mouse=True)
     # 12: the throw: let go on the fourth beat
-    c, = clips("12", "12"); on_beat(112, 120, c, T[c].moment("thrown", 2.65), 3, 12, mouse=True)
+    c, = clips("12", "12"); on_beat(*((130, 136) if LONG else (112, 120)), c, T[c].moment("thrown", 2.65), 3, 12, mouse=True)
     # 13: the menu click on the fourth beat
-    c, = clips("13", "13"); on_beat(120, 128, c, T[c].moment("click", 3.3), 3, 13, mouse=True)
+    c, = clips("13", "13"); on_beat(END_BEAT - 8, END_BEAT, c, T[c].moment("click", 3.3), 3, 13, mouse=True)
     # 14: end card
     c, = clips("14", "14"); t = T[c]; length = min(END_MAX, t.dur - .02)
     end_f = round((at(END_BEAT) + length) * FPS)
     segs.append(dict(b0=END_BEAT, b1=None, take=t.stem, keys=[(0, 0), (length, length)], shot=14, dur=t.dur))
-    for s in segs: s["f0"] = frame_of(s["b0"]); s["f1"] = end_f if s["b1"] is None else frame_of(s["b1"])
+    for s in segs: s["long"] = LONG; s["f0"] = frame_of(s["b0"]); s["f1"] = end_f if s["b1"] is None else frame_of(s["b1"])
     return segs, notes, end_f
 
 
@@ -211,6 +218,17 @@ HEADERS = [
 HEAD_GROUPS = [(20,), (28, 36, 44), (56,), (64,), (68,), (77,), (84,), (103, 106, 109), (112,), (123,)]   # one place each
 FOLLOWS = {36: 28, 44: 36, 106: 103, 109: 106}      # the same header goes on: it does not leave, unless its place changes
 TITLE = (16, 20)               # beats
+
+
+def use_long(on=True):
+    """The trailer with the two shots of the new features, the same up to the supernova and 20 beats more; the throw is two beats shorter. The song jumps from its bar 24 to 30 (its chords repeat every 2 bars)."""
+    global LONG, MUSIC, LAST_NOTE, END_BEAT
+    if on == LONG: return
+    assert on; LONG = True; MUSIC = [(0, 16), (12, 24), (30, None)]; JOINS[:] = [64, 112]; END_BEAT = 144; LAST_NOTE = 152
+    HEADERS[:] = [h for h in HEADERS if h[0] < 103] + [(103, 111, [big("Gas clouds now grow"), big("into giants and stars")], "bl tl br tr")] \
+        + [(h[0] + 8, h[1] + 8, *h[2:]) for h in HEADERS if 103 <= h[0] < 112] + [(120, 130, you("make your own worlds"), "bl br br* tl tr"), (130, 136, *HEADERS[-2][2:]), (139, 144, *HEADERS[-1][2:])]
+    HEAD_GROUPS[-3:] = [(103,), (111, 114, 117), (120,), (130,), (139,)]
+    del FOLLOWS[106], FOLLOWS[109]; FOLLOWS.update({114: 111, 117: 114})
 PAD, EDGE_X, EDGE_Y = 24, 120, 70
 
 
@@ -366,7 +384,7 @@ def emphasise(img, row, e, t, K):
 
 
 def render(job):
-    n, s, f0, f1, where, total, PRE, path = job
+    n, s, f0, f1, where, total, PRE, path = job; use_long(s.get("long", False))
     W, H = (1280, 720) if PRE == 720 else (960, 540) if PRE else (1920, 1080); K = W / 1920
     enc = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
         "-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
@@ -424,6 +442,7 @@ def music(end):
 
 def main(PRE, picks=None, name=None):
     t0 = time.time(); OUT.mkdir(parents=True, exist_ok=True); tag = name or ("preview" if PRE else "trailer_1.5")
+    if picks and {"16", "17"} & set(picks): use_long()
     segs, notes, total = plan(picks)
     parts = OUT / f"_parts_{tag}"; parts.mkdir(exist_ok=True)
     with Pool(10 if PRE else 4) as pool:
@@ -444,7 +463,7 @@ def main(PRE, picks=None, name=None):
         print(f"shot {s['shot']:2d}  beat {s['b0']:5.1f}  {s['f0'] / FPS:7.3f}-{s['f1'] / FPS:7.3f} s  {s['take']:24s} source {s['keys'][0][1]:5.2f}-{s['keys'][-1][1]:5.2f}" + (f"  !! {shorts[n]} frames past the end" if shorts[n] else ""))
     for h in heads: print(f"header beat {h['beat']:3d}  {h['place']}  covered {h['covered']:.3f}  {h['text']}")
     for n in notes: print("note:", n)
-    (OUT / f"plan_{tag}.json").write_text(json.dumps(dict(segments=segs, headers=heads, notes=notes, frames=total), indent=1))
+    (OUT / f"plan_{tag}.json").write_text(json.dumps(dict(long=LONG, segments=segs, headers=heads, notes=notes, frames=total), indent=1))
     print(f"wrote {out}  {total / FPS:.2f} s, in {time.time() - t0:.0f} s")
 
 

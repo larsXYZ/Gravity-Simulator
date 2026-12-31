@@ -133,10 +133,13 @@ world("2_giant", "E", NEPTUNE, 12, (.74, .44, 88, 77), r=2100, temp=280, mass=13
 
 # ---------------------------------------------------------------- 3, 4: change over time
 
-def freeze(version, id, stand, a=-.04, moon=None, panel=None):
+TURN = 126000      # time in which clouds drift once around a world: they go by its age, so an age chooses where they are
+
+
+def freeze(version, id, stand, a=-.04, moon=None, panel=None, age=0):
     file = f"v_3{version}.json"
     def build():
-        s = Scene(); c = sun(s); p = s.orbit(c, "Tide", "TERRESTRIAL", 55, 2050, a, 292, LIVING, id=id); x, y = polar(1, a * 2 * math.pi)
+        s = Scene(); c = sun(s); p = s.orbit(c, "Tide", "TERRESTRIAL", 55, 2050, a, 292, LIVING, id=id, age=age * TURN); x, y = polar(1, a * 2 * math.pi)
         if moon: s.moon(p, "Pebble", "ROCKY", 6, *moon, 270, MOON, id=3)
         for b in s.bodies[1:]: b["xv"] += x * .115; b["yv"] += y * .115
         s.save(file[:-5], timestep=20)
@@ -168,6 +171,9 @@ freeze("G", 17, (.285, .37, 46, 37.5), a=.46, panel=(2.4, (1125, 30)))
 freeze("H", 38, (.745, .37, 46, 37.5), panel=(2.4, (84, 30)))
 freeze("I", 9, (.30, .42, 30, 43), a=.46, panel=P)
 freeze("J", 27, (.245, .74, 34, 28), a=.46, panel=P)
+
+
+freeze("F2", 22, (.30, .42, 37, 31), a=.46, panel=(1.87, (1268, 24)), age=.9)      # F with clouds that leave the edge of the ice free; two rows more in the window
 
 
 def melt(version, id, stand, a=-.03, r=1500, star=(3000, 15356), moon=None):
@@ -226,6 +232,8 @@ def crash(version, id, panel, spot, widths, world=(24, RUST, 262, {}), stone=(7.
 crash("B", 44, (2.75, (90, 90)), (.755, .37), [(0, 62), (3.1, 46), (4.5, 41), (10, 34)])                                       # window half as large again
 crash("C", 40, (2.4, (1110, 60)), (.30, .42), [(0, 66), (3.1, 46), (4.5, 40), (10, 32)], start=(-23, 25, .048, -.056), a=.47)     # mirrored
 crash("K", 40, (2.4, (1110, 60)), (.30, .42), [(0, 66), (3.1, 46), (4.5, 40), (10, 32)], start=(-23, 25, .048, -.056), a=.47,        # C without the last of its water (as rock), so no little frozen lake
+      world=(24, RUST.replace("rock=76 ", "rock=76.05 ").replace("water=0.05 ", ""), 262, {}))
+crash("K2", 40, (2.2, (1160, 36)), (.30, .42), [(0, 66), (3.1, 46), (4.5, 40), (10, 32)], start=(-23, 25, .048, -.056), a=.47,        # the window has two rows more
       world=(24, RUST.replace("rock=76 ", "rock=76.05 ").replace("water=0.05 ", ""), 262, {}))
 crash("D", 23, (2.4, (80, 80)), (.77, .40), [(0, 56), (3.1, 42), (4.5, 35), (10, 29)], start=(20, 28, -.042, -.062))               # closer, from below
 crash("E", 17, (2.4, (80, 60)), (.74, .40), [(0, 68), (3.1, 48), (4.5, 42), (10, 33)], world=(24, LIVING, 290, {}), stone=(7.5, MOON, 270), r=2050, name="Tide")      # a living world loses its life
@@ -371,9 +379,9 @@ def tidal(version, build_, id, k, w, fx, fy, air=False):
     JOBS["9", version] = take, None
 
 
-def giant_and(world=LIVING, id=27, giant=JUPITER, turn=-.10, flip=False, closest=48, temp=290, gtemp=260, ring=None):
+def giant_and(world=LIVING, id=27, giant=JUPITER, turn=-.10, flip=False, closest=48, temp=290, gtemp=260, ring=None, age=0):
     def build(name):
-        s = Scene(); g = s.add("Goliath", "GASGIANT", 395, (0, 0), (0, 0), gtemp, giant, id=7); p = s.add("Tide", "TERRESTRIAL", 70, (0, 0), (0, 0), temp, world, id=id); fall(s, g, p, closest, 150, 420, turn)
+        s = Scene(); g = s.add("Goliath", "GASGIANT", 395, (0, 0), (0, 0), gtemp, giant, id=7); p = s.add("Tide", "TERRESTRIAL", 70, (0, 0), (0, 0), temp, world, id=id, age=age * TURN); fall(s, g, p, closest, 150, 420, turn)
         if flip:
             for b in (g, p): b["x"] *= -1; b["xv"] *= -1
         if ring: s.ring(g, *ring, 220)
@@ -394,6 +402,7 @@ NINE = {"F": (giant_and(id=27), 27, [(0, .70), (3, .92), (8.3, .95), (10.5, .60)
         "H": (giant_and(id=22, flip=True), 22, [(0, .70), (3, .92), (8.3, .95), (10.5, .60), (12, .42)], [(0, 135), (2.5, 78), (5.5, 71), (7.6, 70), (9.2, 104), (10.6, 205), (12, 290)], [(0, .45), (4, .40), (12, .44)], [(0, .5), (8.5, .5), (10.5, .40), (12, .36)]),
         "I": (giant_and(id=38), 38, [(0, .5), (6, .5), (8.5, .45), (12, .15)], [(0, 220), (3, 160), (7.6, 138), (9.2, 160), (10.6, 215), (12, 260)], [(0, .56), (8, .58), (12, .60)], [(0, .5), (8, .48), (12, .46)]),
         "J": (giant_and(id=9, giant=NEPTUNE, turn=.42, gtemp=170), 9, [(0, .75), (3, .90), (8.3, .93), (10.5, .60), (12, .42)], [(0, 120), (2.5, 70), (5.5, 62), (7.6, 62), (9.2, 96), (10.6, 195), (12, 280)], [(0, .60), (4, .64), (12, .56)], [(0, .42), (8.5, .42), (10.5, .46), (12, .5)])}
+NINE["G2"] = (giant_and(id=17, age=.2), *NINE["G"][1:])
 for v, a in NINE.items(): tidal(v, *a, air=True)
 
 
@@ -489,6 +498,7 @@ def thrown(version, points, stand, seed=5, small=(1280, 720), pace=((0, 8), (2.6
 
 
 BIG = (960, 540)
+thrown("A2", [(300, 880), (400, 790), (610, 790), (-260, 55)], (3700, 3400), pace=((0, 8), (2.65, 8), (3.0, 112), (8, 140)))      # A, faster after the throw: it has two beats less
 thrown("B", [(1700, 430), (1600, 400), (1400, 400), (232, -40)], (3700, 3400), small=BIG)                       # from the right; larger words
 thrown("C", [(1500, 900), (1420, 830), (1220, 830), (240, 90)], (3500, 3200), small=BIG, spot=(200, 60))        # from the lower right
 thrown("D", [(300, 880), (400, 800), (570, 800), (-150, 40)], (2700, 2400), small=BIG, spot=(150, 100))        # closer
@@ -537,11 +547,13 @@ def ends():
         r = math.hypot(e["x"] - s["x"], e["y"] - s["y"]); a = .40 * 2 * math.pi; v = math.sqrt(G * s["mass"] / r); old = {c: e[c] for c in ("x", "y", "xv", "yv")}; e.update(x=s["x"] + r * math.cos(a), y=s["y"] + r * math.sin(a), xv=-v * math.sin(a), yv=v * math.cos(a))
         for c in old: m[c] += e[c] - old[c]
     edit("earth_people.json", "v_14D.json", night)
+    edit("v_14D.json", "v_14D2.json", lambda d, by: by["Earth"].update(age=8 / 12 * TURN))      # no clouds over the city lights
 
 
 ending("B", "v_14B.json", "Dune", (.71, .50, 35, 30))                # the world of the opening, full of lights
 ending("C", "earth_people.json", "Earth", (.78, .56, 22, 18))        # close, runs out of the picture
 ending("D", "v_14D.json", "Earth", (.69, .50, 28, 33))               # lit from the other side, the camera draws back
+ending("D2", "v_14D2.json", "Earth", (.69, .50, 28, 33))
 ending("E", "earth_people.json", "Earth", (.70, .50, 24, 40))        # drawing back until the end
 
 
@@ -571,14 +583,16 @@ forms15("E", dict(methane=(.70, .42, 44, 38), sulphur=(.71, .45, 44, 38), gold=(
 def dry_mirrored():
     """The world of 4E lit from the right."""
     s = Scene(); c = sun(s); s.orbit(c, "Tide", "TERRESTRIAL", 55, 1930, .47, 295, LIVING.replace("core=5500", "core=300").replace("isotopes=0.25 ", ""), id=27); s.save("v_4F", timestep=20)
+    s.bodies[1]["age"] = .4 * TURN; s.save("v_4F2", timestep=20)
 
 
 @job("4", "F")
-def dries_info(f):
+@job("4", "F2", file="v_4F2.json", panel=(2.0, (1228, 24)))
+def dries_info(f, file="v_4F.json", panel=(2.15, (1184, 24))):
     """4E with the info window at the place it has in 3F and 5C."""
     step = clock([(0, 300), (2, 3000), (6, 19000), (9.5, 28000), (11, 31000)])
-    with Panel("object_info", 2.15, (1184, 24)) as p:
-        f.scene(SC / "v_4F.json", 20, 0); info(p, "v_4F.json", 27, 20); p.cmd("SET life_rate 0")
+    with Panel("object_info", *panel) as p:
+        f.scene(SC / file, 20, 0); info(p, file, 27, 20); p.cmd("SET life_rate 0")
         for g in (f, p): until(g, 300)
         def frame(t, o):
             for g in (f, p): g.cmd(f"SET life_rate {ramp(t, 5.2, 6.6, 0, 6) if t < 9.3 else 0:.4f}")
@@ -602,6 +616,9 @@ for v, stands in (("F", ((.69, .50, 34, 29), (.76, .36, 27, 23), (.78, .60, 48, 
     where(v, "ice", "Hollow", HOLLOW, 27, stands[0], P6, 4000, 150, mass=40)
     where(v, "sea", "Brine", BRINE, 21, stands[1], P6, 2050, 292, a=.10)
     where(v, "giant", "Billow", BILLOW, 12, stands[2], P6, 2500, 260, a=-.10, mass=130, kind="GASGIANT")
+    if v == "H":      # the window of the newer game has two rows more
+        P6 = (1.8, (110, 285))
+        where("H2", "ice", "Hollow", HOLLOW, 27, stands[0], P6, 4000, 150, mass=40); where("H2", "sea", "Brine", BRINE, 21, stands[1], P6, 2050, 292, a=.10); where("H2", "giant", "Billow", BILLOW, 12, stands[2], P6, 2500, 260, a=-.10, mass=130, kind="GASGIANT")
 emphasis(6, ("ice", "sea", "giant"), ("Life", "Kind of life", "Life is"), 1, (770, 812, 1.72))
 
 
@@ -631,28 +648,21 @@ for c in ("6_ice", "6_sea", "6_giant", "15_methane", "15_sulphur", "15_gold"): S
 
 
 def typist(p):
-    """Sends letters to the window of this hidden game alone, one at a time (UI SET would type them all at once and press Enter)."""
-    import ctypes; from ctypes import wintypes; U = ctypes.windll.user32; found = []
-    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-    def see(h, _):
-        d = wintypes.DWORD(); U.GetWindowThreadProcessId(h, ctypes.byref(d)); b = ctypes.create_unicode_buffer(60); U.GetClassNameW(h, b, 60)
-        if d.value == p.process.pid and b.value == "GravitySimulatorTest": found.append(h)
-        return True
-    U.EnumWindows(see, 0)
+    """Types letters in this hidden game, one at a time (UI SET would type them all at once and press Enter)."""
     def letter(c):
-        for h in found: U.PostMessageW(h, 0x0102, ord(c), 0)      # WM_CHAR
-        p.flush()
+        up = c.isupper(); k = "SPACE" if c == " " else c.upper()
+        p.batch(["KEYDOWN LSHIFT"] * up + [f"KEYDOWN {k}", f"KEYUP {k}"] + ["KEYUP LSHIFT"] * up); p.flush()
     return letter
 
 
-def saved(version, title, target="Earth", load="earth_people.json", row="scenario_sol", stand=(.25, .40), widths=((0, 290), (.4, 200), (1.3, 50), (5.7, 41)), rate=4, dialog=(2.3, (960, 60)), menu=2.4):
+def saved(version, title, target="Earth", load="earth_people.json", row="scenario_sol", stand=(.25, .40), widths=((0, 290), (.4, 200), (1.3, 50), (5.7, 41)), rate=4, dialog=(2.3, (960, 60)), menu=2.4, top=480):
     """The first clip is that of 13A (menu, a scenario is chosen on the fourth beat); then the scene is saved: button (beat 4), title,
     Save (beat 6), and the mouse goes to the new row in the list."""
     def take(f):
-        with Panel("scenarios", menu, (1210, 480), (1000, 800)) as p:
+        with Panel("scenarios", menu, (1210, top), (1000, 800)) as p:
             for n, t in (("layers", "Giant and moon"), ("tides", "Too close"), ("opening", "Desert star")): p.load(SC / f"{n}.json"); p.flush(); p.cmd(f"SCENARIO SAVE {t}")
             p.scene(SC / "ringed.json", 4, gui=1); p.ui_click("scenario_button"); p.flush(); names = p.ui(); goal = p.place(row); own = p.place("scenario_Desert_star" if row == "scenario_sol" else "scenario_sol")
-            bottom = 480 + names["scenarios"]["height"] * menu; letter = typist(p); f.scene(SC / "ringed.json", 4); f.play(60, 1); click = 3.3; press, save = click + 2 / 3, click + 2; done = {}; s = {}
+            bottom = top + names["scenarios"]["height"] * menu; letter = typist(p); f.scene(SC / "ringed.json", 4); f.play(60, 1); click = 3.3; press, save = click + 2 / 3, click + 2; done = {}; s = {}
             f_k = f.width / 1920; spots = {"scenarios": lambda u: (1210, bottom - u["height"] * menu, menu), "save_scenario": lambda u: (*dialog[1], dialog[0])}
             def middle(name, inside, dx=0):
                 u = p.ui(); x, y, k = spots[inside](u[inside]); w, v = u[name], u[inside]; return x + (w["x"] - v["x"] + w["width"] / 2 + dx) * k, y + (w["y"] - v["y"] + w["height"] * .55) * k
@@ -694,6 +704,127 @@ saved("G", "City world", target="Dune", load="v_14B.json", row="scenario_Desert_
 saved("H", "Wide ring", target="Saturn", load="sol_alive.json", rate=10, widths=((0, 900), (.4, 620), (1.3, 230), (5.7, 185)), stand=(.24, .42))
 
 
+# ---------------------------------------------------------------- 16: gas clouds pull together into gas dwarfs, giants and a star (from here on: captures/film_15)
+
+GAS_MIX = "gas=75 water=10 rock=10 iron=5 h2=30 ch4=1 core=300"
+
+
+def gathering(version, seed, stand, n=190, mass=4.2, R=330, spin=.35, step=12, lumps=7, spot=(.62, .47), stretch=1.0, temp=90, mixes=(GAS_MIX,)):
+    """A field of clouds at rest except for a slow turn (spin: share of the speed of a circle), a little denser in some places, which are the
+    giants of later. The seed is one with which the star is born after about 4 s.
+    stand: (second, width) of the picture."""
+    file = f"v_16{version}.json"
+    def build():
+        s = Scene(); dice = random.Random(seed); total = n * mass; at = []
+        spots = [(0, 0, .25)] + [(R * (.35 + .6 * dice.random()), dice.random() * 2 * math.pi, .16) for _ in range(lumps)]
+        while len(at) < n:
+            if len(at) % 3: r, a = R * math.sqrt(dice.random()), dice.random() * 2 * math.pi; x, y = polar(r, a)
+            else: r, a, w = spots[dice.randrange(len(spots))]; x, y = polar(r, a); x += dice.gauss(0, w * R); y += dice.gauss(0, w * R)
+            if math.hypot(x, y) < R * 1.1 and all(math.hypot(x - q[0], y - q[1]) > 21 for q in at): at.append((x, y * stretch))
+        for i, (x, y) in enumerate(at):
+            r = max(20, math.hypot(x, y)); inside = total * min(1, (r / R) ** 2); v = spin * math.sqrt(G * inside / r); m = mass * dice.uniform(.8, 1.16)
+            s.add(f"Cloud {i + 1}", "ROCKY", m, (x, y), (-v * y / r + dice.gauss(0, .006), v * x / r + dice.gauss(0, .006)), temp, dice.choice(mixes), id=100 + i)
+        s.rest(); s.save(file[:-5], timestep=step, max_particles=6000)
+    BUILD.append(build)
+    def take(f):
+        pace = lambda k: 4 + (step - 4) * ease(k / 80)      # slow at first, while they are still cool and grey; the same steps in every take
+        def m():
+            f.scene(SC / file, 1, 0); f.step(5)
+            for k in range(600):
+                f.batch([f"SET timestep {pace(k):.5f}", "STEP 1"])
+                if k % 3 == 0 and any(o["type"] == "STAR" for o in f.objects()): return k
+            raise RuntimeError(f"no star, heaviest {max(o['mass'] for o in f.objects())}")
+        born = times(f, file, f"star {step}", m); f.scene(SC / file, 1, 0); f.step(5)
+        def frame(t, o):
+            if round(t * FPS) >= born: f.mark("star")
+            return (pace(round(t * FPS)), 1), f.at((0, 0), path(t, stand, log=True), *spot)
+        f.film("shot16", 9, frame)
+    JOBS["16", version] = take, None
+
+
+BLUE_MIX = "gas=60 water=28 rock=8 iron=4 h2=20 ch4=12 core=300"
+gathering("A", 19, [(0, 900), (4.3, 700), (6, 740), (9, 860)])
+gathering("B", 3, [(0, 300), (2.5, 420), (4.4, 660), (9, 820)], spot=(.62, .46))      # from close among the clouds outwards
+gathering("C", 16, [(0, 900), (4.3, 720), (6, 760), (9, 880)], spot=(.38, .46), mixes=(GAS_MIX, BLUE_MIX))      # on the left, the right half stays free for the header
+
+
+# ---------------------------------------------------------------- 17: a world of one's own, made with the list and the sliders of the Object Editor
+
+PARTS = ("rock", "iron", "water", "carbon", "gas", "gold", "gems", "isotopes", "methane", "sulphur")
+
+
+def making(version, made, id, stand, acts, zoom, right=1850, middle=.44, a=.46, temp=292, mass=55, age=0, r=2000, name="World", seconds=11):
+    """The editor is that of a second hidden game, where the mouse really drags its sliders; the world in the picture is given the same mix for every
+    picture. acts: ("drag", second, second, ingredient, to 0..1) or ("pick", second of the click on the list, second of the choice, kind).
+    zoom: (second, share of the way from the whole window to only its part "Made of", size compared with the game). No heat and no life rate: only the mix changes."""
+    file = f"v_17{version}.json"
+    def build(): s = Scene(); c = sun(s); s.orbit(c, name, "TERRESTRIAL", mass, r, a, temp, made, id=id, age=age * TURN); s.save(file[:-5], heat_enabled=0)
+    BUILD.append(build)
+    def take(f):
+        from PIL import Image
+        with Panel("object_editor", 1, (0, 0), (1000, 900)) as p:
+            f.scene(SC / file, 1, 0); info(p, file, id, 1); p.cmd("SET life_rate 0"); p.ui_click("edit_button"); p.flush()
+            for g in (f, p): g.play(10, 1)
+            def region(t, ui):
+                """Part of the small window that is shown, x, y, width, height, with its size and place in the picture."""
+                u = ui["object_editor"]; k = path(t, [(q[0], q[1]) for q in zoom]) if len(zoom) > 1 else zoom[0][1]; size = path(t, [(q[0], q[2]) for q in zoom], log=True) if len(zoom) > 1 else zoom[0][2]; k = clamp(k)
+                top = u["y"] + k * (ui["edit_made_of"]["y"] - 4 - u["y"]); h = u["y"] + u["height"] - 2 * k - top; w = u["width"]
+                return u["x"], top, w, h, size, right - w * size, max(20, 1080 * middle - h * size / 2)
+            def inside(part, at): u = p.ui()[f"edit_part_{part}"]; return u["x"] + at * u["width"], u["y"] + u["height"] / 2
+            def combo(): u = p.ui()["edit_made_of"]; return u["x"] + u["width"] - 12, u["y"] + u["height"] / 2
+            items = p.ui()["edit_made_of"]["items"]; s = {"done": set(), "held": None}
+            def value(part): return float(p.ui()[f"edit_part_{part}"]["value"]) / 100
+            way = [(0, inside("sulphur", .5)[0] + 10, inside("sulphur", 0)[1] + 60)]; n = 0
+            def frame(t, o):
+                nonlocal n
+                if n < len(acts) and (n == 0 or t > acts[n - 1][2] + .1):      # where the mouse goes next: known only now, because the sliders have moved
+                    kind, t0, t1, what = acts[n][:4]
+                    if n: way.append((max(way[-1][0] + .02, acts[n - 1][2] + .12), *way[-1][1:]))
+                    if kind == "drag": way.extend([(t0 - .1, *inside(what, value(what))), (t0 + .06, *inside(what, value(what))), (t1, *inside(what, acts[n][4]))])
+                    else: x, y = combo(); way.extend([(t0 - .1, x, y), (t0 + .12, x, y), (t1 - .1, x - 60, p.ui()["edit_made_of"]["y"] + 21 + 18 * (items.index(what) + .5)), (t1 + .05, x - 60, p.ui()["edit_made_of"]["y"] + 21 + 18 * (items.index(what) + .5))])
+                    n += 1
+                s["at"] = hand(t, way); p.move(*s["at"])
+                for i, q in enumerate(acts):
+                    for when, press in ((q[1], True), (q[1] + .05 if q[0] == "pick" else q[2] + .03, False)) + (((q[2], True), (q[2] + .05, False)) if q[0] == "pick" else ()):
+                        if t >= when and (i, when) not in s["done"]:
+                            s["done"].add((i, when)); (p.press if press else p.release)(); s["held"] = press; p.flush()
+                            if q[0] == "pick" and when > q[2]: p.ui_set("edit_made_of", q[3]); p.flush()      # in game 519c1e8 a click with the mouse on this list changes nothing (updateMadeOf puts the old kind back before the button is let go)
+                            if press: f.mark(f"press {sum(1 for d in s['done'])}")
+                f.down = bool(s["held"]); m = p.object(id)["made_of"]; mix = " ".join(f"{k}={v * 100:.4f}" for k, v in m.items() if v > 0)
+                if mix != s.get("mix"):      # a kind from the list brings its own air and core as well
+                    q = p.object(id); f.cmd(f"COMPOSE {id} {mix} " + " ".join(f"{g}={v}" for g, v in q["air"].items() if v > 0) + f" core={q['core']}"); s["mix"] = mix
+                return updates(1), lambda o: f.at(xy(o[id]), drift(t, seconds, *stand[2:]), *stand[:2])
+            def over(a, t):
+                if f.moved: p.batch(f.moved)
+                q = Path(p.folder.name) / "panel.bmp"; p.cmd(f"SHOT {q.as_posix()}"); ui = p.ui(); shot = read_bmp(q); x, y, w, h, size, X, Y = region(t, ui); f_k = f.width / 1920; a = a.copy()
+                low = max(y + h, s.get("low", 0) if ui_open(shot, ui) else 0); c = Image.fromarray(np.ascontiguousarray(shot)).resize((round(w * size * f_k), round((low - y) * size * f_k)), Image.Resampling.LANCZOS, box=(x, y, x + w, low)); c = np.asarray(c)
+                u, v = round(X * f_k), round(Y * f_k); c = c[:a.shape[0] - v]; a[v:v + c.shape[0], u:u + c.shape[1]] = c
+                f.mouse = (X + (s["at"][0] - x) * size) * f_k, (Y + (s["at"][1] - y) * size) * f_k; return a
+            def ui_open(shot, ui):
+                """The open list reaches below the window; the empty space of the small game is black there."""
+                u = ui["object_editor"]; b = int(u["y"] + u["height"]); col = shot[b + 1:b + 120, int(ui["edit_made_of"]["x"]) + 30].max(1); n = int((col > 100).sum()); s["low"] = b + 1 + n; return n > 2
+            f.film("shot17", seconds, frame, [id], over=over)
+    JOBS["17", version] = take, None
+
+
+DRY = "rock=78 iron=21 water=0.55 n2=78 co2=7 o2=15 core=5000"
+beat_ = lambda b: 1.0 + b * 2 / 3      # the shot begins at second 1 of the clip
+WATER_GOLD = [("drag", beat_(1), beat_(3.8), "water", .44), ("drag", beat_(4.8), beat_(7), "gold", .82), ("drag", beat_(7.8), beat_(9.2), "water", .33)]
+making("A", DRY, 22, (.29, .44, 36, 31), WATER_GOLD, [(0, 0, 1.88)], middle=.38)                       # the whole editor
+making("B", DRY, 22, (.29, .44, 36, 31), WATER_GOLD, [(0, 1, 3.6)])                                    # only its part "Made of", nearly twice as large
+making("C", DRY, 17, (.29, .44, 36, 31), [("pick", beat_(1), beat_(2), "Ruby world"), ("drag", beat_(3.2), beat_(5.8), "water", .42), ("drag", beat_(6.8), beat_(9.2), "gold", .92)], [(0, 1, 3.6)], middle=.36)      # first a kind from the list
+
+
+# ---------------------------------------------------------------- filmed again with clouds and gas clouds (captures/film_15): the user's choice, called C2, D2 ...
+
+saved("G2", "City world", target="Dune", load="v_14B.json", row="scenario_Desert_star", rate=1.5, widths=((0, 290), (.4, 200), (1.3, 60), (5.7, 48)), top=400, dialog=(2.3, (960, 24)))      # four scenarios in the menu
+AGAIN = {"1": "C", "2": "D", "3": "F", "4": "F", "5": "K", "6": "H", "7": "E", "8": "A", "9": "G", "10_hole": "E", "10_supernova": "E", "11": "A", "12": "A", "13": "G", "14": "D", "15": "H"}
+for (clip, v), job_ in list(JOBS.items()):
+    if AGAIN.get(clip, AGAIN.get(clip.split("_")[0])) == v and (v != "A" or clip in ("8", "11_orbit", "11_roche", "11_lagrange", "12")): JOBS[clip, v + "2"] = JOBS.get((clip, v + "2"), job_)
+for (clip, v), e in list(EMPHASIS.items()):
+    if v == "H": EMPHASIS[clip, "H2"] = e | dict(card=(770, 806, 1.86) if clip[0] == "6" else (880, 950, 2.5))
+
+
 # ----------------------------------------------------------------
 
 def build():
@@ -708,7 +839,7 @@ def build():
 def names(args):
     out = []
     for a in args:
-        m = re.fullmatch(r"(\d+)([ab]?)([A-K]?)", a); found = [k for k in JOBS if f"{k[0]}_{k[1]}" == a or m and k[0].split("_")[0] == m[1] and m[3] in ("", k[1]) and (not m[2] or k[0].endswith("hole" if m[2] == "a" else "supernova"))]
+        m = re.fullmatch(r"(\d+)([ab]?)((?:[A-Z]\d?)?)", a); found = [k for k in JOBS if f"{k[0]}_{k[1]}" == a or m and k[0].split("_")[0] == m[1] and m[3] in ("", k[1]) and (not m[2] or k[0].endswith("hole" if m[2] == "a" else "supernova"))]
         if not found: raise SystemExit(f"nothing called {a}")
         out += [k for k in found if k not in out]
     return out
@@ -727,6 +858,14 @@ if __name__ == "__main__":
         for k in names(args): run(k, quick)
     else:
         from concurrent.futures import ThreadPoolExecutor
+        import threading; free, ready = [n], threading.Condition()      # n games at most: a clip with an info window, menu or layer needs two
         def one(k):
+            need = min(n, 2 if k[0].split("_")[0] in ("3", "4", "5", "6", "11", "13", "15", "17") else 1)
+            with ready:
+                ready.wait_for(lambda: free[0] >= need); free[0] -= need
+            try: film_one(k)
+            finally:
+                with ready: free[0] += need; ready.notify_all()
+        def film_one(k):
             r = subprocess.run([sys.executable, __file__, "_".join(k)] + ["--quick"] * quick, capture_output=True, text=True, creationflags=NO_WINDOW); print("_".join(k), "ok" if r.returncode == 0 else "FAILED", *(r.stdout + r.stderr[-900:]).strip().split("\n")[-(4 if r.returncode == 0 else 14):], sep="\n   ", flush=True)
         with ThreadPoolExecutor(n) as pool: list(pool.map(one, names(args)))

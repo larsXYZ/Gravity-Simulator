@@ -4,10 +4,12 @@
 """
 import json, re, subprocess, sys
 import cv2, numpy as np, librosa
-from cut import OUT, FPS, BEAT, ZERO, at, frame_of, HEADERS, HEAD_GROUPS, JOINS, LAST_NOTE, END_BEAT, TITLE
+import cut
+from cut import OUT, FPS, BEAT, ZERO, at, frame_of, HEADERS, HEAD_GROUPS, JOINS, TITLE
 
 tag = sys.argv[sys.argv.index("--name") + 1] if "--name" in sys.argv else "preview" if "--preview" in sys.argv else "trailer_1.5"
 V = OUT / f"{tag}.mp4"; plan = json.loads((OUT / f"plan_{tag}.json").read_text()); segs = plan["segments"]
+cut.use_long(plan.get("long", False)); LAST_NOTE, END_BEAT = cut.LAST_NOTE, cut.END_BEAT
 SHEET = f"sheet_{tag}.png" if "--name" in sys.argv else "sheet.png"; bad = []
 
 
@@ -22,7 +24,7 @@ G = np.array([cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) for f in fr]).astype(np.int16)
 d = np.r_[0, [np.abs(G[i] - G[i - 1]).mean() for i in range(1, N)]]
 
 print("-- length and cuts")
-check(N == plan["frames"] and 88 <= N / FPS <= 96, f"length {N / FPS:.2f} s ({N} frames, plan {plan['frames']})")
+check(N == plan["frames"] and 88 <= N / FPS <= (106 if cut.LONG else 96), f"length {N / FPS:.2f} s ({N} frames, plan {plan['frames']})")
 off = [s["b0"] for s in segs[1:] if abs(s["f0"] / FPS - at(s["b0"])) > .5 / FPS + 1e-6 or s["b0"] != int(s["b0"])]
 check(not off, f"all {len(segs) - 1} cuts on beats" + (f", off: {off}" if off else ""))
 # the picture changes in the cut's own frame, and not one or two frames beside it

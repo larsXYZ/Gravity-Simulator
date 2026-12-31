@@ -58,3 +58,20 @@ which stays in one place when their pictures allow it. The emphasis (`EMPHASIS` 
 enlarged) is made in the edit only; `cut.py` takes the places of the rows from `rows` in the `.frames.json`, where the take writes them for every picture.
 In 13F-H the title is typed letter by letter in the second hidden game, by messages to its own window.
 9F-J (the framings of 9A-E) are filmed with `captures/film_air`, where the air of a torn world goes first: `TRAILER_GAME=.../captures/film_air`.
+
+## Filmed again with clouds and gas clouds, and two new shots (2026-12-31)
+
+    set TRAILER_GAME=<...>/trailer/trailer1.5/captures/film_15        (519c1e8; without it the older film_final is used)
+    python trailer/trailer1.5/versions.py -j 4 3F2 16 17              -j counts games: a clip with a window, menu or layer takes two
+    python trailer/trailer1.5/edit/cut.py --name NAME [--preview] --pick "1C2 2D2 3F2 4F2 5K2 6H2 7E2 8A2 9G2 10aE2 10bE2 11A2 12A2 13G2 14D2 15H2 16C 17B"
+    python trailer/trailer1.5/choices.py --again                      new_features.mp4 (16 and 17, A to C) and reshoot_overview.png (old and new takes)
+
+- `C2`, `D2` ... are the chosen versions filmed again; `C`, `D` ... are still there with their old takes. `trailer_1.5_new.mp4` is the cut above, `trailer_1.5_final.mp4` the one before.
+- Clouds go by the age of a world, one turn in 126,000 time units (`TURN` in `versions.py`): the age in the scenes of 3, 4, 9 and 14 puts them where they do not hide the story.
+- 3 to 6 and 13 have smaller or higher windows, because the info window has the rows Gravity and Clouds and the menu has four scenarios. 12A2 goes faster after the throw.
+- **16, gas clouds**: 190 clouds almost at rest, nothing else. The seed is one with which a star is born after about 4 s; its moment is measured, with the same steps as in the take.
+- **17, a world of one's own**: the mouse drags the sliders of the Object Editor in the second hidden game, and the world in the picture gets the same mix for every picture (`COMPOSE`).
+  In 519c1e8 a click with the mouse on the list "Made of" changes nothing, so 17C sets the kind by `UI SET` at the moment of the click: use 17C only when the game is mended.
+- **The longer cut**: with 16 or 17 in `--pick`, `use_long()` in `cut.py` changes the part after the supernova: 16 on beats 103-111 (star on beat 108), layers 111-120, 17 on 120-130, throw 130-136 (two beats
+  less), saving 136-144, end card from 144; 104.3 s. The song jumps from bar 16 to 12 as before and from 24 to 30 at beat 112. Without them the cut is as it was.
+- The first takes of 13 typed the title by messages to the window; games from b1697fd on ignore those, so it is typed with `KEYDOWN` now.

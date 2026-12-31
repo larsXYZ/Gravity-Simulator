@@ -236,5 +236,46 @@
  "v_5K.json hit 826b55c629f4 473d1bb63337": {
   "hit": 226,
   "sea": 47141
+ },
+ "v_10_hole_E.json torn 111de540c957 55a1b39aaf48": {
+  "BREAKUP": 585
+ },
+ "v_10_supernova_E.json death a731473a7ad6 55a1b39aaf48": {
+  "death": 3130
+ },
+ "v_3F.json ice 522febb97353 55a1b39aaf48": {
+  "half": 4700,
+  "shut": 9500
+ },
+ "opening.json hit ee6515b0179a 55a1b39aaf48": 1902,
+ "v_16A.json star ef7995dd29d8 55a1b39aaf48": 490,
+ "opening.json seed 2df47ba3 ee6515b0179a 55a1b39aaf48": 1,
+ "v_9G.json torn f1b6e52005b0 55a1b39aaf48": {
+  "SHEDDING": 591,
+  "BREAKUP": 727,
+  "boils": 527,
+  "glows": 570
+ },
+ "v_5K.json hit 826b55c629f4 55a1b39aaf48": {
+  "hit": 226,
+  "sea": 46446
+ },
+ "v_9G2.json torn 5dac8617b54f 55a1b39aaf48": {
+  "SHEDDING": 591,
+  "BREAKUP": 727,
+  "boils": 527,
+  "glows": 570
+ },
+ "v_3F2.json ice 9482aca76f6c 55a1b39aaf48": {
+  "half": 4700,
+  "shut": 9500
+ },
+ "v_16A.json star 304c04c6a9c6 55a1b39aaf48": 245,
+ "v_16B.json star 12 304c04c6a9c6 55a1b39aaf48": 264,
+ "v_16C.json star 12 6e4038fd9956 55a1b39aaf48": 243,
+ "v_16A.json star 12 418146507cbe 55a1b39aaf48": 258,
+ "v_5K2.json hit 826b55c629f4 55a1b39aaf48": {
+  "hit": 226,
+  "sea": 46446
  }
 }
