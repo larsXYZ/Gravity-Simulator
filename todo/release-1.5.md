@@ -104,5 +104,5 @@ Found by the viewport sketch, reproduced, not changed (ask the user):
 - [x] User: "fix both": Explode destroys bodies under 4 (tool only), hints of O and Rings corrected. On `v15/speedbuttons`, to be merged with the new speeds
 - [x] User: yes to all three (done on `v15/speedbuttons` 407d6d0, to be merged): Explode on 4 to 8 gives one piece of the same mass; the ship's shots leave bodies under 4 alive; the hints of O and Adv orbit are never seen (the Mass line takes their place)
 - [x] Edit panel: closed with its X it stays closed. The three small fixes and this are joined in `v15/planets` (737c6cd) and in `play_planets/`
-- [ ] The unit check `predictorAgreesAboutCollisions` fails now and then by one update ("7 on 15: after 140 updates, predicted 139"), older than the last fixes: find out why
+- [x] The unit check `predictorAgreesAboutCollisions` failed now and then: the test predicted for another size than the body got (its mix is rolled when it is placed). Test corrected, 0 of 200 seeds fail. In the game the preview has the same small gap with "Random"
 - [ ] Waits for the user: closing Object Info while the editor is open, the editor returns with the next object; should that end the editing too?
