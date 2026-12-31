@@ -87,3 +87,7 @@ One row, "Clouds", under "Air": "A few" (from 0.05), "Many" (from 0.4), "Hardly 
 2. Only a look for now, and decide about cooling together with global warming by civilizations?
 3. Should the clouds drift slowly, or stand still like the seas?
 4. A row "Clouds" in the info window, or only the picture?
+
+## Answers of the user (2026-12-31)
+Patches. "1. sure it can have a slight effect on climate, but dont go oberboard. In the report id like numbers on cloud impact on climate 2 yes 3 yes 4 can we also add surface gravity to the info gui?"
+So: clouds shade a world slightly (one factor, a mild world at most 2 to 3 K, table with numbers in the report), a row "Clouds", slow drift, and a row "Gravity" in g. Branch `v15/worldclouds`.
