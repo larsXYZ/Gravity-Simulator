@@ -74,6 +74,13 @@ Type transitions (user: "go through all object type transitions and evaluate if 
 - [x] Text of a white dwarf fits crushed worlds too: "A dense, hot ball of crushed matter that slowly cools." (user: "Yes of course, make the text fit..")
 
 Found by the viewport sketch, reproduced, not changed (ask the user):
-- [ ] Dragging with the right button over a panel moves the main picture (`runsim.cpp`)
-- [ ] Panels hidden with F1 still block clicks (maybe also the lost system throw above)
+- [x] Dragging with the right button over a panel moves the main picture (`runsim.cpp`)
+- [x] Panels hidden with F1 still block clicks (maybe also the lost system throw above); also the wheel. Both fixed in `v15/planets` (a42ccee)
 - [x] Clicking a kind in the list "Made of" of the Object Editor does nothing (found while filming; the tests set it without a click)
+
+## Joined on 2026-12-31 (a42ccee, in `play_planets/`)
+
+- Faster dust and trails (`v16/groundwork`) and the two panel flaws. Debug suite: all groups passed. `same_as.py` against f9d8ce9: all dumps the same, 18 of 19 scenes the same; in the last a faint glow at a black hole is 1 of 255 brighter or darker, which also happens between two runs of the old version.
+- 5,000 dust: drawing 1.4-1.7 -> 0.65 ms, updates with 100 to 1,000 bodies 6-9% faster.
+- 1,000 worlds of 1-3 pixels draw in 1.2 ms: a simpler drawing for tiny worlds is not worth it.
+- Not checked with a real mouse in a visible window.

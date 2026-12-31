@@ -17,3 +17,4 @@
 * New settings: Choose how fast life develops and how fast stars burn, and the size of the automatic boundary, which is now off by default
 * Quality of life: Hotkeys no longer miss quick presses, small masses can be set with decimals, and new objects start in cleaner orbits
 * Fixed: What is left of an exploded star is no longer flung away, nor are objects placed on top of each other
+* Faster drawing of dust and trails
