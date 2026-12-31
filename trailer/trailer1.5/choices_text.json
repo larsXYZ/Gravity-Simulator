@@ -121,5 +121,7 @@
  "16C": "The whole field on the left, header beside it",
  "17A": "The whole Object Editor: water up, gold up, water down",
  "17B": "Only the part \"Made of\", nearly twice as large: water up, gold up, water down",
- "17C": "\"Made of\": Ruby world from the list, then water, then gold"
+ "17C": "\"Made of\": Ruby world from the list, then water, then gold",
+ "17C2": "17C with the kind really chosen by the mouse",
+ "13G3": "13G2 with the mouse coming from below, no descriptions shown"
 }

@@ -655,7 +655,7 @@ def typist(p):
     return letter
 
 
-def saved(version, title, target="Earth", load="earth_people.json", row="scenario_sol", stand=(.25, .40), widths=((0, 290), (.4, 200), (1.3, 50), (5.7, 41)), rate=4, dialog=(2.3, (960, 60)), menu=2.4, top=480):
+def saved(version, title, target="Earth", load="earth_people.json", row="scenario_sol", stand=(.25, .40), widths=((0, 290), (.4, 200), (1.3, 50), (5.7, 41)), rate=4, dialog=(2.3, (960, 60)), menu=2.4, top=480, below=False):
     """The first clip is that of 13A (menu, a scenario is chosen on the fourth beat); then the scene is saved: button (beat 4), title,
     Save (beat 6), and the mouse goes to the new row in the list."""
     def take(f):
@@ -666,7 +666,9 @@ def saved(version, title, target="Earth", load="earth_people.json", row="scenari
             f_k = f.width / 1920; spots = {"scenarios": lambda u: (1210, bottom - u["height"] * menu, menu), "save_scenario": lambda u: (*dialog[1], dialog[0])}
             def middle(name, inside, dx=0):
                 u = p.ui(); x, y, k = spots[inside](u[inside]); w, v = u[name], u[inside]; return x + (w["x"] - v["x"] + w["width"] / 2 + dx) * k, y + (w["y"] - v["y"] + w["height"] * .55) * k
-            start = [(0, own[0] + 60, own[1] + 130), (1.4, own[0] - 60, own[1]), (1.9, own[0] - 70, own[1]), (2.9, goal[0] - 90, goal[1] + 4), (click + .12, goal[0] - 90, goal[1] + 4)]; way = list(start)
+            start = [(0, own[0] + 60, own[1] + 130), (1.4, own[0] - 60, own[1]), (1.9, own[0] - 70, own[1]), (2.9, goal[0] - 90, goal[1] + 4), (click + .12, goal[0] - 90, goal[1] + 4)]
+            if below: start[:-2] = [(0, goal[0] + 40, goal[1] + 250), (1.1, goal[0] + 20, goal[1] + 225)]      # from below, over one's own scenarios only
+            way = list(start)
             def over(a, t):
                 ui = p.ui(); m = f.hand
                 for w in ("scenarios", "save_scenario"):      # the mouse of the second game stands over the same widget
@@ -753,7 +755,7 @@ gathering("C", 16, [(0, 900), (4.3, 720), (6, 760), (9, 880)], spot=(.38, .46), 
 PARTS = ("rock", "iron", "water", "carbon", "gas", "gold", "gems", "isotopes", "methane", "sulphur")
 
 
-def making(version, made, id, stand, acts, zoom, right=1850, middle=.44, a=.46, temp=292, mass=55, age=0, r=2000, name="World", seconds=11):
+def making(version, made, id, stand, acts, zoom, right=1850, middle=.44, a=.46, temp=292, mass=55, age=0, r=2000, name="World", seconds=11, by_mouse=True):
     """The editor is that of a second hidden game, where the mouse really drags its sliders; the world in the picture is given the same mix for every
     picture. acts: ("drag", second, second, ingredient, to 0..1) or ("pick", second of the click on the list, second of the choice, kind).
     zoom: (second, share of the way from the whole window to only its part "Made of", size compared with the game). No heat and no life rate: only the mix changes."""
@@ -788,7 +790,7 @@ def making(version, made, id, stand, acts, zoom, right=1850, middle=.44, a=.46, 
                     for when, press in ((q[1], True), (q[1] + .05 if q[0] == "pick" else q[2] + .03, False)) + (((q[2], True), (q[2] + .05, False)) if q[0] == "pick" else ()):
                         if t >= when and (i, when) not in s["done"]:
                             s["done"].add((i, when)); (p.press if press else p.release)(); s["held"] = press; p.flush()
-                            if q[0] == "pick" and when > q[2]: p.ui_set("edit_made_of", q[3]); p.flush()      # in game 519c1e8 a click with the mouse on this list changes nothing (updateMadeOf puts the old kind back before the button is let go)
+                            if q[0] == "pick" and when > q[2] and not by_mouse: p.ui_set("edit_made_of", q[3]); p.flush()      # in game 519c1e8 a click with the mouse on this list changes nothing (updateMadeOf puts the old kind back before the button is let go)
                             if press: f.mark(f"press {sum(1 for d in s['done'])}")
                 f.down = bool(s["held"]); m = p.object(id)["made_of"]; mix = " ".join(f"{k}={v * 100:.4f}" for k, v in m.items() if v > 0)
                 if mix != s.get("mix"):      # a kind from the list brings its own air and core as well
@@ -812,12 +814,14 @@ beat_ = lambda b: 1.0 + b * 2 / 3      # the shot begins at second 1 of the clip
 WATER_GOLD = [("drag", beat_(1), beat_(3.8), "water", .44), ("drag", beat_(4.8), beat_(7), "gold", .82), ("drag", beat_(7.8), beat_(9.2), "water", .33)]
 making("A", DRY, 22, (.29, .44, 36, 31), WATER_GOLD, [(0, 0, 1.88)], middle=.38)                       # the whole editor
 making("B", DRY, 22, (.29, .44, 36, 31), WATER_GOLD, [(0, 1, 3.6)])                                    # only its part "Made of", nearly twice as large
-making("C", DRY, 17, (.29, .44, 36, 31), [("pick", beat_(1), beat_(2), "Ruby world"), ("drag", beat_(3.2), beat_(5.8), "water", .42), ("drag", beat_(6.8), beat_(9.2), "gold", .92)], [(0, 1, 3.6)], middle=.36)      # first a kind from the list
+making("C", DRY, 17, (.29, .44, 36, 31), [("pick", beat_(1), beat_(2), "Ruby world"), ("drag", beat_(3.2), beat_(5.8), "water", .42), ("drag", beat_(6.8), beat_(9.2), "gold", .92)], [(0, 1, 3.6)], middle=.36, by_mouse=False)      # first a kind from the list
+making("C2", DRY, 17, (.29, .44, 36, 31), [("pick", beat_(1), beat_(2), "Ruby world"), ("drag", beat_(3.2), beat_(5.8), "water", .42), ("drag", beat_(6.8), beat_(9.2), "gold", .92)], [(0, 1, 3.4)], middle=.34)      # the same, chosen with the mouse (captures/film_15b, where the list keeps a click)
 
 
 # ---------------------------------------------------------------- filmed again with clouds and gas clouds (captures/film_15): the user's choice, called C2, D2 ...
 
 saved("G2", "City world", target="Dune", load="v_14B.json", row="scenario_Desert_star", rate=1.5, widths=((0, 290), (.4, 200), (1.3, 60), (5.7, 48)), top=400, dialog=(2.3, (960, 24)))      # four scenarios in the menu
+saved("G3", "City world", target="Dune", load="v_14B.json", row="scenario_Desert_star", rate=1.5, widths=((0, 290), (.4, 200), (1.3, 60), (5.7, 48)), top=400, dialog=(2.3, (960, 24)), below=True)      # the mouse does not cross the scenarios of the game, whose descriptions would show
 AGAIN = {"1": "C", "2": "D", "3": "F", "4": "F", "5": "K", "6": "H", "7": "E", "8": "A", "9": "G", "10_hole": "E", "10_supernova": "E", "11": "A", "12": "A", "13": "G", "14": "D", "15": "H"}
 for (clip, v), job_ in list(JOBS.items()):
     if AGAIN.get(clip, AGAIN.get(clip.split("_")[0])) == v and (v != "A" or clip in ("8", "11_orbit", "11_roche", "11_lagrange", "12")): JOBS[clip, v + "2"] = JOBS.get((clip, v + "2"), job_)
