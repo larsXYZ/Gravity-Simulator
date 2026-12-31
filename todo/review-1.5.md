@@ -43,3 +43,5 @@ Later (1.6):
 Slower, not noticeable at 60 pictures a second: a planet filling the screen 2.6 -> 3.1 ms, 1000 giants without a star on one thread +10 to 18%, a generated system 0.103 -> 0.118 ms. Memory does not grow (408 -> 413 MB in 10 minutes at timestep 75).
 
 Fixes: branch `v15/fix-interface` (worktree planets: 2, 3, 5, 6, 8, 9, 13, 11, 1, 7 of the first list) and `v15/fix-saves` (worktree cloudfeed: 4, 12 of the first list; 1, 5, 8, 9 of the second).
+
+`v15/fix-saves` done and reviewed: all six were real, each with a test (`tests/test_saving.py`); at whole timesteps 24 long runs are the same to the byte. Loading while the ship is landed frees it just above the ground. Left: shots of the ship and warmth of dust at timesteps below 1.
