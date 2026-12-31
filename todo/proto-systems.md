@@ -16,3 +16,5 @@ Draft
 - The start states are built from outside; the game changes only after that choice.
 
 User: "during the simulation i want a report, and at the end i also want a report (brief) with graphs and images". Stage 1: about 100 recipes on 16 systems, report. Stage 2: refine, new seeds, pictures of the best three beside today's, report.
+
+User (2026-12-31, during stage 1): "can you add a score for producing life (the optimization task), higher live stage the better". Third part of the score, about equal weight: the highest life level reached in the system.
