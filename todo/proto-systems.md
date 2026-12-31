@@ -28,3 +28,5 @@ Graphs, scripts and raw results: `trailer/trailer1.5/captures/protosearch/` (not
 - Stars that grow above about 1,100 die within 5 minutes, at 15 minutes nearly all are dead: gas that falls in adds mass but no fuel (read in the code). Question for the user: should it add fuel?
 - Life: 15 minutes is not better than 5. Score "highest so far" instead of "now".
 - Stage 2, suggested: stricter limit on heavy bodies at the start, mass also below today's (0.7 to 1.1), then pictures of the best three.
+
+User (2026-12-31) on "should gas that falls into a star count as new fuel?": "yes and give me a playable version to test asap". Being built in `v15/planets`; stage 2 of the search follows with that game.
