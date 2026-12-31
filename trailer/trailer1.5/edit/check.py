@@ -24,7 +24,7 @@ G = np.array([cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) for f in fr]).astype(np.int16)
 d = np.r_[0, [np.abs(G[i] - G[i - 1]).mean() for i in range(1, N)]]
 
 print("-- length and cuts")
-check(N == plan["frames"] and 88 <= N / FPS <= (106 if cut.LONG else 96), f"length {N / FPS:.2f} s ({N} frames, plan {plan['frames']})")
+check(N == plan["frames"] and 88 <= N / FPS <= (112 if cut.LONG == 2 else 106 if cut.LONG else 96), f"length {N / FPS:.2f} s ({N} frames, plan {plan['frames']})")
 off = [s["b0"] for s in segs[1:] if abs(s["f0"] / FPS - at(s["b0"])) > .5 / FPS + 1e-6 or s["b0"] != int(s["b0"])]
 check(not off, f"all {len(segs) - 1} cuts on beats" + (f", off: {off}" if off else ""))
 # the picture changes in the cut's own frame, and not one or two frames beside it

@@ -155,3 +155,6 @@ After clouds on worlds, gas clouds and the fixes are joined and tested: film the
 
 Filmed again (2026-12-31, game 519c1e8, `captures/film_15`): `captures/trailer/trailer_1.5_new.mp4`, 104.3 s, `preview_new.mp4`; takes with the suffix 2 (1C2 ...). New: 16C "Gas clouds now grow into giants and stars" after the supernova, 17B "You can now make your own worlds" after the layers; the throw is two beats shorter. Better 17C (list, then sliders) once the click on the list works. Only the header over 7E fails the check (accepted by the user).
 Newest: `trailer_1.5_new2.mp4` with 17C2 (list, then sliders) and 13G3. Waits for the user: `trailer_1.5_final.mp4` (approved, 93.6 s, without clouds) or this one.
+
+User (2026-12-31): "the shots where objects are torn apart, like by the black hole and the tidal effect shot, could we make them a bit longer … 50% longer perhaps".
+-> `trailer_1.5_new3.mp4`, 109.6 s, `preview_new3.mp4`: tidal shot 8 -> 12 s (filmed again as 9G3), black hole 2 -> 3.3 s (more of 10aE2). The first jump in the song goes back to bar 10 instead of 12; the supernova is on the same strong beat. Waits for the user, who has not listened to the new join at 0:42.7 yet.

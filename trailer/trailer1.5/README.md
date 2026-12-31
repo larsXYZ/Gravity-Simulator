@@ -75,4 +75,7 @@ In 13F-H the title is typed letter by letter in the second hidden game, by messa
   17C2 and 13G3 (the mouse does not cross the scenarios of the game, so no descriptions show) are filmed with `captures/film_15b` (f9d8ce9), where the list works; nothing else differs from film_15.
 - **The longer cut**: with 16 or 17 in `--pick`, `use_long()` in `cut.py` changes the part after the supernova: 16 on beats 103-111 (star on beat 108), layers 111-120, 17 on 120-130, throw 130-136 (two beats
   less), saving 136-144, end card from 144; 104.3 s. The song jumps from bar 16 to 12 as before and from 24 to 30 at beat 112. Without them the cut is as it was.
+- **More time for what is torn apart** (`trailer_1.5_new3.mp4`): the same picks with `9G3` instead of `9G2`; `9G3` in `--pick` switches this on (`use_long(2)`). 9G3 is the scene and framing of 9G2 filmed with
+  smaller timesteps from the first streams on (`slow` in `versions.py`, `captures/film_15b`): 18 beats instead of 12, breakup on beat 96. The black hole has 5 beats instead of 3: the same take 10aE2 from the moment the
+  star is torn open. All later shots are 8 beats later, 109.6 s. The song goes back from bar 16 to 10 instead of 12, so the supernova (beat 108) and all after it have the same music as before.
 - The first takes of 13 typed the title by messages to the window; games from b1697fd on ignore those, so it is typed with `KEYDOWN` now.

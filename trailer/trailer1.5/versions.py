@@ -354,16 +354,19 @@ spread("E", (.58, .44), (.51, .44), [(0, 50), (1, 58), (3.2, 100), (5.5, 134), (
 
 # ---------------------------------------------------------------- 9, 10: destruction
 
-def tidal(version, build_, id, k, w, fx, fy, air=False):
+def tidal(version, build_, id, k, w, fx, fy, air=False, slow=None):
     """k: share of the way from the giant to the world at which the camera looks; the rest as in take9.
-    air: slowest while the rim of air thins (from the first streams to about halfway to the breakup)."""
+    air: slowest while the rim of air thins (from the first streams to about halfway to the breakup).
+    slow: [(second of the take without it, second of this one)]: smaller timesteps in parts of the take; the camera goes with what happens."""
+    late = lambda points: [(round(float(np.interp(t, *zip(*slow))), 3), v) for t, v in points] if slow else points
+    k, w, fx, fy = map(late, (k, w, fx, fy))
     file = f"v_9{version}.json"; BUILD.append(lambda: build_(file[:-5]))
     def take(f):
         def m(): return events(f, file, 1, ("SHEDDING", "BREAKUP")) | measured(f, file, 1, id, {"boils": lambda o: o["temp"] > 373, "glows": lambda o: o["temp"] > 800})
         T = times(f, file, "torn", m); a, b, sea = T["SHEDDING"], T["BREAKUP"], T["boils"]; f.scene(SC / file, 1); ghost = {}
         c = [(0, sea - 75), (2, sea - 20), (3.4, sea - 2), (4.2, sea + 12), (5.3, T["glows"]), (6, max(a + 20, T["glows"] + 15)), (7.8, b), (9.2, b + 50), (10.5, b + 130), (12, b + 250)]
         if air: c = [(0, sea - 75), (2, sea - 15), (3, sea), (3.7, sea + 14), (4.5, T["glows"]), (4.95, a + 2), (6.8, a + .45 * (b - a)), (7.8, b)] + c[-4:][1:]
-        step = clock(c); until(f, c[0][1])
+        step = clock(late(c)); until(f, c[0][1])
         def frame(t, o):
             dt = step(t); g = o[7]
             if o[id] and o[id]["mass"] > 40: ghost.update(p=[o[id][c] - g[c] for c in "xy"], v=[o[id][c + "v"] - g[c + "v"] for c in "xy"])
@@ -375,7 +378,7 @@ def tidal(version, build_, id, k, w, fx, fy, air=False):
                 p = [o[id][c] - o[7][c] for c in "xy"] if o[id] and o[id]["mass"] > 40 else ghost["p"]; s = path(t, k)
                 return f.at((o[7]["x"] + s * p[0], o[7]["y"] + s * p[1]), path(t, w, log=True), path(t, fx), path(t, fy))
             return updates(dt), camera
-        f.film("shot09", 12, frame, [7, id])
+        f.film("shot09", slow[-1][1] if slow else 12, frame, [7, id])
     JOBS["9", version] = take, None
 
 
@@ -404,6 +407,8 @@ NINE = {"F": (giant_and(id=27), 27, [(0, .70), (3, .92), (8.3, .95), (10.5, .60)
         "J": (giant_and(id=9, giant=NEPTUNE, turn=.42, gtemp=170), 9, [(0, .75), (3, .90), (8.3, .93), (10.5, .60), (12, .42)], [(0, 120), (2.5, 70), (5.5, 62), (7.6, 62), (9.2, 96), (10.6, 195), (12, 280)], [(0, .60), (4, .64), (12, .56)], [(0, .42), (8.5, .42), (10.5, .46), (12, .5)])}
 NINE["G2"] = (giant_and(id=17, age=.2), *NINE["G"][1:])
 for v, a in NINE.items(): tidal(v, *a, air=True)
+# G3: G2 with half as much time again: from the first streams to the breakup 5.5 s instead of 2.85, then 4 s instead of 2.7 for the arc
+tidal("G3", *NINE["G2"], air=True, slow=[(0, 0), (4.95, 4.95), (6.8, 8.2), (7.8, 10.47), (10.47, 14.47), (12, 16.5)])
 
 
 def eaten(version, w, fx, fy, star=(900, 3000), closest=80, turn=-.1, flip=False, after=((3, 90), (6, 340), (8, 368)), far=620):

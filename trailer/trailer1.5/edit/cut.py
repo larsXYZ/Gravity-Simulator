@@ -32,7 +32,7 @@ frame_of = lambda beat: 0 if beat == 0 else round(at(beat) * FPS)
 MUSIC, SEAM, XFADE = [(0, 16), (12, 28), (38, None)], .07, .03
 JOINS = [64, 128]              # film beats at which the song jumps
 LAST_NOTE = 128 + 8            # song bar 40 = film beat 136
-LONG = False                   # with the gas clouds (16) and a world of one's own (17): use_long()
+LONG = False                   # with the gas clouds (16) and a world of one's own (17): use_long(); 2: also more time for what is torn apart (9G3): use_long(2)
 END_BEAT, END_MAX = 128, 8.2   # end card: from this beat, at most this long (the ring has died away by then)
 
 
@@ -169,20 +169,20 @@ def plan(picks=None):
     for i, c in enumerate(clips("15", "15_methane", "15_sulphur", "15_gold")): real(68 + 2 * i, 70 + 2 * i, c, 1.2, 15)
     # 8: colonies; the ship lands on bar 20
     c, = clips("8", "8"); on_beat(74, 84, c, T[c].moment("colony", 6.97), 6, 8)
-    # 9: torn apart, on bar 23
-    c, = clips("9", "9"); on_beat(84, 96, c, T[c].moment("torn", 7.77, "breakup"), 8, 9)
-    # 10: star at the black hole, then the supernova: the burst on bar 25
-    c, = clips("10a", "10_hole"); real(96, 99, c, 3.8, 10)
-    c, = clips("10b", "10_supernova"); on_beat(99, 103, c, T[c].moment("death", 2.98, "flash", "supernova", "burst"), 1, 10, flash=1)
-    n = 103
-    if LONG:      # 16: gas clouds become a star, on bar 27
-        c, = clips("16", "16"); on_beat(103, 111, c, T[c].moment("star", 6.0), 5, 16); n = 111
+    # 9: torn apart, on bar 23 (LONG 2: 24)
+    n = 102 if LONG == 2 else 96
+    c, = clips("9", "9"); on_beat(84, n, c, T[c].moment("torn", 7.77, "breakup"), 12 if LONG == 2 else 8, 9)
+    # 10: star at the black hole (LONG 2: from the moment it is torn open), then the supernova: the burst on bar 25 (27)
+    c, = clips("10a", "10_hole"); m = 5 if LONG == 2 else 3; real(n, n + m, c, 2.08 if LONG == 2 else 3.8, 10); n += m
+    c, = clips("10b", "10_supernova"); on_beat(n, n + 4, c, T[c].moment("death", 2.98, "flash", "supernova", "burst"), 1, 10, flash=1); n += 4
+    if LONG:      # 16: gas clouds become a star, on bar 27 (29)
+        c, = clips("16", "16"); on_beat(n, n + 8, c, T[c].moment("star", 6.0), 5, 16); n += 8
     # 11: one system, one layer after the other, without a jump in the motion
     for i, c in enumerate(clips("11", "11_orbit", "11_roche", "11_lagrange")): real(n + 3 * i, n + 3 + 3 * i, c, 1.0 + 3 * i * BEAT, 11)
     if LONG:      # 17: a world of one's own
-        c, = clips("17", "17"); real(120, 130, c, 1.0, 17, mouse=True)
+        c, = clips("17", "17"); real(n + 9, n + 19, c, 1.0, 17, mouse=True)
     # 12: the throw: let go on the fourth beat
-    c, = clips("12", "12"); on_beat(*((130, 136) if LONG else (112, 120)), c, T[c].moment("thrown", 2.65), 3, 12, mouse=True)
+    c, = clips("12", "12"); on_beat(*((n + 19, n + 25) if LONG else (112, 120)), c, T[c].moment("thrown", 2.65), 3, 12, mouse=True)
     # 13: the menu click on the fourth beat
     c, = clips("13", "13"); on_beat(END_BEAT - 8, END_BEAT, c, T[c].moment("click", 3.3), 3, 13, mouse=True)
     # 14: end card
@@ -224,11 +224,15 @@ def use_long(on=True):
     """The trailer with the two shots of the new features, the same up to the supernova and 20 beats more; the throw is two beats shorter. The song jumps from its bar 24 to 30 (its chords repeat every 2 bars)."""
     global LONG, MUSIC, LAST_NOTE, END_BEAT
     if on == LONG: return
-    assert on; LONG = True; MUSIC = [(0, 16), (12, 24), (30, None)]; JOINS[:] = [64, 112]; END_BEAT = 144; LAST_NOTE = 152
+    assert on and not LONG; LONG = on; MUSIC = [(0, 16), (12, 24), (30, None)]; JOINS[:] = [64, 112]; END_BEAT = 144; LAST_NOTE = 152
     HEADERS[:] = [h for h in HEADERS if h[0] < 103] + [(103, 111, [big("Gas clouds now grow"), big("into giants and stars")], "bl tl br tr")] \
         + [(h[0] + 8, h[1] + 8, *h[2:]) for h in HEADERS if 103 <= h[0] < 112] + [(120, 130, you("make your own worlds"), "bl br br* tl tr"), (130, 136, *HEADERS[-2][2:]), (139, 144, *HEADERS[-1][2:])]
     HEAD_GROUPS[-3:] = [(103,), (111, 114, 117), (120,), (130,), (139,)]
     del FOLLOWS[106], FOLLOWS[109]; FOLLOWS.update({114: 111, 117: 114})
+    if on == 2:      # 9 takes 18 beats instead of 12, the black hole 5 instead of 3. The song goes back two bars more at its first jump, so all from the supernova on has the same music as before
+        MUSIC[1] = (10, 24); JOINS[1] += 8; END_BEAT += 8; LAST_NOTE += 8; later = lambda b: b + 8 if b > 84 else b
+        HEADERS[:] = [(later(h[0]), h[1] + 6 if h[0] == 84 else later(h[1]), *h[2:]) for h in HEADERS]; HEAD_GROUPS[:] = [tuple(map(later, g)) for g in HEAD_GROUPS]
+        moved = {later(a): later(b) for a, b in FOLLOWS.items()}; FOLLOWS.clear(); FOLLOWS.update(moved)
 PAD, EDGE_X, EDGE_Y = 24, 120, 70
 
 
@@ -442,7 +446,7 @@ def music(end):
 
 def main(PRE, picks=None, name=None):
     t0 = time.time(); OUT.mkdir(parents=True, exist_ok=True); tag = name or ("preview" if PRE else "trailer_1.5")
-    if picks and {"16", "17"} & set(picks): use_long()
+    if picks and {"16", "17"} & set(picks): use_long(2 if picks.get("9") == "G3" else True)
     segs, notes, total = plan(picks)
     parts = OUT / f"_parts_{tag}"; parts.mkdir(exist_ok=True)
     with Pool(10 if PRE else 4) as pool:
