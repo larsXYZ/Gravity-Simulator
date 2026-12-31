@@ -97,3 +97,7 @@ Found by the viewport sketch, reproduced, not changed (ask the user):
 - [x] User: "Its a bit difficult to hit small objects with the info tool": within 12 pixels of the centre, chosen at the press. In `v15/planets` and `play_planets/`; interface and unit tests passed
 - [ ] Waits for the user: the same for Remove, Explode, New object in orbit, Adv orbit and Rings. Remove also goes on removing whatever moves under the held button
 - [x] User: "Should the gas clouds become "gas and particle cloud"? I see in the info view that a gas cloud contained rock?" Agreed ("Like it"): "Gas cloud" from half gas on, else "Dust cloud"
+- [x] User: "sure apply it to them as well": O, A and Q within 12 pixels, Remove and Explode within 6; Remove takes one object per click; Adv orbit picks one, Ctrl-click only places. O and Q pick at the press; a click beside a body without dragging does nothing
+- [x] Five speed buttons, 20% smaller. All joined in `v15/planets` (f362066)
+- [ ] Trailer: shots with the panels in view still show the old slider; film them again when the game is finished
+- [ ] Ideas found, not asked yet: Explode on a body under mass 4 makes dust but leaves the body; O's hint says "click parent, then click orbit" but it is press, drag, release; a cloud rich in gold, gems or carbon is called "Gold asteroid" and so on
