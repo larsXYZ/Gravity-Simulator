@@ -76,4 +76,4 @@ Type transitions (user: "go through all object type transitions and evaluate if 
 Found by the viewport sketch, reproduced, not changed (ask the user):
 - [ ] Dragging with the right button over a panel moves the main picture (`runsim.cpp`)
 - [ ] Panels hidden with F1 still block clicks (maybe also the lost system throw above)
-- [ ] Clicking a kind in the list "Made of" of the Object Editor does nothing (found while filming; the tests set it without a click)
+- [x] Clicking a kind in the list "Made of" of the Object Editor does nothing (found while filming; the tests set it without a click)
