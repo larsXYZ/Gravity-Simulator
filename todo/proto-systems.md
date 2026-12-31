@@ -59,3 +59,5 @@ each i: rock = i % EVERY == 0; m = min(4.9, uniform(.6, 1.4) * cloud * (rock ? 1
 B: MASS 1.03, centre 42-50%, EVERY 4, WILD 0.5. A: 1.10, 33-50%, 3, 0.35. C: 1.10, 29-37%, 4, 0.5.
 Only correcting the speeds scores 0.64. No recipe gives giants or second stars. In circles up to 150 no star forms any more (200: half). All stars die within 30 minutes from radius 450 on.
 Waits for the user: A, B or C; is it fine that small circles do not become stars?
+
+User (2026-12-31): "Lets try N", taken as B. Being built into `Space::randomPlanets` in `v15/planets`.

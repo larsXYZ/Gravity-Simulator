@@ -24,7 +24,7 @@ Stopped 2026-12-31: go on with continue-here.md
 [BUILT]       clouds        Clouds on worlds with air, slight effect on climate, row Gravity -> clouds.md
 [BUILT]       one-type      One rule for what an object is, gas clouds -> one-type-system.md, type-transitions.md
 [BUILT]       cloud-feeding Trial: gas clouds become part of close objects; merged into v15/planets, speed waits for the user -> cloud-feeding.md
-[IN_PROGRESS] proto-systems Search for a better start: more mass in orbit instead of in the star -> proto-systems.md
+[IN_PROGRESS] proto-systems Recipe B (found by a search) goes into the tool -> proto-systems.md
 [BUILT]       speed-buttons Pause, slow, play, fast, fastest instead of the timestep slider; branch v15/speedbuttons -> speed-buttons.md
 [BUILT]       info-click    Small objects are easier to hit with the Info tool (12 pixels), in v15/planets and play_planets
 [IN_PROGRESS] trailer-1.5   Cut new3 with longer torn-apart shots waits for the user -> trailer-1.5.md
