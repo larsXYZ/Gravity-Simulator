@@ -72,3 +72,7 @@ Type transitions (user: "go through all object type transitions and evaluate if 
 - [x] People shaped by surface gravity: flat, wide, small, armored more likely when strong; tall, big, feathered, soft when weak (user, 2026-12-31: "Sure"). Pressure and phase diagrams stay as they are: boiling already follows the air pressure
 - [ ] Report of a player: "found a bug with Nova, sometimes (though mainly when in orbit), a projectile can get stuck in the center, causing the center stellar object to get flung out at a high speed". The user has seen it too: "If i add an object on top of another". Looked into on `v15/nova`
 - [x] Text of a white dwarf fits crushed worlds too: "A dense, hot ball of crushed matter that slowly cools." (user: "Yes of course, make the text fit..")
+
+Found by the viewport sketch, reproduced, not changed (ask the user):
+- [ ] Dragging with the right button over a panel moves the main picture (`runsim.cpp`)
+- [ ] Panels hidden with F1 still block clicks (maybe also the lost system throw above)

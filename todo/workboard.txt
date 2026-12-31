@@ -29,7 +29,7 @@ Order: planet-port -> clean-up -> trailer -> release.
 === v1.6 (user, 2026-12-29: improved "civ tech") ================================
 [PLANNED]     civ-tech      From single cells to interplanetary weapons: tech, government, population, living standard -> civ-tech-tree.md
 [PLANNED]     civ-battles   Civilizations fight each other: missiles, nukes, death ray -> civ-battles.md
-[REQUESTED]   viewports     Small windows that keep an object in sight while you look around -> viewports.md
+[DESIGN]      viewports     Small windows that keep an object in sight while you look around -> viewports.md
 [PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped -> heat-effects.md
 
 === BACKLOG =====================================================================
