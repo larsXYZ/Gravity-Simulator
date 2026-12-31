@@ -102,4 +102,4 @@ Found by the viewport sketch, reproduced, not changed (ask the user):
 - [ ] Trailer: shots with the panels in view still show the old slider; film them again when the game is finished
 - [ ] Ideas found, not asked yet: Explode on a body under mass 4 makes dust but leaves the body; O's hint says "click parent, then click orbit" but it is press, drag, release; a cloud rich in gold, gems or carbon is called "Gold asteroid" and so on
 - [x] User: "fix both": Explode destroys bodies under 4 (tool only), hints of O and Rings corrected. On `v15/speedbuttons`, to be merged with the new speeds
-- [ ] User: yes to all three (in work on `v15/speedbuttons`): Explode on 4 to 8 gives one piece of the same mass; the ship's shots leave bodies under 4 alive; the hints of O and Adv orbit are never seen (the Mass line takes their place)
+- [x] User: yes to all three (done on `v15/speedbuttons` 407d6d0, to be merged): Explode on 4 to 8 gives one piece of the same mass; the ship's shots leave bodies under 4 alive; the hints of O and Adv orbit are never seen (the Mass line takes their place)
