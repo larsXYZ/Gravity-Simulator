@@ -61,3 +61,6 @@ Only correcting the speeds scores 0.64. No recipe gives giants or second stars. 
 Waits for the user: A, B or C; is it fine that small circles do not become stars?
 
 User (2026-12-31): "Lets try N", taken as B. Being built into `Space::randomPlanets` in `v15/planets`.
+
+Built (in `v15/planets` and `play_planets/`). 16 systems made with the tool: 95% kept, 15% in orbit, a star in all from radius 300 on, 3.0 worlds (search 3.75). At radius 1200 7.8 +- 0.6 worlds against 10.0 +- 0.6 for the same recipe loaded from files: being looked into.
+Idea, not asked yet: the label says "Planets: 331"; "Objects" would be truer.
