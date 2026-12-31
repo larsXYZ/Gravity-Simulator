@@ -18,3 +18,17 @@ Ask the user:
 10. Loading with F7 changes the player's own options for good with the next change of an option
 14. With F1 active, Escape twice quits without the question being seen
 Details of each (file:line, fix) are in the brief of the fixing agents.
+
+## Simulation (9 findings; no crash in Release, no data race, all but no. 6 in 1.4 too)
+To be fixed, plays the same:
+1. Saving while paused brings removed and exploded objects back (F5, scenarios): `space_persistence.cpp:122` skip `isMarkedForRemoval()`; also `saveScenario` count and `select`
+5. Timesteps with a fraction: heat, timers, ship and missiles count in whole numbers (`space.cpp:436`, `celestial_body.cpp:341, 405, 364`, `Life.cpp:150`, `space.cpp:911`, `SpaceShip::move`)
+8. `space_planets.cpp:335` range with swapped ends for a small dense body
+9. F7 keeps landing, tug and grapple of the ship on the id of another scene
+Ask the user (changes how it plays):
+2. Two swollen stars close together heat each other without limit, to millions of K (`space.cpp:351`). Simplest: stars take no heat from stars
+3. White dwarfs and neutron stars near a star warm up instead of cooling: absorbed heat is not divided by `REMNANT_COOLING_SLOWDOWN` (`celestial_body.cpp:364`)
+Later (1.6):
+4. A save soon after an explosion forgets which pieces ignore each other
+6. A stretched body that no longer sheds lets dust pass (`space.cpp:504`)
+7. Colliding bodies miss part of the pull in their last half step
