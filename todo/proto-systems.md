@@ -18,3 +18,13 @@ Draft
 User: "during the simulation i want a report, and at the end i also want a report (brief) with graphs and images". Stage 1: about 100 recipes on 16 systems, report. Stage 2: refine, new seeds, pictures of the best three beside today's, report.
 
 User (2026-12-31, during stage 1): "can you add a score for producing life (the optimization task), higher live stage the better". Third part of the score, about equal weight: the highest life level reached in the system.
+
+## Stage 1 (2026-12-31): 128 recipes on 16 systems, times at timestep 10
+Graphs, scripts and raw results: `trailer/trailer1.5/captures/protosearch/` (not in git; the recipe is in `proto.py`).
+- 125 of 128 score better than today's (0.40; best 0.65; noise 0.023). Held up on 16 new systems.
+- Today after 5 minutes: 89% kept, 4% in orbit, highest life so far 0.66. Best (r49): 93%, 19%, 1.53. Radius 1200 today keeps only 55 to 66% (my earlier 92% was with fuel burn 0).
+- What matters: speed 90-97% of a round orbit at every distance; total mass not above today's; rocks a little further out. The rest hardly matters.
+- r49: mass x1.03, centre 44%, 0.78 objects per radius, 68% clouds, rock 1.8x a cloud, speed 97% +-24%, places a bit further out, rocks outside.
+- Stars that grow above about 1,100 die within 5 minutes, at 15 minutes nearly all are dead: gas that falls in adds mass but no fuel (read in the code). Question for the user: should it add fuel?
+- Life: 15 minutes is not better than 5. Score "highest so far" instead of "now".
+- Stage 2, suggested: stricter limit on heavy bodies at the start, mass also below today's (0.7 to 1.1), then pictures of the best three.
