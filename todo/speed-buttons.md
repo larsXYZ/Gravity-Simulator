@@ -59,3 +59,5 @@ Small: `space_ui.cpp`, `runsim.cpp`, `space.h`, `space_persistence.cpp`. The sim
 1. **Slow motion button, yes (B) or no (A)?** Recommended: yes.
 2. **Fast 2x and fastest 5x?** Recommended: yes. 3x instead of 2x would match Sol exactly, but fast small bodies start to miss each other.
 3. **Is the red pause button enough to notice a pause?** Recommended: yes. If not, a large pause icon could show for a moment in the middle.
+
+User (2026-12-31): "Lets make the base speed 50% slower, and increate the max 50%?" -> play 5 instead of 10, fastest 75 instead of 50; slow 2 and fast 20 stay. Numbers above that say "normal speed" or 1x mean timestep 10. Whether 75 is sound is being measured.
