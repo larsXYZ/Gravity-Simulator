@@ -45,3 +45,7 @@ Slower, not noticeable at 60 pictures a second: a planet filling the screen 2.6 
 Fixes: branch `v15/fix-interface` (worktree planets: 2, 3, 5, 6, 8, 9, 13, 11, 1, 7 of the first list) and `v15/fix-saves` (worktree cloudfeed: 4, 12 of the first list; 1, 5, 8, 9 of the second).
 
 `v15/fix-saves` done and reviewed: all six were real, each with a test (`tests/test_saving.py`); at whole timesteps 24 long runs are the same to the byte. Loading while the ship is landed frees it just above the ground. Left: shots of the ship and warmth of dust at timesteps below 1.
+
+`v15/fix-interface` done and reviewed: all nine were real, each with a test except fullscreen (checked without opening one). Folders with å or 雪 need Windows 10 from 1903. Joined with the saves; whole suite runs.
+Waits for the user: shall the 1.5 installer replace an installed 1.4? Then its codes go into `CMakeLists.txt` (`CPACK_WIX_UPGRADE_GUID`): x64 `1F2D9908-EFD7-4103-846C-4AF76AC12DD1`, Win32 `84C7F4EF-F38C-4EFE-8F1E-2FAFADC997D5`. Now: own codes, 1.5 is installed beside 1.4. Must be settled before the release.
+Ideas: the installer also holds about 130 developer files of SFML and TGUI; the launcher looks for its font in the current folder (`main.cpp:187`).
