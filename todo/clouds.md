@@ -91,3 +91,9 @@ One row, "Clouds", under "Air": "A few" (from 0.05), "Many" (from 0.4), "Hardly 
 ## Answers of the user (2026-12-31)
 Patches. "1. sure it can have a slight effect on climate, but dont go oberboard. In the report id like numbers on cloud impact on climate 2 yes 3 yes 4 can we also add surface gravity to the info gui?"
 So: clouds shade a world slightly (one factor, a mild world at most 2 to 3 K, table with numbers in the report), a row "Clouds", slow drift, and a row "Gravity" in g. Branch `v15/worldclouds`.
+
+## Built (2026-12-31, night), on `v15/worldclouds`, joined with gas clouds and the fix for flung bodies
+3% shade under a closed sky. Without -> with: mild world 301.8 -> 299.2 K, sea ice 8 -> 13%; ocean 298.3 -> 295.3; steam 543 -> 531; greenhouse 701 -> 685; Earth in Sol 299.5 -> 296.8, ice 12 -> 17%.
+48 generated systems: mild 64 / living 49 / green 30 / people 30 worlds, all the same; mean of the mild ones 284.8 -> 284.1 K.
+Cost: one cloudy world filling 1920x1080 about 15% more per frame (11.3 -> 12.9 ms), many worlds about 0.3 ms.
+Rows "Clouds" and "Gravity" (1 g = Earth in Sol).
