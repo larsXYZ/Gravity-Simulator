@@ -27,7 +27,7 @@ private:
 	bool expand;
 	std::string description;
 	std::string civName;
-	int timer;
+	double timer;			// time since the last colony ship
 	double settled;			// how long the land has been large multicellular
 	sf::Color lifeColor;
 	double gravity = 1;		// on the surface, 1 on an ordinary Earth-like world
@@ -63,7 +63,7 @@ public:
 	[[nodiscard]] int getNaturalLevel() const noexcept { return naturalLevel; }
 	[[nodiscard]] bool hasCivilization() const noexcept { return stage != NONE; }
 	[[nodiscard]] double getSettled() const noexcept { return settled; }
-	[[nodiscard]] int getTimer() const noexcept { return timer; }
+	[[nodiscard]] int getTimer() const noexcept { return static_cast<int>(timer); }
 	[[nodiscard]] double getBmass() const;
 	[[nodiscard]] int getId() const;
 	[[nodiscard]] sf::Color getCol() const;

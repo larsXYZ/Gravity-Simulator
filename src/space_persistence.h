@@ -1,10 +1,14 @@
 #pragma once
 
 #include <filesystem>
+#include <ios>
 #include <string>
 
 // The save file of the F5 and F7 keys. Creates its folder.
 std::filesystem::path saveStatePath();
+
+// Writes a new file and then puts it in the place of the old one, which stays when that fails.
+bool replaceFile(const std::filesystem::path& path, const std::string& text, std::ios::openmode mode = std::ios::out);
 
 std::string jsonEscape(const std::string& s);
 // Where the {...} of a key begins and ends. For blocks without blocks inside.

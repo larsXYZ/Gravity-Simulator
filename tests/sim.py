@@ -235,6 +235,11 @@ class Sim:
         cx, cy, w, h = map(float, self.cmd("CAM").split()[:4])
         return round((x - cx) / w * self.width + self.width / 2), round((y - cy) / h * self.height + self.height / 2)
 
+    def resize(self, width, height):
+        """Give the window another size, as when the player drags its edge."""
+        self.cmd(f"WINDOW {width} {height}")
+        self.width, self.height = width, height
+
     def move(self, x, y):
         self.cmd(f"MOUSE MOVE {round(x)} {round(y)}")
 

@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.3)
 
 project(Gravity-Simulator)
 set(Gravity_Simulator_VERSION_MAJOR 1)
-set(Gravity_Simulator_VERSION_MINOR 4)
+set(Gravity_Simulator_VERSION_MINOR 5)
 set(Gravity_Simulator_VERSION_PATCH 0)
 set(Gravity_Simulator_HOMEPAGE_URL "https://www.youtube.com/@LarsGames_")
 set(Gravity_Simulator_DESCRIPTION "A simple 2D gravity simulator")
@@ -79,7 +79,7 @@ if(OpenMP_CXX_FOUND)
 endif()
 
 # Add executable with conditional subsystem
-add_executable(Gravity-Simulator src/main.cpp ${CMAKE_SOURCE_DIR}/resources/resources.rc)
+add_executable(Gravity-Simulator src/main.cpp src/utf8.manifest ${CMAKE_SOURCE_DIR}/resources/resources.rc)
 target_link_libraries(Gravity-Simulator GravityCore)
 
 set_target_properties(Gravity-Simulator PROPERTIES LINK_FLAGS_DEBUG "/DEBUG /SUBSYSTEM:CONSOLE")
@@ -122,9 +122,16 @@ install(FILES ${CMAKE_BINARY_DIR}/sansation.ttf DESTINATION "./bin")
 install(DIRECTORY resources DESTINATION "./bin")
 install(TARGETS Gravity-Simulator)
 
+set(CMAKE_INSTALL_OPENMP_LIBRARIES TRUE) # vcomp140.dll
 include(InstallRequiredSystemLibraries)
 
 set(CPACK_WIX_VERSION 4)
+# Never change these: a new version replaces an installed one with the same number. 1.4.0 had others.
+if(ARCHITECTURE STREQUAL "x64")
+    set(CPACK_WIX_UPGRADE_GUID "A14081D9-2D8F-4F44-88E0-0EA8BB85FD55")
+else()
+    set(CPACK_WIX_UPGRADE_GUID "9481ECC9-F01E-4B32-BC2A-CECEBF66EC57")
+endif()
 set(CPACK_PACKAGE_NAME "Gravity-Simulator")
 set(CPACK_PACKAGE_EXECUTABLES Gravity-Simulator "Gravity-Simulator")
 set(CPACK_PACKAGE_VENDOR "Lars Games")

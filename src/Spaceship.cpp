@@ -69,7 +69,7 @@ SpaceShip::SpaceShip()
 	exist = false;
 }
 
-int SpaceShip::move(int timeStep)
+int SpaceShip::move(float timeStep)
 {
     if (shoot_cooldown > 0)
         shoot_cooldown -= timeStep;
@@ -301,7 +301,7 @@ void SpaceShip::clearLanding()
 	timeAtGround = 0;
 }
 
-bool SpaceShip::pullofGravity(Planet forcer, SpaceShip &ship, int timeStep, bool gravity_enabled)
+bool SpaceShip::pullofGravity(Planet forcer, SpaceShip &ship, float timeStep, bool gravity_enabled)
 {
 	if (landed)
 	{

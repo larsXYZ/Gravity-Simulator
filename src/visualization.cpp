@@ -4,6 +4,7 @@
 #include "orbit_path.h"
 #include "roche_limit.h"
 #include "ribbon.h"
+#include "pixel_view.h"
 
 #include <algorithm>
 #include <array>
@@ -1031,7 +1032,7 @@ namespace
 	void drawPixels(sf::RenderTarget& target, const sf::Drawable& shapes, const sf::BlendMode& blend = sf::BlendAlpha)
 	{
 		const sf::View previousView = target.getView();
-		target.setView(sf::View(sf::FloatRect(sf::Vector2f(), sf::Vector2f(target.getSize()))));
+		target.setView(pixelView(target));
 		target.draw(shapes, blend);
 		target.setView(previousView);
 	}
@@ -1675,7 +1676,7 @@ void VisualizationManager::drawLegends(const LayerContext& ctx)
 	top = std::max(top, 2.0f);
 
 	const sf::View previousView = ctx.window.getView();
-	ctx.window.setView(ctx.window.getDefaultView());
+	ctx.window.setView(pixelView(ctx.window));
 
 	// Match the opaque near-white TGUI window style used by the rest of the app.
 	sf::RectangleShape panel({ panelWidth, panelHeight });

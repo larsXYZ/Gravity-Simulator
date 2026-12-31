@@ -433,7 +433,7 @@ void Space::secondKick()
 		
 		if (config.heat_enabled) {
 			planets[i].setWarmth(hot_planets[i].accumulatedHeat / (SBconst * hot_planets[i].radius_sq));
-			planets[i].absorbHeat(hot_planets[i].accumulatedHeat * timestep, static_cast<int>(timestep));
+			planets[i].absorbHeat(hot_planets[i].accumulatedHeat * timestep, timestep);
 		}
 
 		// What is left of a star goes on ignoring each piece until the piece no longer ignores it (ignoreEachOther).
@@ -908,7 +908,7 @@ void Space::updateMissiles()
 	for (auto it = missiles.begin(); it != missiles.end(); )
 	{
 		bool destroyed = false;
-		it->life -= static_cast<int>(timestep);
+		it->life -= timestep;
 		if (it->life <= 0)
 		{
 			destroyed = true;

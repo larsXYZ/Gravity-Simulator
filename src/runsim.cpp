@@ -33,12 +33,18 @@ static void releaseKeyboard(tgui::Gui& gui)
 }
 
 // With the panels hidden (F1) only a warning is still drawn, by DiagnosticsUi::drawFallback.
+static tgui::Widget::Ptr frontPanelAt(const tgui::Gui& gui, bool panels_shown, float x, float y)
+{
+	const auto& widgets = gui.getWidgets(); // the front one is last
+	for (auto it = widgets.rbegin(); it != widgets.rend(); ++it)
+		if ((*it)->isVisible() && (panels_shown || (*it)->getWidgetName() == "toast") && (*it)->isMouseOnWidget({ x, y }))
+			return *it;
+	return nullptr;
+}
+
 static bool isOnPanel(const tgui::Gui& gui, bool panels_shown, float x, float y)
 {
-	for (const auto& widget : gui.getWidgets())
-		if (widget->isVisible() && (panels_shown || widget->getWidgetName() == "toast") && widget->isMouseOnWidget({ x, y }))
-			return true;
-	return false;
+	return frontPanelAt(gui, panels_shown, x, y) != nullptr;
 }
 
 bool is_mouse_on_widgets(const sf::RenderWindow & window, const tgui::Gui & gui, bool panels_shown)
@@ -149,6 +155,8 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			"Could not create the game window (" + detail + ").");
 		return;
 	}
+	// Fullscreen gets another size when the monitor does not have this one.
+	window_size = sf::Vector2i(window.getSize());
 
 	// Apply persisted "Show console output" preference early (no-op in Debug
 	// where the process already has a terminal console).
@@ -227,6 +235,10 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 	// The last single click on the event ticker. A double click is for its world: by the second click the rows
 	// may have moved down, and Object Info may be under the mouse.
 	struct { int target{ -1 }; int row{ -1 }; sf::Vector2i at; sf::Clock since; } ticker_click;
+	// The object editor closes when its body is gone. What is still being typed then is not for the hotkeys.
+	bool was_typing = false;
+	bool hotkeys_held_back = false;
+	sf::Clock since_key;
 	bool editButtonWasVisible = false;
 	while (window.isOpen())
 	{
@@ -262,18 +274,13 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 		int newHovered = -1;
 		if (config.show_gui && mouse_in_window)
 		{
-			const sf::Vector2f m(static_cast<float>(mousePos.x), static_cast<float>(mousePos.y));
+			const auto front = frontPanelAt(gui, true, static_cast<float>(mousePos.x), static_cast<float>(mousePos.y));
 			for (int i = 0; i < 3 && static_cast<size_t>(i) < life_events.size(); ++i)
 			{
 				const auto& ev = life_events[i];
 				if (ev.target_id < 0 || !findPlanetPtr(ev.target_id))
 					continue;
-				const auto& lbl = eventLabels[i];
-				if (!lbl->isVisible())
-					continue;
-				const sf::Vector2f pos = lbl->getAbsolutePosition();
-				const sf::Vector2f size = lbl->getSize();
-				if (m.x >= pos.x && m.x <= pos.x + size.x && m.y >= pos.y && m.y <= pos.y + size.y)
+				if (front == eventLabels[i])
 				{
 					newHovered = i;
 					break;
@@ -308,9 +315,19 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			.zoom = click_and_drag_handler.get_zoom()
 		};
 
+		if (was_typing && !object_info.is_typing())
+		{
+			hotkeys_held_back = true;
+			since_key.restart();
+		}
 		while (input::pollEvent(window, event))
 		{
 			input::handleEvent(event);
+
+			if (event.type == sf::Event::MouseButtonPressed)
+				hotkeys_held_back = false;
+			else if (event.type == sf::Event::KeyPressed || event.type == sf::Event::KeyReleased)
+				hotkeys_held_back = hotkeys_held_back && since_key.restart() < sf::seconds(1.f);
 
 			if (event.type == sf::Event::Closed)
 				window.close();
@@ -353,14 +370,17 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 			}
 
 			if (event.type == sf::Event::Resized)
+			{
 				bloom.resize(event.size.width, event.size.height);
+				mainView.setSize(sf::Vector2f(sf::Vector2u(event.size.width, event.size.height)) * click_and_drag_handler.get_zoom());
+			}
 
 			if (saveScenarioDialog->isVisible())
 			{
 				if (event.type == sf::Event::KeyReleased && event.key.code == sf::Keyboard::Escape)
 					saveScenarioDialog->setVisible(false);
 			}
-			else if (!object_info.is_typing() && !system_insight.is_focused())
+			else if (!hotkeys_held_back && !object_info.is_typing() && !system_insight.is_focused())
 				hotkeys(event, mainView, window);
 
 			const bool is_press = event.type == sf::Event::MouseButtonPressed;
@@ -397,6 +417,7 @@ void Space::runSim(sf::Vector2i window_size, bool fullscreen, int udp_port)
 				giveFunctionEvent(context, event);
 		}
 		input::endEvents();
+		was_typing = object_info.is_typing();
 
 		window.setView(mainView);
 

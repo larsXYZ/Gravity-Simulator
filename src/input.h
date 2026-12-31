@@ -45,6 +45,8 @@ namespace input
 	// Pressed and let go again before the next frame, as in a slow game.
 	void queueKeyTap(sf::Keyboard::Key key);
 	void queueText(const sf::String& text);
+	// The window got this size.
+	void queueResize(sf::Vector2u size);
 	// True until every queued action has been seen by a fully drawn frame.
 	bool isBusy();
 	void frameDrawn();

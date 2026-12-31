@@ -86,6 +86,7 @@ To show the user a running game instead: `Gravity-Simulator.exe --skip-launcher 
 | `tests/test_types.py` | What a body is by its gas and its mass: solid worlds up to 600 and as white dwarfs, giants lighting up, masses typed in the editor |
 | `tests/test_life_forms.py` | Forms of life in files, life brought by asteroids and pieces |
 | `tests/test_repeatable.py` | Same seed gives the same result, on any number of threads |
+| `tests/test_saving.py` | What gets into save files and `options.json`; a failed save keeps the old file |
 | `tests/test_udp.py` | Commands, save files, leaving the user alone |
 | `tests/test_interface.py` | Every tool, option and panel, used with the mouse |
 | `tests/test_scenario_menu.py` | The scenario menu, its files and what they show, saving your own |
@@ -136,6 +137,7 @@ To show the user a running game instead: `Gravity-Simulator.exe --skip-launcher 
 | KEYDOWN, KEYUP | `KEYDOWN <key>` | `OK` — holds a key until `KEYUP`; letters, `COMMA`, `PERIOD` and `SPACE` are also typed, as Windows does; `--test` only |
 | KEYTAP | `KEYTAP <key>` | `OK` — pressed and let go within one frame, like a quick press in a slow game; `--test` only |
 | UI | `UI LIST`, `UI GET\|CLICK\|CLOSE <name>`, `UI SET <name> <value>` | `--test` only, see below |
+| WINDOW | `WINDOW <w> <h>` | `OK` — resizes the window as when the player drags its edge (100 to 8000); `--test` only; `sim.resize(w, h)` |
 
 Several commands can go in one packet, one per line; the replies come back in one packet, one per line. `SHOT` must be the last. A reply too long for one packet arrives as `FILE <bytes> <path>`. `STEP` does not draw, so trails need many small steps (`sim.play`).
 

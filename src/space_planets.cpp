@@ -332,7 +332,7 @@ std::vector<int> Space::disintegratePlanet(Planet planet, const Planet* heavy)
 		}
 		else
 		{
-			const float offset_dist = uniform_random(0.0, planet.getRadius() - p.getRadius());
+			const float offset_dist = uniform_random(0.0, std::max(0.0, planet.getRadius() - p.getRadius()));
 			const float angle_offset = uniform_random(0.0, 2.0 * PI);
 			p.setPosition(planet.getPosition() + sf::Vector2f(cos(angle_offset) * offset_dist, sin(angle_offset) * offset_dist));
 		}

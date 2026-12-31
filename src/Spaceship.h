@@ -41,7 +41,7 @@ class SpaceShip
 
     // Energy cannon
     std::vector<Projectile> projectiles;
-    int shoot_cooldown{ 0 };
+    double shoot_cooldown{ 0 };
     double charge_level{ 0.0 };
     bool is_charging{ false };
 
@@ -61,7 +61,7 @@ class SpaceShip
     float shield_active_timer{ 0.0f };
     const float shield_radius{ 30.0f };
     double shield_energy{ SHIELD_MAX_ENERGY };
-    int shield_recovery_pause_timer{ 0 };
+    double shield_recovery_pause_timer{ 0 };
 
     // Trajectory
     bool trajectory_active{ false };
@@ -84,13 +84,13 @@ public:
 	SpaceShip();
 	SpaceShip(sf::Vector2f p);
 
-	int move(int timeStep);
+	int move(float timeStep);
     void checkShield(Space& space, double dt);
     void handleInput(Space& space, double dt);
     void switchTool(Space& space);
     std::string getToolName() const;
 
-	bool pullofGravity(Planet forcer, SpaceShip &ship, int timeStep, bool gravity_enabled);
+	bool pullofGravity(Planet forcer, SpaceShip &ship, float timeStep, bool gravity_enabled);
 	sf::Vector2f getpos() const;
     sf::Vector2f getPosition() const { return pos; }
 	sf::Vector2f getvel() const;

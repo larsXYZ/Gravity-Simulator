@@ -6,6 +6,7 @@
 #include "physics_utils.h"
 #include "particles/particle_container.h"
 #include "visualization.h"
+#include "pixel_view.h"
 
 // All of the world, without what belongs to the tools and panels.
 void Space::drawWorld(LayerContext& picture)
@@ -82,7 +83,7 @@ void Space::drawEventLink(sf::RenderWindow& window, const sf::View& worldView)
 	line[1] = sf::Vertex(planetScreen, col);
 
 	const sf::View previousView = window.getView();
-	window.setView(window.getDefaultView());
+	window.setView(pixelView(window));
 	window.draw(line);
 	window.setView(previousView);
 }

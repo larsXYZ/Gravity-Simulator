@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "diagnostics.h"
 #include "test_mode.h"
+#include "pixel_view.h"
 
 bool BloomEffect::init(unsigned int w, unsigned int h)
 {
@@ -152,7 +153,7 @@ void BloomEffect::apply(sf::RenderTarget& window, const std::vector<Lens>& lense
 
 	// Draw to window in default view (pixel coordinates)
 	sf::View origView = window.getView();
-	window.setView(window.getDefaultView());
+	window.setView(pixelView(window));
 
 	sf::Sprite finalSprite(sceneTexture.getTexture());
 	window.draw(finalSprite, &combine);

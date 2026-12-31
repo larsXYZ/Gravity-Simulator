@@ -2,6 +2,8 @@
 import ctypes
 import json
 import os
+import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -9,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from sim import ROOT, Sim
+from sim import ROOT, Sim, find_exe
 
 
 def test_save_and_load_round_trip(sim, tmp_path):
@@ -89,6 +91,53 @@ def test_user_is_left_alone(sim):
         return True
     user32.EnumWindows(look, 0)
     assert not visible, "the test game shows a window"
+
+
+def test_other_computers_get_no_answer(sim):
+    """Reached under the address this PC has in the network, the game must be as silent as to another PC."""
+    addresses = {a[4][0] for a in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)} - {"127.0.0.1"}
+    if not addresses:
+        pytest.skip("this PC has no network address")
+    for address in addresses:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other:
+            other.settimeout(0.5)
+            with pytest.raises(OSError):
+                other.sendto(b"PING", (address, sim.port))
+                other.recv(100)
+    assert sim.cmd("PING") == "PONG"
+
+
+@pytest.mark.parametrize("name", ["Bjørn å", "Bjørn 雪 Ж"])
+def test_the_game_runs_from_and_saves_in_a_folder_with_any_letters(tmp_path, monkeypatch, name):
+    built, home = find_exe().parent, tmp_path / name
+    shutil.copytree(built / "resources", home / "resources")
+    for file in built.iterdir():
+        if file.suffix in (".exe", ".dll", ".ttf") and file.stem != "UnitTests":
+            shutil.copy(file, home)
+    settings = home / "temp"
+    settings.mkdir()
+    monkeypatch.setenv("TEMP", str(settings))
+    monkeypatch.setenv("TMP", str(settings))
+    with Sim(exe=home / "Gravity-Simulator.exe") as sim:
+        assert not sim.errors(), "fonts and shaders are found"
+        [folder] = settings.glob("*/Gravity-Simulator")
+        assert "Sol" in sim.cmd("SCENARIO LIST")
+        sim.cmd("SCENARIO Sol")
+        sim.flush()
+        bodies = sim.metrics()["bodies"]
+        assert bodies > 5
+        sim.press_key("F5")
+        sim.cmd("SET layer_trails 1")
+        sim.cmd("SCENARIO SAVE Blåbær 雪")
+        assert (folder / "options.json").exists() and [f.stem for f in (folder / "scenarios").glob("*.json")] == ["Blåbær_雪"]
+        for load in (lambda: sim.press_key("F7"), lambda: sim.cmd("SCENARIO Blåbær 雪")):
+            sim.cmd("RESET")
+            load()
+            sim.flush()
+            assert sim.metrics()["bodies"] == bodies
+        sim.shot(home / "shot.png")
+        assert (home / "shot.png").exists()
+        assert not sim.errors()
 
 
 def test_game_closes_when_its_script_is_killed():

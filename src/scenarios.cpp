@@ -287,8 +287,12 @@ Space::ScenarioSave Space::saveScenario(const std::string& newTitle, const std::
 {
 	const std::string title = tidy(newTitle);
 	if (title.empty()) { err = "a title is needed"; return ScenarioSave::Failed; }
-	if (planets.empty() && pending_planets.empty()) { err = "space is empty"; return ScenarioSave::Failed; }
 	flushPlanets();
+	if (std::all_of(planets.begin(), planets.end(), [](const Planet& p) { return p.isMarkedForRemoval(); }))
+	{
+		err = "space is empty";
+		return ScenarioSave::Failed;
+	}
 
 	const std::filesystem::path path = playerScenarioFolder() / fileNameFor(title);
 	std::error_code ec;
@@ -307,22 +311,14 @@ Space::ScenarioSave Space::saveScenario(const std::string& newTitle, const std::
 	block << "{\"scenario\":{\"title\":\"" << jsonEscape(title) << "\",\"description\":\"" << jsonEscape(tidy(description))
 		<< "\",\"timestep\":" << config.timestep_slider_value << ",\"layers\":\"" << layers
 		<< "\"";
-	if (object_info.is_active())
+	const Planet* selected = object_info.is_active() ? findPlanetPtr(object_info.get_target_id()) : nullptr;
+	if (selected && !selected->isMarkedForRemoval())
 		block << ",\"select\":" << object_info.get_target_id();
 	block << "},";
 
-	// A failed save must not destroy the old file.
-	std::filesystem::path unfinished = path;
-	unfinished += ".tmp";
-	std::ofstream out(unfinished, std::ios::trunc | std::ios::binary);
-	out << block.str() << dumpState(&view).substr(1);
-	out.close();
-	if (out)
-		std::filesystem::rename(unfinished, path, ec);
-	if (!out || ec)
+	if (!replaceFile(path, block.str() + dumpState(&view).substr(1), std::ios::binary))
 	{
 		err = "cannot write " + utf8(path);
-		std::filesystem::remove(unfinished, ec);
 		return ScenarioSave::Failed;
 	}
 	return ScenarioSave::Saved;

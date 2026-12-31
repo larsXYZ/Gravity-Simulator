@@ -23,7 +23,7 @@ UdpCommandServer::~UdpCommandServer()
 bool UdpCommandServer::start()
 {
     recvSocket.setBlocking(false);
-    if (recvSocket.bind(port) != sf::Socket::Done)
+    if (recvSocket.bind(port, sf::IpAddress::LocalHost) != sf::Socket::Done)
     {
         diag::error("UDP", "Failed to bind UDP port " + std::to_string(port), "Port may already be in use");
         return false;
@@ -474,6 +474,17 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
             space.updateSpeedButtons(); // an earlier line of this packet may have changed what is lit
             return uicontrol::uiCommand(iss, gui, space.config.show_gui);
         }
+    }
+    else if (cmd == "WINDOW") // as when the player drags its edge
+    {
+        if (!testmode::isEnabled())
+            return "ERR only in --test";
+        unsigned int width, height;
+        if (!(iss >> width >> height) || width < 100 || height < 100 || width > 8000 || height > 8000)
+            return "ERR expected a width and a height of 100 to 8000";
+        window.setSize({ width, height });
+        input::queueResize({ width, height });
+        return "OK";
     }
     else if (cmd == "METRICS")
     {

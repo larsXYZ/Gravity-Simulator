@@ -368,6 +368,34 @@ def test_place_an_object_in_orbit(ui):
     assert math.hypot(a["x"] - b["x"], a["y"] - b["y"]) == pytest.approx(300, rel=0.05)
 
 
+def test_orbit_let_go_on_the_parent_places_nothing(ui):
+    """On its centre the new body would get an endless speed, and everything NaN."""
+    star = ui.add(0, 0, 0, 0, 1000, "STAR")
+    use(ui, "New Object in orbit (O)")
+    inside = ui.object(star)["radius"] - 1
+    for x in 0, inside:
+        click_world(ui, x, 0)
+        drag_world(ui, 0, 0, x, 0)
+    ui.step(2)
+    [body] = ui.objects()
+    assert (body["id"], body["x"], body["xv"], body["yv"]) == (star, 0, 0, 0)
+    drag_world(ui, 0, 0, inside + 3, 0)
+    assert len(ui.objects()) == 2
+
+
+def test_advanced_orbit_on_the_centre_places_nothing(ui):
+    star = ui.add(0, 0, 0, 0, 1000, "STAR")
+    use(ui, "Adv Object in orbit (A)")
+    click_world(ui, 0, 0)
+    with ui.hold_key("LCTRL"):
+        click_world(ui, 0, 0)
+        ui.step(2)
+        [body] = ui.objects()
+        assert (body["id"], body["x"], body["xv"], body["yv"]) == (star, 0, 0, 0)
+        click_world(ui, 0, 300)  # the star is still picked
+    assert len(ui.objects()) == 2
+
+
 def test_place_an_object_around_two_others(ui):
     pair = [ui.add(-60, 0, 0, 0.1, 500, "STAR"), ui.add(60, 0, 0, -0.1, 500, "STAR")]
     use(ui, "Adv Object in orbit (A)")
@@ -1384,6 +1412,22 @@ def test_bound_removes_what_leaves_it(ui):
     assert [o["id"] for o in ui.objects()] == [inside] != [outside]
 
 
+def test_bound_starts_only_on_the_world(ui):
+    ui.cmd("SET gravity 0")
+    outside = ui.add(500, 0, 0, 0, 5)
+    ui.ui_click("options_button")
+    use(ui, "Bound (B)")
+    panel = ui.ui()["options"]
+    on_panel = panel["x"] + 5, panel["y"] + panel["height"] - 5
+    click_world(ui, -500, 0)  # too small for a boundary, and nothing goes on from there
+    ui.drag(*on_panel, *ui.world_to_window(-250, 0))
+    ui.step(2)
+    assert [o["id"] for o in ui.objects()] == [outside]
+    ui.drag(*ui.world_to_window(-400, 0), *on_panel)  # begun on the world, it may end on a panel
+    ui.step(2)
+    assert not ui.objects()
+
+
 def test_bound_survives_changing_an_option(ui):
     inside, outside = ui.add(0, 0, 0, 0, 5), ui.add(500, 0, 0, 0, 5)
     draw_bound(ui)
@@ -1571,6 +1615,34 @@ def test_typing_does_not_use_hotkeys(ui):
     ui.tap_key("O")
     assert ui.ui_get("tools") == TOOL_KEYS["O"]
     ui.ui_close("system_insight")
+    ui.ui_click("edit_button")
+
+
+@pytest.mark.parametrize("end", ["click", "wait"])
+def test_typing_goes_on_when_the_body_is_gone(ui, end):
+    """The editor closes with its body: what is still being typed is not for the hotkeys."""
+    body, other = ui.add(0, 0, 0, 0, 30), ui.add(300, 0, 0, 0, 30)
+    ui.select(body)
+    ui.ui_click("edit_button")
+    ui.ui_click("edit_name")
+    ui.press_key("N")
+    before = ui.cmd("STATE").split()[:2]
+    ui.batch([f"REMOVE {body}", "STEP 1"])
+    ui.flush()
+    assert "object_editor" not in ui.ui()
+    for press in (ui.press_key, ui.tap_key):
+        for key in ("O", "P", "F2", "PERIOD", "R"):
+            press(key)
+    assert ui.ui_get("tools") == TOOL_KEYS["I"]
+    assert (ui.cmd("STATE").split()[:2], ui.cmd("GET layer_gravity")) == (before, "0")
+    assert [o["id"] for o in ui.objects()] == [other]
+    if end == "click":
+        ui.click(640, 650)
+    else:
+        time.sleep(1.1)
+    ui.tap_key("O")
+    assert ui.ui_get("tools") == TOOL_KEYS["O"]
+    ui.select(other)  # the editor stays switched on
     ui.ui_click("edit_button")
 
 
@@ -2750,6 +2822,77 @@ def test_double_click_on_an_event_goes_to_its_world(ui):
     ui.flush()
     assert tuple(view(ui)[:2]) == at(other)
     assert len(ui.objects()) == count
+
+
+def test_an_event_behind_a_window_gets_no_click(ui, tmp_path):
+    from PIL import Image
+    (world, line), _ = two_peoples(ui)
+    ui.ui_click("insight_button")
+    ui.flush()
+    panel = ui.ui()["system_insight"]
+    ui.drag(panel["x"] + 60, panel["y"] + 8, 60, ui.height - 150)
+    panel = ui.ui()["system_insight"]
+    assert panel["x"] < line[0] < panel["x"] + panel["width"] and panel["y"] < line[1] < panel["y"] + panel["height"]
+    ui.move(640, 650)
+    away = Image.open(ui.shot(tmp_path / "away.png")).convert("RGB")
+    ui.click(*line)
+    ui.flush()
+    assert "object_info" not in ui.ui()
+    over = Image.open(ui.shot(tmp_path / "over.png")).convert("RGB")
+    x, y = map(round, ui.world_to_window(ui.object(world)["x"], ui.object(world)["y"]))
+    middle = (panel["x"] + panel["width"] + 5, 400, x - 20, ui.height)  # where the line to the world would be
+    if middle[0] < middle[2]:
+        assert away.crop(middle).tobytes() == over.crop(middle).tobytes()
+    ui.ui_close("system_insight")
+    time.sleep(0.7)
+    ui.click(*line)
+    ui.flush()
+    assert ui.ui_get("object_info_name") == ui.object(world)["name"]
+
+
+@pytest.mark.parametrize("shaders", [True, False])
+@pytest.mark.parametrize("size", [(1600, 900), (700, 800)], ids=lambda s: f"{s[0]}x{s[1]}")
+def test_after_a_new_window_size_the_game_is_as_if_started_with_it(tmp_path, size, shaders):
+    from PIL import Image, ImageChops
+    shots, views, placed = [], [], []
+    for start in size, (1280, 720):
+        with Sim(*start, shaders=shaders) as sim:
+            sim.reset(layer_gravity_vectors=1, layer_roche=1, max_particles=0)
+            sim.add(20, 130, 0, 0, 4000, "BLACKHOLE")
+            sim.add(-90, 60, 0, 0, 1000, "STAR")
+            sim.cmd("SET gravity 0")
+            [first, _], number = two_peoples(sim), len(shots)
+            sim.cmd(f"CAM TO 40 10 {0.8 * start[0]} 0")
+            sim.flush()
+            if start != size:
+                sim.resize(*size)
+            views.append(view(sim))
+            line = first[1][0], size[1] - (start[1] - first[1][1])
+            sim.move(*line)  # draws a line to the world
+            pictures = [sim.shot(tmp_path / f"line{number}.png")]
+            use(sim, "Generate system (H)")
+            sim.move(300, 400)
+            sim.press()
+            sim.move(400, 440)
+            with sim.hold_key("LCTRL"):
+                sim.move(450, 380)  # a circle, an arrow and a text
+                pictures.append(sim.shot(tmp_path / f"drag{number}.png"))
+            sim.release_all()
+            sim.reset()
+            sim.cmd(f"CAM TO 40 10 {0.8 * size[0]} 0")
+            sim.flush()
+            use(sim, "New Object (N)")
+            sim.click(size[0] - 150, 300)
+            [body] = sim.objects()
+            placed.append((body["x"], body["y"]))
+            assert placed[-1] == pytest.approx((40 + 0.8 * (size[0] / 2 - 150), 10 + 0.8 * (300 - size[1] / 2)), abs=0.5)
+            shots.append([Image.open(p).convert("RGB") for p in pictures])
+    assert views[1] == pytest.approx(views[0], abs=0.01) and views[0][2:] == pytest.approx([0.8 * s for s in size])
+    for fresh, resized in zip(*shots):
+        assert fresh.size == resized.size == size
+        for image in fresh, resized:
+            image.paste(0, (0, 0, 150, 20))  # FPS
+        assert max(high for _, high in ImageChops.difference(fresh, resized).getextrema()) <= 3
 
 
 def test_double_click_on_an_event_keeps_to_the_first_world(ui):

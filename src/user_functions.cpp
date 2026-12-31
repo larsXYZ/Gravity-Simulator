@@ -7,6 +7,7 @@
 #include "roche_limit.h"
 #include "StringConstants.h"
 #include "visualization.h"
+#include "pixel_view.h"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -670,15 +671,15 @@ public:
 					break;
 				}
 
-				if (picker.stillBeside(context))
+				const auto rad = std::hypot(context.mouse_pos_world.x - target->getx(),
+													context.mouse_pos_world.y - target->gety());
+
+				if (rad < target->getRadius() || picker.stillBeside(context))
 				{
 					if (!input::isMouseDown(sf::Mouse::Left))
 						reset();
 					break;
 				}
-
-				const auto rad = std::hypot(context.mouse_pos_world.x - target->getx(),
-													context.mouse_pos_world.y - target->gety());
 
 				const Planet temp_planet = newBody(context, context.mouse_pos_world);
 
@@ -985,7 +986,7 @@ public:
 			{ tip, color }, { neck - side * (head * 0.5f), color }
 		};
 		const sf::View worldView = window.getView();
-		window.setView(window.getDefaultView());
+		window.setView(pixelView(window));
 		window.draw(lines, 6, sf::Lines);
 		window.setView(worldView);
 	}
@@ -1060,7 +1061,7 @@ public:
 			// Draw text in screen space so size is constant regardless of zoom
 			sf::Vector2i screenPos = context.window.mapCoordsToPixel(context.mouse_pos_world);
 			sf::View worldView = context.window.getView();
-			context.window.setView(context.window.getDefaultView());
+			context.window.setView(pixelView(context.window));
 
 			sf::Text t;
 			const auto plan = Space::protoPlan(rad);
@@ -1198,7 +1199,7 @@ public:
 			// Draw text in screen space
 			sf::Vector2i screenPos = context.window.mapCoordsToPixel(context.mouse_pos_world);
 			sf::View worldView = context.window.getView();
-			context.window.setView(context.window.getDefaultView());
+			context.window.setView(pixelView(context.window));
 
 			sf::Text t;
 			t.setString(systemText(plan)
@@ -1305,6 +1306,8 @@ public:
 				const auto massCenterVelocity = context.space.centerOfMassVelocity(object_ids);
 				const auto rad = std::hypot(context.mouse_pos_world.x - massCenterInfoVector.x,
 					context.mouse_pos_world.y - massCenterInfoVector.y);
+				if (rad == 0.0)
+					return; // no orbit: its speed would be endless
 				const auto speed = sqrt(G * (massCenterInfoVector.z + newMass(context)) / rad);
 				const auto angle = atan2(context.mouse_pos_world.y - massCenterInfoVector.y,
 					context.mouse_pos_world.x - massCenterInfoVector.x);
@@ -1438,16 +1441,15 @@ public:
 		if (!input::isMouseDown(sf::Mouse::Left))
 		{
 			if (has_center && context.bound.getRadius() > BOUND_MIN_RAD)
-			{
 				context.bound.setActiveState(true);
-				reset();
-			}
-				
+			reset();
 			return;
 		}
 
 		if (!has_center)
 		{
+			if (context.is_mouse_on_widgets)
+				return;
 			has_center = true;
 			context.bound.setPos(context.mouse_pos_world);
 			context.bound.setActiveState(false);

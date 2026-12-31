@@ -239,6 +239,14 @@ void input::queueText(const sf::String& text)
 	actions.push_back(std::move(letters));
 }
 
+void input::queueResize(sf::Vector2u size)
+{
+	sf::Event event{};
+	event.type = sf::Event::Resized;
+	event.size = { size.x, size.y };
+	actions.push_back({ event });
+}
+
 bool input::isBusy()
 {
 	return !actions.empty() || action_undrawn;

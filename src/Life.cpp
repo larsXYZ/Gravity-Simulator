@@ -147,7 +147,7 @@ void Life::update(const Homeland& home, double t, double rad, double rate) {
 
     // Interplanetary or colony: their technology keeps them alive also on dead worlds
     const double support = std::max(home.supported, TECH_COLONY_SUPPORT_FLOOR);
-    timer += static_cast<int>(t);
+    timer += t;
     t *= rate;
 
     double growthRate = (stage == INTELLIGENT_INTERPLANETARY) ? interstellar_growth_rate : colony_growth_rate;

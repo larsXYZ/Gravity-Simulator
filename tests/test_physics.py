@@ -1,4 +1,5 @@
 """Physical laws the simulation has to respect. Heat is off unless a test is about heat."""
+import json
 import math
 
 import pytest
@@ -240,3 +241,117 @@ def test_body_put_into_a_much_heavier_one_does_not_hurl_it_away(sim, heavy, kind
             after = sim.metrics()
             assert after["mass"] == pytest.approx(heavy + light)
             assert math.hypot(after["momentum_x"], after["momentum_y"]) < 0.1
+
+
+# --- timesteps with a fraction ------------------------------------------------
+
+def ship_place(sim):
+    sim.cmd("CAM FOLLOW SHIP 0 0")
+    return [float(v) for v in sim.cmd("CAM").split()[:2]]
+
+
+def spawn_ship(sim, x, y):
+    sim.cmd("CAM TO 0 0 1280 0")
+    sim.ui_set("tools", "Spawn ship (S)")
+    sim.click(*sim.world_to_window(x, y))
+    sim.move(*sim.world_to_window(0, 300))
+
+
+@pytest.mark.parametrize("timestep", [0.5, 1.5])
+def test_warmth_does_not_depend_on_a_fraction(sim, timestep):
+    def temperatures(dt):
+        sim.reset(timestep=dt)
+        star = sim.add(0, 0, 0, 0, 1000, "STAR")
+        for distance, mass, kind in (200, 5, "ROCKY"), (400, 60, "TERRESTRIAL"), (800, 200, "GASGIANT"):
+            sim.add_orbiting(star, distance, mass, kind)
+        sim.flush()
+        sim.step(round(3000 / dt))
+        return [o["temp"] for o in sim.objects()]
+    assert temperatures(timestep) == pytest.approx(temperatures(1), rel=0.03)
+
+
+def test_colonies_wait_as_long_at_a_fraction(sim, tmp_path):
+    path = tmp_path / "colony.json"
+    path.write_text(json.dumps({"bodies": [dict(x=0, y=0, xv=0, yv=0, mass=50, type="TERRESTRIAL", temp=290, life_level=7, life_timer=0)]}))
+    sim.load(path)
+    for timestep, timer in (0.5, 50), (1, 150):
+        sim.cmd(f"SET timestep {timestep}")
+        sim.step(100)
+        assert sim.dump()["bodies"][0]["life_timer"] == timer
+
+
+def test_the_ship_flies_at_a_fraction(sim):
+    sim.cmd("SET gravity 0")
+    spawn_ship(sim, 0, 0)
+    with sim.hold_key("UP"):
+        sim.step(40)
+    places = [ship_place(sim)[0]]
+    for timestep in 1, 0.5:
+        sim.cmd(f"SET timestep {timestep}")
+        sim.step(100)
+        places.append(ship_place(sim)[0])
+    assert places[1] - places[0] > 10
+    assert places[2] - places[1] == pytest.approx((places[1] - places[0]) / 2, rel=0.01)
+
+
+def test_the_ship_falls_at_a_fraction(sim):
+    def fallen(dt):
+        sim.reset(timestep=dt)
+        sim.add(0, 0, 0, 0, 1000, "STAR")
+        sim.flush()
+        spawn_ship(sim, 300, 0)
+        sim.step(round(900 / dt))
+        return 300 - ship_place(sim)[0]
+    assert fallen(1) > 20
+    assert fallen(0.5) == pytest.approx(fallen(1), rel=0.02)
+
+
+def test_the_cannon_cools_down_at_a_fraction(sim):
+    sim.batch(["SET gravity 0", "SET timestep 0.5"])
+    spawn_ship(sim, -100, 0)
+    while "Energy cannon" not in sim.ui_get("ship_tool"):
+        sim.press_key("RCTRL")
+
+    def shoot():
+        with sim.hold_key("SPACE"):
+            sim.step(1)
+        sim.step(1)
+    shoot()
+    sim.step(600)  # that shot is far away
+    body = sim.add(0, 0, 0, 0, 5)
+    sim.flush()
+    shoot()
+    sim.step(300)
+    sim.flush()
+    assert body not in [o["id"] for o in sim.objects()]
+
+
+@pytest.mark.parametrize("timestep", [1, 0.5])
+def test_missiles_do_not_live_for_ever(sim, tmp_path, timestep):
+    """They fly less than 1200 units."""
+    path = tmp_path / "people.json"
+    path.write_text(json.dumps({"bodies": [dict(x=2000, y=0, xv=0, yv=0, mass=50, type="TERRESTRIAL", temp=290, life_level=6)]}))
+    sim.load(path)
+    sim.batch(["SET gravity 0", f"SET timestep {timestep}"])
+    spawn_ship(sim, 0, 0)
+    sim.step(round(9000 / timestep))
+    assert sim.objects()[0]["life_level"] == 6
+    ship_place(sim)  # an error when it was destroyed
+
+
+# --- explosions ---------------------------------------------------------------
+
+@pytest.mark.parametrize("kind", ["BLACKHOLE", "NEUTRONSTAR", "TERRESTRIAL"])
+def test_pieces_start_inside_the_body(sim, kind):
+    """Also when the body is smaller than its pieces."""
+    hole = sim.add(50, 20, 0, 0, 100, kind)
+    sim.flush()
+    radius = sim.object(hole)["radius"]
+    sim.ui_set("tools", "Explode object (C)")
+    sim.click(*sim.world_to_window(50, 20))
+    sim.flush()
+    pieces = [o for o in sim.objects() if o["id"] != hole]
+    assert len(pieces) == 25
+    assert all(math.hypot(o["x"] - 50, o["y"] - 20) <= max(0, radius - o["radius"]) + 1e-3 for o in pieces)
+    sim.step(300)
+    assert sim.metrics()["invalid_bodies"] == 0

@@ -202,8 +202,8 @@ public:
 	void incMass(double m) noexcept;
 	bool collision(const CelestialBody& p);
 	void giveID(int i) noexcept;
-	void coolDown(int t) noexcept;
-	void absorbHeat(double e, int t) noexcept;
+	void coolDown(double t) noexcept;
+	void absorbHeat(double e, double t) noexcept;
 	void colonize(int i, const sf::Color& c, std::string_view d, std::string_view cn);
 
 	// Simulation

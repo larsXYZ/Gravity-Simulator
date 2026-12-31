@@ -338,7 +338,7 @@ double CelestialBody::thermalEnergy() const noexcept
 	return tEnergy;
 }
 
-void CelestialBody::coolDown(int t) noexcept
+void CelestialBody::coolDown(double t) noexcept
 {
 	// Thermal radiation loss (Stefan-Boltzmann law)
 	double cooling = calculate_cooling(getTemp(), radius, t);
@@ -361,7 +361,7 @@ void CelestialBody::coolDown(int t) noexcept
 	clampTemperature();
 }
 
-void CelestialBody::absorbHeat(double e, int t) noexcept
+void CelestialBody::absorbHeat(double e, double t) noexcept
 {
 	if (isWorld() && state.made.known())
 	{

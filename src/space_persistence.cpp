@@ -120,7 +120,9 @@ std::string Space::dumpState(const sf::View* view) const
 	}
 	oss << ",\"bodies\":[";
 	bool first = true;
-	for (const auto& p : planets) {
+	for (const auto* list : { &planets, &pending_planets })
+	for (const auto& p : *list) {
+		if (p.isMarkedForRemoval()) continue; // gone with the next update
 		if (!first) oss << ",";
 		first = false;
 		oss << "{\"id\":" << p.getId()
@@ -194,18 +196,43 @@ static size_t jsonValueAt(const std::string& s, const std::string& key, size_t s
 	return std::string::npos;
 }
 
+// The first of this bracket from start on that is not part of a text.
+static size_t jsonBracket(const std::string& s, char bracket, size_t start)
+{
+	bool inText = false;
+	for (size_t pos = start; pos < s.size(); ++pos)
+	{
+		if (s[pos] == '\\') ++pos;
+		else if (s[pos] == '"') inText = !inText;
+		else if (s[pos] == bracket && !inText) return pos;
+	}
+	return std::string::npos;
+}
+
 bool jsonBlock(const std::string& s, const std::string& key, size_t& start, size_t& end)
 {
 	start = jsonValueAt(s, key, 0);
 	if (start != std::string::npos) start = s.find_first_not_of(" \t\r\n", start);
 	if (start == std::string::npos || s[start] != '{') return false;
-	bool inText = false;
-	for (end = start + 1; end < s.size(); ++end)
-	{
-		if (s[end] == '\\') ++end;
-		else if (s[end] == '"') inText = !inText;
-		else if (s[end] == '}' && !inText) { ++end; return true; }
-	}
+	end = jsonBracket(s, '}', start);
+	if (end == std::string::npos) return false;
+	++end;
+	return true;
+}
+
+bool replaceFile(const std::filesystem::path& path, const std::string& text, std::ios::openmode mode)
+{
+	std::filesystem::path unfinished = path;
+	unfinished += ".tmp";
+	std::ofstream out(unfinished, std::ios::trunc | mode);
+	out << text;
+	out.close();
+	std::error_code ec;
+	if (out)
+		std::filesystem::rename(unfinished, path, ec);
+	if (out && !ec)
+		return true;
+	std::filesystem::remove(unfinished, ec);
 	return false;
 }
 
@@ -325,12 +352,7 @@ void Space::saveOptions()
 	if (suppress_option_save) return;
 	const SimConfig config = userOptions(); // not what a scenario has set
 	const std::filesystem::path path = optionsPath();
-	std::ofstream out(path, std::ios::trunc);
-	if (!out)
-	{
-		diag::error("Options", "Could not save options", path.string());
-		return;
-	}
+	std::ostringstream out;
 	out << "{\n";
 	out << "  \"gravity_enabled\": " << (config.gravity_enabled ? 1 : 0) << ",\n";
 	out << "  \"heat_enabled\": " << (config.heat_enabled ? 1 : 0) << ",\n";
@@ -356,8 +378,7 @@ void Space::saveOptions()
 	out << "  \"max_particles\": " << config.max_particles << ",\n";
 	out << "  \"show_console\": " << (config.show_console ? 1 : 0) << "\n";
 	out << "}\n";
-	out.flush();
-	if (!out)
+	if (!replaceFile(path, out.str()))
 		diag::error("Options", "Could not save options", path.string());
 }
 
@@ -474,7 +495,7 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 	const size_t bodiesPos = json.find("\"bodies\"");
 	if (bodiesPos == std::string::npos) { err = "no bodies array"; return false; }
 
-	const size_t bodiesEnd = json.find(']', bodiesPos);
+	const size_t bodiesEnd = jsonBracket(json, ']', bodiesPos);
 	if (bodiesEnd == std::string::npos) { err = "malformed bodies array"; return false; }
 
 	std::vector<Planet> loaded;
@@ -485,7 +506,7 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 	while (true) {
 		size_t objStart = json.find('{', pos);
 		if (objStart == std::string::npos || objStart > bodiesEnd) break;
-		size_t objEnd = json.find('}', objStart);
+		size_t objEnd = jsonBracket(json, '}', objStart);
 		if (objEnd == std::string::npos) break;
 		const std::string obj = json.substr(objStart, objEnd - objStart + 1);
 		pos = objEnd + 1;
@@ -591,7 +612,7 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 
 	// Parse particles into a scratch container first; only committed below.
 	std::unique_ptr<IParticleContainer> newParticles;
-	const size_t particlesPos = json.find("\"particles\"");
+	const size_t particlesPos = jsonValueAt(json, "particles", 0);
 	if (particlesPos != std::string::npos) {
 		const size_t arrStart = json.find('[', particlesPos);
 		const size_t arrEnd = arrStart == std::string::npos ? arrStart : json.find(']', arrStart);
@@ -619,6 +640,10 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 	life_brought.clear();
 	colony_ships.clear();
 	colony_launch_cooldown.clear();
+	ship.clearLanding(); // its body is gone, also when a new one has the same id
+	ship.tug_active = false;
+	ship.tug_target_id = -1;
+	ship.grapple.flying = false;
 	bound.setActiveState(false);
 	endScenario();
 	++sim_epoch;
@@ -721,10 +746,7 @@ bool Space::loadState(const std::string& file, sf::View* view, std::string& err)
 
 bool Space::saveStateToFile(const std::string& path, const sf::View* view) const
 {
-	std::ofstream out(path, std::ios::trunc);
-	if (!out) return false;
-	out << dumpState(view);
-	return out.good();
+	return replaceFile(path, dumpState(view));
 }
 
 bool Space::loadStateFromFile(const std::string& path, sf::View* view, std::string& err)

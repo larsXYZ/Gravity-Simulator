@@ -587,13 +587,15 @@ std::vector<BloomEffect::Lens> BodyRenderer::findLenses(const std::vector<Celest
 {
 	std::vector<BloomEffect::Lens> lenses;
 	const float scale = windowSize.x / view.getSize().x;
+	const float scale_y = windowSize.y / view.getSize().y;
 	const sf::Vector2f middle = sf::Vector2f(windowSize) / 2.0f;
 	for (const auto& body : bodies)
 	{
 		if (body.getType() != BLACKHOLE)
 			continue;
 		const float radius = static_cast<float>(body.getRadius()) * scale;
-		const sf::Vector2f offset = (body.getPosition() - view.getCenter()) * scale;
+		const sf::Vector2f from_centre = body.getPosition() - view.getCenter();
+		const sf::Vector2f offset(from_centre.x * scale, from_centre.y * scale_y);
 		const float reach = BloomEffect::LENS_REACH * radius;
 		if (radius > 1.0f && std::abs(offset.x) < middle.x + reach && std::abs(offset.y) < middle.y + reach)
 			lenses.push_back({ middle + offset, radius });

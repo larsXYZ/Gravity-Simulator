@@ -41,7 +41,7 @@ struct Missile {
 	sf::Vector2f pos;
 	sf::Vector2f vel;
 	double current_speed;
-	int life;
+	double life;
 	int owner_id;
 	sf::Color color;
 };

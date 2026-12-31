@@ -3,6 +3,7 @@
 #include "console.h"
 #include "input.h"
 #include "test_mode.h"
+#include "pixel_view.h"
 
 #include <algorithm>
 #include <string>
@@ -337,7 +338,7 @@ void DiagnosticsUi::drawFallback(sf::RenderWindow& window)
 
 	const sf::Vector2u winSize = window.getSize();
 	const sf::View previousView = window.getView();
-	window.setView(window.getDefaultView());
+	window.setView(pixelView(window));
 
 	const float w = std::min(560.0f, std::max(260.0f, static_cast<float>(winSize.x) * 0.8f));
 	const float x = std::max(0.0f, (static_cast<float>(winSize.x) - w) * 0.5f);
