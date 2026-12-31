@@ -158,3 +158,5 @@ Newest: `trailer_1.5_new2.mp4` with 17C2 (list, then sliders) and 13G3. Waits fo
 
 User (2026-12-31): "the shots where objects are torn apart, like by the black hole and the tidal effect shot, could we make them a bit longer … 50% longer perhaps".
 -> `trailer_1.5_new3.mp4`, 109.6 s, `preview_new3.mp4`: tidal shot 8 -> 12 s (filmed again as 9G3), black hole 2 -> 3.3 s (more of 10aE2). The first jump in the song goes back to bar 10 instead of 12; the supernova is on the same strong beat. Waits for the user, who has not listened to the new join at 0:42.7 yet.
+
+User (2027-01-01): "please start on the trailer?" -> cut new4: as new3, all shots with panels in view filmed again with the finished game (speed buttons instead of the slider, Follow in Object Info), and 16 (gas clouds, their rule has changed). Game folder `captures/film_15c` = Release build of 3198d22.

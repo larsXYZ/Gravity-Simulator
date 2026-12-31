@@ -49,3 +49,5 @@ Fixes: branch `v15/fix-interface` (worktree planets: 2, 3, 5, 6, 8, 9, 13, 11, 1
 `v15/fix-interface` done and reviewed: all nine were real, each with a test except fullscreen (checked without opening one). Folders with å or 雪 need Windows 10 from 1903. Joined with the saves; whole suite runs.
 Waits for the user: shall the 1.5 installer replace an installed 1.4? Then its codes go into `CMakeLists.txt` (`CPACK_WIX_UPGRADE_GUID`): x64 `1F2D9908-EFD7-4103-846C-4AF76AC12DD1`, Win32 `84C7F4EF-F38C-4EFE-8F1E-2FAFADC997D5`. Now: own codes, 1.5 is installed beside 1.4. Must be settled before the release.
 Ideas: the installer also holds about 130 developer files of SFML and TGUI; the launcher looks for its font in the current folder (`main.cpp:187`).
+
+User (2027-01-01) on the five questions: "Lets leave them for now". So: no change to stars that heat each other, cooling remnants, options after F7, Escape with F1; the installer keeps its own codes for now (ask again before building the installers).
