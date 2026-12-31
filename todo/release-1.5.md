@@ -93,3 +93,4 @@ Found by the viewport sketch, reproduced, not changed (ask the user):
 - [x] User: "Also please move the "Follow object button into the "object info" GUI": tool removed, button in Object Info; F follows the body in Object Info, or the ship when none is open, and stops following; closing Object Info stops it
   In `v15/planets` (cd3ab7e) and `play_planets/`, with the feeding gas clouds. Whole Debug suite passed.
 - [ ] Found, waits for the user: the Object Editor closed with its X still counts as open; it comes back with the next object that is selected, and the pencil needs two clicks (older flaw)
+- [x] User: "If you try to move the camera while following the camera shall detach": body and ship, from 3 pixels on; the wheel keeps following. In `v15/planets`; interface, unit and udp tests passed
