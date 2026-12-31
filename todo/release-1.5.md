@@ -7,9 +7,9 @@ Features are closed (user, 2026-12-29: "this is enough features we have now, let
 - [ ] Open questions in `planet-port.md` answered
 - [ ] `world-texts.md`: last texts about real things and the typo "devestating"
 - [ ] Unused code, old scene files in `scenarios/`, finished worktrees and branches, `play_planets/`
-- [ ] Code review of everything since v1.4.0
+- [x] Code review of everything since v1.4.0 -> review-1.5.md
 - [ ] README, CLAUDE.md; release notes: draft in [release-notes-1.5.0.md](release-notes-1.5.0.md), waits for the user
-- [ ] Speed against v1.4 (gas giants are up to 16% slower on one thread)
+- [x] Speed against v1.4: faster nearly everywhere, nothing noticeably slower -> review-1.5.md
 - [ ] Full tests, camera and focus tests while the user is away from the PC
 - [ ] Version 1.5 in game and launcher (`src/main.cpp`), in green (64, 214, 120), chosen by the user; installers x64 and Win32 with `make_installer.bat`
 - [ ] Trailer -> `trailer-1.5.md`

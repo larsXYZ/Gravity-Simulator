@@ -32,3 +32,14 @@ Later (1.6):
 4. A save soon after an explosion forgets which pieces ignore each other
 6. A stretched body that no longer sheds lets dust pass (`space.cpp:504`)
 7. Colliding bodies miss part of the pull in their last half step
+
+## Speed against 1.4.0 (milliseconds, medians, all threads)
+| Bodies / dust | Update | Draw |
+|---|---|---|
+| 100 / 0 | 0.37 -> 0.17 | 10.4 -> 1.9 |
+| 500 / 5000 | 24.1 -> 23.8 | 31.5 -> 2.4 |
+| 1000 / 5000 | 48.7 -> 48.5 | 71 -> 2.3 |
+| Proto-system, first minute | 1.42 -> 0.66 | 4.2 -> 3.8 |
+Slower, not noticeable at 60 pictures a second: a planet filling the screen 2.6 -> 3.1 ms, 1000 giants without a star on one thread +10 to 18%, a generated system 0.103 -> 0.118 ms. Memory does not grow (408 -> 413 MB in 10 minutes at timestep 75).
+
+Fixes: branch `v15/fix-interface` (worktree planets: 2, 3, 5, 6, 8, 9, 13, 11, 1, 7 of the first list) and `v15/fix-saves` (worktree cloudfeed: 4, 12 of the first list; 1, 5, 8, 9 of the second).
