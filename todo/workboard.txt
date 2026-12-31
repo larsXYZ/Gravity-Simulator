@@ -25,7 +25,7 @@ Order: planet-port -> clean-up -> trailer -> release.
 [BUILT]       cloud-feeding Trial: gas clouds become part of close objects; merged into v15/planets, speed waits for the user -> cloud-feeding.md
 [IN_PROGRESS] proto-systems Search for a better start: more mass in orbit instead of in the star -> proto-systems.md
 [IN_PROGRESS] speed-buttons Design B (user: "Lets go five button"), branch v15/speedbuttons: pause, play and two fast levels instead of the timestep slider -> speed-buttons.md
-[IN_PROGRESS] info-click    Small objects are easier to hit with the Info tool (12 pixels)
+[BUILT]       info-click    Small objects are easier to hit with the Info tool (12 pixels), in v15/planets and play_planets
 [IN_PROGRESS] trailer-1.5   Cut new3 with longer torn-apart shots waits for the user -> trailer-1.5.md
 [BUILT]       world-texts   Plain texts about worlds, nothing about the real world -> world-texts.md, info-texts.md
 [PLANNED]     release-1.5   Clean-up, review, tests, installers, notes -> release-1.5.md

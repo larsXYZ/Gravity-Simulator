@@ -94,3 +94,5 @@ Found by the viewport sketch, reproduced, not changed (ask the user):
   In `v15/planets` (cd3ab7e) and `play_planets/`, with the feeding gas clouds. Whole Debug suite passed.
 - [ ] Found, waits for the user: the Object Editor closed with its X still counts as open; it comes back with the next object that is selected, and the pencil needs two clicks (older flaw)
 - [x] User: "If you try to move the camera while following the camera shall detach": body and ship, from 3 pixels on; the wheel keeps following. In `v15/planets`; interface, unit and udp tests passed
+- [x] User: "Its a bit difficult to hit small objects with the info tool": within 12 pixels of the centre, chosen at the press. In `v15/planets` and `play_planets/`; interface and unit tests passed
+- [ ] Waits for the user: the same for Remove, Explode, New object in orbit, Adv orbit and Rings. Remove also goes on removing whatever moves under the held button
