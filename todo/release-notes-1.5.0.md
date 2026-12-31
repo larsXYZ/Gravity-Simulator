@@ -14,7 +14,11 @@
 * New graphics: Smooth edges, day and night sides, and new looks for black holes, explosions and trails
 * Object Info rework: Reads the state of a world in plain words, from its core to its clouds and the life on it, and shows its gravity
 * Better generated systems: They fit the circle you draw and have more variety, with both dead and living worlds, giants and asteroids
+* Better proto-systems: More of the mass stays in orbit around the star, so more worlds form, and some of them come alive
+* Stars gain fuel from the gas that falls into them, so a dying star can be saved for a while
 * New settings: Choose how fast life develops and how fast stars burn, and the size of the automatic boundary, which is now off by default
-* Quality of life: Hotkeys no longer miss quick presses, small masses can be set with decimals, and new objects start in cleaner orbits
+* New speed buttons: Pause, slow, normal, fast and fastest replace the timestep slider. Normal speed is slower than before, and the fastest is faster
+* Follow an object with the new button in Object Info. Drag the view to let go
+* Quality of life: Small objects are easier to click, a double click on an event jumps to its world, hotkeys no longer miss quick presses, small masses can be set with decimals, and new objects start in cleaner orbits
 * Fixed: What is left of an exploded star is no longer flung away, nor are objects placed on top of each other
 * Faster drawing of dust and trails
