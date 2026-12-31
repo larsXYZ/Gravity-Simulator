@@ -3,7 +3,7 @@
 Features are closed (user, 2026-12-29: "this is enough features we have now, lets focus on cleaning up and creating the trailer").
 
 - [ ] Changes from the user's play test of the planets (genesis 40%, base fusion rate 50%, labels, "Life is", class texts, city lights, texts about people)
-- [ ] User has seen them; `v15/planets` merged into `feature/v1.5`
+- [x] User has seen them; `v15/planets` merged into `feature/v1.5` (4ee1ac9, 2026-12-31, "Yes to all")
 - [ ] Open questions in `planet-port.md` answered
 - [ ] `world-texts.md`: last texts about real things and the typo "devestating"
 - [ ] Unused code, old scene files in `scenarios/`, finished worktrees and branches, `play_planets/`
@@ -107,4 +107,4 @@ Found by the viewport sketch, reproduced, not changed (ask the user):
 - [x] The unit check `predictorAgreesAboutCollisions` failed now and then: the test predicted for another size than the body got (its mix is rolled when it is placed). Test corrected, 0 of 200 seeds fail. In the game the preview has the same small gap with "Random"
 - [ ] Waits for the user: closing Object Info while the editor is open, the editor returns with the next object; should that end the editing too?
 - [x] User: "Yes to both": the proto-system text says "Objects" instead of "Planets"; closing Object Info also ends the editing (`v15/planets` 8b05acb, in `play_planets/`)
-- [ ] Asked: the text while dragging a system shows "1063.000000" and "499.999969"; whole numbers instead
+- [x] Whole numbers; before, the text while dragging a system showed "1063.000000" and "499.999969"; whole numbers instead

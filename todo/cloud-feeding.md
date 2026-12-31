@@ -14,7 +14,7 @@ Branch `v15/cloudfeed`. Not in 1.5 before the user has played it and said yes.
 - [ ] Tests: mass, momentum, composition; range; speed with distance; System Insight
 - [ ] Proto-systems compared with and without: stars, worlds, clouds left, living worlds
 - [ ] Brief report with pictures
-- [ ] The user has played it and decided
+- [x] The user has played it and decided: the speed stays (2026-12-31)
 
 ## Trial built (2026-12-31, f847200 on `v15/cloudfeed`, playable in `play_clouds/`)
 
