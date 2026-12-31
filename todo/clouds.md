@@ -1,6 +1,6 @@
 # Clouds from the atmosphere
 
-Status: **DESIGN** (2026-12-29), for v1.6. Nothing is built. Waits for the answers at the end and for `planet-port.md` to be merged.
+Status: **IN_PROGRESS** (2026-12-31), moved to v1.5 by the user, to be built during the night. Look: **drifting patches**, not the bands recommended below (user: "I love the patches, why did you recommend the barrels?"), finer and stretched along the wind: row 4 of `clouds-new.png` (session scratch folder, `clouds/mock2.py`: STRETCH 3.4, FINE 2.6).
 
 > "For 1.6 id also like some clouds based on the atmosphere. The existing systems should feed a cloudiness level. The look shall match the minimalistic look."
 
