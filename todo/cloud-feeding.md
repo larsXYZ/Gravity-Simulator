@@ -27,3 +27,5 @@ NORMAL SPEED IS TIMESTEP 10: 600 time units are 1 second. The times above were m
 
 A cloud of 3 near a living world of 21 boils its seas for a while; life survives. A small world of 7 becomes a gas dwarf. Scenarios and generated systems: the same, they have no clouds. Cost: 0.3 ms per update with 300 clouds. Debug suite passed, one test in `types` corrected afterwards and run alone.
 Suggested: three times slower (`TIME_NEAR` 1,800, `TIME_FAR` 54,000), to be measured. Pictures: `trailer/trailer1.5/captures/cloudfeed/`. The branch does not have the double click on events yet.
+
+User (2026-12-31): "please merge them. i only need one "playtest version"". Merged into `v15/planets`, as built; `play_clouds/` goes away. The speed is still open.
