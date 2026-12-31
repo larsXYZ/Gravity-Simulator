@@ -61,3 +61,4 @@ Small: `space_ui.cpp`, `runsim.cpp`, `space.h`, `space_persistence.cpp`. The sim
 3. **Is the red pause button enough to notice a pause?** Recommended: yes. If not, a large pause icon could show for a moment in the middle.
 
 User (2026-12-31): "Lets make the base speed 50% slower, and increate the max 50%?" -> play 5 instead of 10, fastest 75 instead of 50; slow 2 and fast 20 stay. Numbers above that say "normal speed" or 1x mean timestep 10. Whether 75 is sound is being measured.
+Built (8bd05fd, in `play_planets/`). Measured: 60 is the highest sound timestep. At 75 the Seed misses Dune in Life arrives in 2 of 10 runs when fastest is on during the approach, a very close orbit round a heavy neutron star is flung out, a third of slow small shots miss. Sol, Neighbours and generated systems lose nothing. Suggested: fastest as three updates of 25 per picture (costs computing, exact), or 60. Waits for the user.
