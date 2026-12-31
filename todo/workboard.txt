@@ -33,6 +33,7 @@ Order: planet-port -> clean-up -> trailer -> release.
 [PLANNED]     civ-tech      From single cells to interplanetary weapons: tech, government, population, living standard -> civ-tech-tree.md
 [PLANNED]     civ-battles   Civilizations fight each other: missiles, nukes, death ray -> civ-battles.md
 [DESIGN]      viewports     Small windows that keep an object in sight while you look around -> viewports.md
+[DESIGN]      info-windows  Several Object Info windows (pin), one kind of window with the viewports -> info-windows.md
 [PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped -> heat-effects.md
 
 === BACKLOG =====================================================================

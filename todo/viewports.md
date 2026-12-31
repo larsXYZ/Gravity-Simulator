@@ -4,6 +4,8 @@ Status: **DESIGN** (2026-12-31), idea for v1.6. Nothing is built; four questions
 
 User: "Did you get the message about the viewports? Self contained gui viewports for keeping a specific object visible as the user looks sr ound. An idea for 1.6 but feel free to sketch it our properly"
 
+Goes together with several Object Info windows, one kind of window for both: [info-windows.md](info-windows.md).
+
 ## Summary
 - Object Info gets a button **Keep in view**. It opens a small window, like the others in the game, with a live picture of that object in the middle. The main picture is free to go anywhere. At most four.
 - It shows what the main picture shows there: bodies, dust, light, trails, life. No interface, no coloured maps.
