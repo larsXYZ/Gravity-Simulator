@@ -5,7 +5,7 @@
 * Life in many places: Life can start in the ground, in the ocean, under the ice, on land or in the atmosphere, and spread from there. On land it takes its colour from its star
 * Different forms of life: Life can be based on carbon, methane, sulphur or something more exotic, depending on the world
 * Asteroids: Small bodies are now lumpy and turn. Some carry dormant life that can wake up on the world they hit
-* Gas clouds: Light bodies made of gas are now thin clouds, which merge into giants and stars. Proto-systems begin as a field of them
+* Gas and dust clouds: Light bodies with enough gas are now thin clouds, which merge into worlds, giants and stars, or slowly become part of what is close. Proto-systems begin as a field of them
 * What an object is made of decides what it can become: Only objects with enough gas turn into giants and stars. Rock and metal stay solid until they are crushed into a white dwarf
 * Improved tidal forces: Objects that come too close to something heavy are stretched, heat up, lose their air and stream dust from both ends before they are torn apart
 * New layers: See the orbit of an object (F12), its Lagrange points (F11), and the Roche limit, where objects are torn apart
