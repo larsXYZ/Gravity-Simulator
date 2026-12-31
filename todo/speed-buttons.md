@@ -1,6 +1,6 @@
 # Speed buttons instead of the timestep slider
 
-Status: **IN PROGRESS** (2026-12-31). The user chose B: "Lets go five button".
+Status: **BUILT** (2026-12-31, branch `v15/speedbuttons`). The user chose B: "Lets go five button".
 
 User: "Also can we consider new designs for the timestep slider? maybe play, and two levels og fast forward and a pause? that would simplify things and we could merge in the pause text to be a pause icon instead. subagent design task"
 
