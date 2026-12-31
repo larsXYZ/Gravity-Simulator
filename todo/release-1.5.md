@@ -84,3 +84,8 @@ Found by the viewport sketch, reproduced, not changed (ask the user):
 - 5,000 dust: drawing 1.4-1.7 -> 0.65 ms, updates with 100 to 1,000 bodies 6-9% faster.
 - 1,000 worlds of 1-3 pixels draw in 1.2 ms: a simpler drawing for tiny worlds is not worth it.
 - Not checked with a real mouse in a visible window.
+
+## Found by the user while playing (2026-12-31)
+
+- [x] "Radioactive world" does not fit its column in System Insight: seven type names did not fit, column 80 -> 132 px, Life 160 -> 132, smallest panel width 560 -> 584 (in `v15/planets`, not yet in `play_planets/`)
+- [ ] Molten asteroids far too large: a gas cloud that loses its gas to tides (or merges) stays about 3.9x too wide while it sheds and then shrinks within `SETTLING_TIME` 1500, about 2,900 time units (49 s) over 1.5x. In a proto-system of radius 600 up to 29 at once. Tried 150 for former clouds: a single body keeps the same mass and path; a proto-system plays out slightly differently (59 instead of 53 bodies left, star 609 instead of 615). Suggested: shrink ten times faster, one rule for all bodies (not tried for giants). Waits for the user's yes.
