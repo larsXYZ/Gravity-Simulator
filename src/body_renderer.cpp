@@ -25,12 +25,6 @@ namespace
 	constexpr double CLOUD_ALPHA = 120.0, CLOUD_ALPHA_HOT = 200.0;
 	constexpr double GLOW_AVERAGE = 0.26;       // brightness of a glow over its square
 
-	sf::Color brighten(sf::Color color, double amount)
-	{
-		const auto channel = [amount](int v) { return static_cast<sf::Uint8>(std::clamp(v + amount, 0.0, 255.0)); };
-		return { channel(color.r), channel(color.g), channel(color.b), color.a };
-	}
-
 	// Places on a surface that are the same in every frame.
 	class SurfaceSpots
 	{
@@ -316,8 +310,10 @@ void BodyRenderer::addWorld(const CelestialBody& body)
 	if (!shapes.visibleArea().intersects({ place.position - sf::Vector2f(nearby, nearby), { 2 * nearby, 2 * nearby } }))
 		return;
 
-	const float seas = shapes.isShaded() && body.getMass() >= ASTEROID_LIMIT ? smoothstep(SEAS_FROM_PX, SEAS_FULL_PX, detail) : 0.0f;
+	float seas = shapes.isShaded() && body.getMass() >= ASTEROID_LIMIT ? smoothstep(SEAS_FROM_PX, SEAS_FULL_PX, detail) : 0.0f;
 	WorldLook look = lookOf(body, seas < 1.0f);
+	if (look.bandCount > 0)
+		seas = smoothstep(DETAIL_RADIUS_PX, 2.0 * DETAIL_RADIUS_PX, detail); // wide, so that they are seen earlier
 	addSpecks(look, body, detail);
 	const Outline outline = shapes.isShaded() ? outlineOf(body, detail) : Outline{};
 	if (const AirRing& air = look.air; air.alpha > 0.0)
@@ -337,20 +333,7 @@ void BodyRenderer::addWorld(const CelestialBody& body)
 		}
 	}
 
-	if (body.getType() == GASGIANT && look.gas && detail >= DETAIL_RADIUS_PX)
-	{
-		const double last = body.getBandCount() - 1;
-		double drawn = 2 * radius;
-		for (int i = 0; i < body.getBandCount(); ++i)
-		{
-			const double bandRadius = radius * (1.0 - std::pow(i / last, 3.0));
-			if (drawn - bandRadius < shapes.pixelSize())
-				continue; // the outermost bands are too close together to see
-			shapes.add(ShapeBatch::DISC, place, bandRadius, brighten(look.ground(), body.getBandBrightness(i)));
-			drawn = bandRadius;
-		}
-	}
-	else if (!outline.isRound() || (!look.isPlain() && seas > 0.0f))
+	if (!outline.isRound() || (!look.isPlain() && seas > 0.0f))
 		shapes.addWorld(place, radius, look, look.isPlain() ? 0.0f : seas, outline);
 	else
 		shapes.add(ShapeBatch::DISC, place, radius, look.average);

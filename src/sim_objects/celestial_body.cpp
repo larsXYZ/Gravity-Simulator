@@ -831,7 +831,11 @@ void CelestialBody::updatePlanet(double timestep, bool heat_enabled, double life
 	const PlanetRules::Scenery before = scenery;
 	updateDerived();
 	if (seen && hasScenery) // an impact heats all of it at once
-		scenery = PlanetRules::towards(before, scenery, 1.0 - std::exp(-timestep / SCENERY_TIME));
+	{
+		const double hot = std::clamp((state.surface - SCENERY_HOT_FROM) / (SCENERY_HOT - SCENERY_HOT_FROM), 0.0, 1.0);
+		const double time = SCENERY_TIME * std::pow(SCENERY_HOT_SHARE, hot * hot * (3.0 - 2.0 * hot));
+		scenery = PlanetRules::towards(before, scenery, 1.0 - std::exp(-timestep / time));
+	}
 }
 
 // After updatePlanet: what lives there as one level, and its people.

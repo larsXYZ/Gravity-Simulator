@@ -10,7 +10,7 @@
 namespace
 {
 	// The texture about worlds, as in body.frag: first the waves of all patterns, then for each world
-	// its average colour, its pattern, three texels for each layer, and the last ones for its clouds or its outline.
+	// its average colour, its pattern, three texels for each layer or one for each band, and the last ones for its clouds or its outline.
 	constexpr unsigned WORLD_TEXTURE_SIZE = 512;
 	constexpr std::size_t ROW_BYTES = WORLD_TEXTURE_SIZE * 4;
 	constexpr std::size_t PATTERN_ROWS = 2, WORLD_BYTES = 32 * 4;
@@ -206,7 +206,8 @@ void ShapeBatch::addWorld(const Place& place, double radius, const WorldLook& lo
 			*texel++ = static_cast<sf::Uint8>(v);
 	};
 	put(look.average.r, look.average.g, look.average.b, static_cast<int>(std::lround(std::clamp(detail, 0.0f, 1.0f) * 255.0f)));
-	put(look.pattern, look.layerCount, !outline.isRound() ? 255 : look.hasClouds() ? 1 : 0, look.speckCount);
+	const bool banded = look.bandCount > 0;
+	put(look.pattern, banded ? look.bandCount : look.layerCount, !outline.isRound() ? 255 : banded ? 2 : look.hasClouds() ? 1 : 0, look.speckCount);
 	if (look.speckCount > 0) // then there are no layers to see
 	{
 		put(look.speckColor.r, look.speckColor.g, look.speckColor.b, look.speckColor.a);
@@ -214,6 +215,12 @@ void ShapeBatch::addWorld(const Place& place, double radius, const WorldLook& lo
 		for (int i = 0; i < look.speckCount; ++i)
 			put(byte(0.5f + 0.5f * look.specks[i].x), byte(0.5f + 0.5f * look.specks[i].y), byte(look.specks[i].radius), 0);
 	}
+	else if (banded)
+		for (int i = 0; i < look.bandCount; ++i)
+		{
+			const int from = asWord(look.bands[i].from);
+			put(look.bands[i].brightness + 128, 0, from / 256, from % 256);
+		}
 	else for (int i = 0; i < look.layerCount; ++i)
 	{
 		const WorldLayer& layer = look.layers[i];
@@ -232,7 +239,7 @@ void ShapeBatch::addWorld(const Place& place, double radius, const WorldLook& lo
 		const int turn = angle(outline.turn), byLight = angle(outline.turn - place.lightAngle);
 		put(turn / 256, turn % 256, byLight / 256, byLight % 256);
 	}
-	else if (look.hasClouds()) // only lumpy bodies have an outline, and they have no clouds
+	else if (look.hasClouds() || banded) // only lumpy bodies have an outline, and they have neither
 	{
 		texel = &worldTexels[(worldCount + 1) * WORLD_BYTES - Outline::BUMPS - 4];
 		const int level = asWord(look.cloudLevel), turn = asWord(look.cloudTurn);

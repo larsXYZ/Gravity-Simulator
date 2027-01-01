@@ -222,6 +222,11 @@ const double BREAKUP_DENSER_MIDDLE = 0.6; // of the dust; 0 spreads it evenly fr
 const double BREAKUP_SPEED = 1.0;         // of the pieces at the tips, away from the middle, in speeds of the streams there
 // What is seen of clouds, seas, ice and air follows an impact within about this time (time units). Only a look
 const double SCENERY_TIME = 150.0;
+// On hot ground it follows faster: the time falls from SCENERY_HOT_FROM (surface, K) to this share of it at
+// SCENERY_HOT and above, so that no seas or clouds are left on ground that glows
+const double SCENERY_HOT_FROM = 550.0;
+const double SCENERY_HOT = 850.0;
+const double SCENERY_HOT_SHARE = 0.07;
 // The light of a torn body fades within about this time, while its pieces begin to shine, and its disc sooner.
 // Only seen.
 const double TORN_BODY_FADE = 120.0;

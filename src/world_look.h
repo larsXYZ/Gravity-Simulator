@@ -22,6 +22,13 @@ struct WorldLayer
 // A small round spot, compared with the radius of the disc.
 struct Speck { float x = 0.0f, y = 0.0f, radius = 0.0f; };
 
+// Of a giant, from its south to its north.
+struct GasBand
+{
+	float from = 0.0f;	// how far north it starts, from -1 to 1
+	int brightness = 0;	// added to the colour of its gas
+};
+
 // A plain ring around the world.
 struct AirRing
 {
@@ -34,6 +41,8 @@ struct WorldLook
 {
 	static constexpr int MOST_LAYERS = 9;
 	bool gas = false;	// no ground and no seas
+	int bandCount = 0;	// of a giant, in place of layers
+	std::array<GasBand, maxAtmoLayer> bands;
 	AirRing air;
 	int pattern = 0;
 	sf::Color average;	// of everything on the disc, or only the ground if it was not asked for
@@ -46,11 +55,11 @@ struct WorldLook
 	std::array<Speck, MOST_SPECKS> specks;
 	sf::Color cloudColor = sf::Color::Transparent;	// with how much they hide
 	float cloudLevel = 0.0f;	// where their own pattern is lower than this
-	float cloudTurn = 0.0f;		// how far they have drifted around the pole, from -pi to pi
+	float cloudTurn = 0.0f;		// how far they, or the bands, have drifted around the pole, from -pi to pi
 
 	[[nodiscard]] bool hasClouds() const { return cloudColor.a > 0; }
 	[[nodiscard]] sf::Color ground() const { return layers[0].color; }
-	[[nodiscard]] bool isPlain() const { return layerCount == 1 && layers[0].pole >= 1.0f && !hasClouds(); }
+	[[nodiscard]] bool isPlain() const { return layerCount == 1 && layers[0].pole >= 1.0f && !hasClouds() && bandCount == 0; }
 };
 
 // Light bodies are lumpy: a few waves around the edge of the disc, two to five on a round, with the area of the

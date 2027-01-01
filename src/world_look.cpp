@@ -71,6 +71,9 @@ namespace
 	constexpr int CLOUD_WAVES = 4;	// fewer than the seas: cheaper to draw
 	constexpr double CLOUD_FINE = 2.6, CLOUD_STRETCH = 3.4;	// as in body.frag: finer than the seas, and longer along the wind than wide
 
+	constexpr double BAND_UNEVEN = 0.6;	// how much the widths of the bands of a giant differ
+	constexpr double BAND_TURN_TIME = 120 * PlanetRules::SECOND;	// once around the pole
+
 	constexpr double LUMPY_FULL = 0.3;		// mass; heavier bodies are rounder, up to ASTEROID_LIMIT
 	constexpr double LUMPY_FROM_PX = 2.0, LUMPY_FULL_PX = 5.0;	// radius on the screen
 	constexpr double WAVE_HEIGHTS[Outline::WAVES] = { 0.13, 0.065, 0.045, 0.03 };	// two waves around: longer than wide
@@ -90,6 +93,33 @@ namespace
 				return mix(LAND_COLORS[i].color, LAND_COLORS[i + 1].color, std::max(t, 0.0));
 		}
 		return std::end(LAND_COLORS)[-1].color;
+	}
+
+	// From -pi to pi
+	float turnAfter(const CelestialBody& body, uint64_t start, double turnTime)
+	{
+		const double turns = numberOf(body, start) + body.getAge() / turnTime;
+		return static_cast<float>(2 * PI * (turns - std::floor(turns) - 0.5));
+	}
+
+	int patternNumber(const CelestialBody& body)
+	{
+		return std::min(static_cast<int>(numberOf(body, 990000) * WorldPatterns::COUNT), WorldPatterns::COUNT - 1);
+	}
+
+	void addBands(WorldLook& look, const CelestialBody& body)
+	{
+		look.pattern = patternNumber(body);
+		look.cloudTurn = turnAfter(body, 990020, BAND_TURN_TIME);
+		look.bandCount = body.getBandCount() - 1;
+		double total = 0.0;
+		for (int i = 0; i < look.bandCount; ++i)
+		{
+			look.bands[i] = { static_cast<float>(total), body.getBandBrightness(i) };
+			total += 1.0 + BAND_UNEVEN * (2.0 * numberOf(body, 990030 + i) - 1.0);
+		}
+		for (int i = 0; i < look.bandCount; ++i)
+			look.bands[i].from = static_cast<float>(2.0 * look.bands[i].from / total - 1.0);
 	}
 
 	// Only what is hot may glow.
@@ -513,7 +543,11 @@ WorldLook lookOf(const CelestialBody& body, bool withAverage)
 	WorldLayer& bottom = look.layers[0];
 	bottom.color = look.average = shown(ground);
 	if (look.gas)
+	{
+		if (body.getType() == GASGIANT)
+			addBands(look, body);
 		return look;
+	}
 
 	// Snow lies on the land and on plains of sulphur.
 	const double iced = water.frozen > 0.0 ? std::pow(frozenPart(water), 1.4) : 0.0;
@@ -533,7 +567,7 @@ WorldLook lookOf(const CelestialBody& body, bool withAverage)
 	}
 
 	// All seas fill the same low places.
-	look.pattern = std::min(static_cast<int>(numberOf(body, 990000) * WorldPatterns::COUNT), WorldPatterns::COUNT - 1);
+	look.pattern = patternNumber(body);
 	const Pattern& pattern = patternOf(look.pattern);
 	std::array<double, WorldLook::MOST_LAYERS> covers{ 1.0 };
 	const auto add = [&](double cover, sf::Color color, sf::Color frozen = {}, float pole = WorldLayer::NO_ICE)
@@ -584,8 +618,7 @@ WorldLook lookOf(const CelestialBody& body, bool withAverage)
 		look.cloudColor = withAlpha(shown(color), 255.0 * hidden);
 		const double cover = std::min(sky, CLOUDS_MOST);
 		look.cloudLevel = cloudPatternOf((look.pattern + WorldPatterns::COUNT / 2) % WorldPatterns::COUNT).levelFor(cover);
-		const double turns = numberOf(body, 990020) + body.getAge() / CLOUD_TURN_TIME;
-		look.cloudTurn = static_cast<float>(2 * PI * (turns - std::floor(turns) - 0.5));
+		look.cloudTurn = turnAfter(body, 990020, CLOUD_TURN_TIME);
 		if (withAverage)
 			look.average = mix(look.average, shown(color), hidden * cover / ALL_SEA);
 	}

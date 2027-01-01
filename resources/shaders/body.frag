@@ -49,12 +49,30 @@ vec3 withClouds(vec3 color, vec3 place, float first, float pattern)
     return mix(color, cloud.rgb, cloud.a * clamp(0.5 + (word(shape.xy) - height) / max(fwidth(height) * 1.4, 0.05), 0.0, 1.0)); // 0.05: patches appear softly, not as thin lines
 }
 
+// The bands of a giant along its lines of latitude, with slightly wavy edges that drift around the pole
+vec3 bandColor(vec3 color, vec3 place, float first, vec4 head)
+{
+    float turn = word(texel(first + 30.0).zw), c = cos(turn), s = sin(turn);
+    vec3 turned = vec3(c * place.x + s * place.z, 2.0 * place.y, c * place.z - s * place.x) * 2.2;
+    float north = place.y + 0.011 * roughHeight(6.0 * head.x, turned);
+    float northStep = max(fwidth(north) * 1.4, 0.00001);
+    float bright = texel(first + 2.0).r;
+    for (int i = 1; i < 14; i++)
+    {
+        if (float(i) >= head.y)
+            break;
+        vec4 band = texel(first + 2.0 + float(i));
+        bright = mix(bright, band.r, clamp(0.5 + (north - word(band.zw)) / northStep, 0.0, 1.0));
+    }
+    return color + bright - 128.0 / 255.0;
+}
+
 // Flat shapes for seas and ice on a ball. It does not turn; its north pole leans towards us.
 vec3 worldColor(vec2 p, float world)
 {
     float first = 1024.0 + 32.0 * world;
     vec4 average = texel(first);
-    vec4 head = floor(texel(first + 1.0) * 255.0 + 0.5); // pattern, number of layers, 1 if it has clouds, 255 an outline, number of specks
+    vec4 head = floor(texel(first + 1.0) * 255.0 + 0.5); // pattern, number of layers or bands, 1 if it has clouds, 2 bands, 255 an outline, number of specks
     float pixel = max(0.7 * length(fwidth(p)), 0.00001);
     if (average.a == 0.0) // one colour, and the specks of life on an asteroid in place of layers
     {
@@ -73,6 +91,8 @@ vec3 worldColor(vec2 p, float world)
     p *= vec2(1.0, -1.0) * min(1.0, 0.999 / max(length(p), 0.001));
     float z = sqrt(1.0 - dot(p, p));
     vec3 place = vec3(p.x, p.y * 0.91309 + z * 0.40776, z * 0.91309 - p.y * 0.40776); // WorldPatterns TILT
+    if (head.b == 2.0)
+        return mix(average.rgb, bandColor(average.rgb, place, first, head), average.a);
     float waves = 6.0 * head.x;
     float height = roughHeight(waves, place) + 0.3241 * wave(waves + 4.0, place) + 0.2853 * wave(waves + 5.0, place);
     float pole = abs(place.y);

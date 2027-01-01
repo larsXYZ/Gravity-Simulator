@@ -686,9 +686,9 @@ def struck(sim, folder, mass, timestep=5):
     raise AssertionError("no impact")
 
 
-def far_side(sim, folder):
+def far_side(sim, folder, body=7):
     """The half of the world away from the impact and its dust."""
-    o = sim.object(7)
+    o = sim.object(body)
     sim.cmd(f"CAM TO {o['x']} {o['y']} {o['radius'] * 8} 0")
     return {p: c for p, c in disc(picture(sim, folder), 8).items() if p[0] > 0}
 
@@ -698,11 +698,11 @@ def changed(a, b):
     return sum(not close(a[p], b[p], 10) for p in both) / len(both)
 
 
-def reloaded(sim, folder):
+def reloaded(sim, folder, body=7):
     sim.cmd(f"DUMP {(folder / 'struck.json').as_posix()}")
     sim.load(folder / "struck.json")
     sim.cmd("SET gui 0")
-    return far_side(sim, folder)
+    return far_side(sim, folder, body)
 
 
 @pytest.mark.parametrize("mass, vapour", [(0.005, 0), (0.015, 0.95)])
@@ -740,6 +740,19 @@ def test_sky_and_sea_take_the_same_time_at_any_timestep(sim, tmp_path):
         sim.step(updates)
         seen.append(far_side(sim, tmp_path))
     assert changed(*seen) < 0.05
+
+
+def test_ground_that_glows_shows_no_old_sea_or_sky(sim, tmp_path):
+    """Tides heat a world until it glows within a few updates: what is seen of sea and clouds keeps up."""
+    (tmp_path / "tides.json").write_text(json.dumps({"particles": [], "bodies": [
+        {"id": 7, "x": 0, "y": 0, "xv": 0, "yv": -0.02749, "mass": 355, "type": "GASGIANT", "temp": 260},
+        {"id": 9, "x": 65.12, "y": 0, "xv": 0, "yv": 0.17744, "mass": 55, "type": "TERRESTRIAL", "temp": 297, "age": 47250}]}))
+    sim.load(tmp_path / "tides.json")
+    sim.batch(["SET gui 0", "SET bloom 0", "SET clouds 1", "SET timestep 5", "COMPOSE 9 rock=61 iron=10 water=1.7 n2=78 co2=25 core=4000"])
+    sim.step_until(lambda s: s.object(9)["temp"] > 1100, 20, chunk=1)
+    sim.step(4)
+    seen = far_side(sim, tmp_path, 9)
+    assert changed(seen, reloaded(sim, tmp_path, 9)) < 0.03
 
 
 def test_clouds_drift_and_come_back_from_a_file(sim, tmp_path):
@@ -1032,3 +1045,18 @@ def test_an_asteroid_without_shaders_is_a_disc(tmp_path):
         edge = outline(world_picture(sim, tmp_path, LIVING, 250, across=8, mass=0.005, type="ROCKY"))
         assert max(edge) - min(edge) <= 3
         assert not any("body.frag" in e for e in sim.errors())
+
+
+def test_bands_of_a_giant_run_across_it(sim, tmp_path):
+    """Seen from the side, not as rings around the middle, which would look the same after a quarter turn."""
+    sim.reset()
+    giant = sim.add(0, 0, 0, 0, 300, "GASGIANT")
+    sim.batch(["SET gui 0", "SET bloom 0", "SET heat 0"])
+    sim.step(1)
+    sim.cmd(f"CAM TO 0 0 {sim.object(giant)['radius'] * 5} 0")
+    image = picture(sim, tmp_path).convert("RGB")
+    x, y = image.width // 2, image.height // 2
+    reach = image.width // 7
+    spots = [(i, j) for i in range(-reach, reach, 3) for j in range(-reach, reach, 3) if i * i + j * j < reach * reach]
+    turned = sum(image.getpixel((x + i, y + j)) != image.getpixel((x - j, y + i)) for i, j in spots) / len(spots)
+    assert turned > 0.3, turned
