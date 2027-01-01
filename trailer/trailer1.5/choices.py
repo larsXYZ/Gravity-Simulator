@@ -41,7 +41,7 @@ def clips_of(shot):
         if head == shot and (v != "A" or clip in THE_CUT.get(shot, (clip,))): found.setdefault(v, []).append(clip)
     from versions import SAME
     for (clip, v) in SAME:
-        if clip.split("_")[0] == shot: found.setdefault(v, []).append(clip)
+        if clip.split("_")[0] == shot and clip not in found.setdefault(v, []): found[v].append(clip)
     if "A" in found and shot in THE_CUT: found["A"] = list(THE_CUT[shot])
     return found
 

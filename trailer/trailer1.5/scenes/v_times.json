@@ -328,5 +328,11 @@
   "glows": 636
  },
  "v_1F.json hit cca9068f4495 93635c683c7a": 1902,
- "v_1F.json seed 9fc5b18d cca9068f4495 93635c683c7a": 1
+ "v_1F.json seed 9fc5b18d cca9068f4495 93635c683c7a": 1,
+ "v_9K2.json torn e72bd4d13838 4821d2a23459": {
+  "SHEDDING": 713,
+  "BREAKUP": 953,
+  "boils": 549,
+  "glows": 636
+ }
 }

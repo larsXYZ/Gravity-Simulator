@@ -983,6 +983,14 @@ for (clip, v), e in list(EMPHASIS.items()):
 
 # ----------------------------------------------------------------
 
+# Gas giants seen from the side (captures/film_15e, cut new9): only what shows a giant large is filmed again; SAME keeps the takes of the other clips
+for clips, old, new in ((("2_ice", "2_lava", "2_gold", "2_giant"), "D2", "D3"), (("6_ice", "6_sea", "6_giant"), "H3", "H4"), (("9",), "K2", "K3"), (("11_orbit", "11_roche", "11_lagrange"), "A2", "A3")):
+    for c in clips:
+        JOBS[c, new] = JOBS[c, old]
+        if c in ("2_ice", "2_lava", "2_gold", "6_ice", "6_sea"): SAME[c, new] = old      # no giant in these
+        if (c, old) in EMPHASIS: EMPHASIS[c, new] = EMPHASIS[c, old]
+
+
 def build():
     """Radii come from the game, so that a new build needs nothing by hand."""
     with Studio(quick=True) as f:

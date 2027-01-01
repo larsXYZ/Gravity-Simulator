@@ -223,7 +223,7 @@ FOLLOWS = {36: 28, 44: 36, 106: 103, 109: 106}      # the same header goes on: i
 TITLE = (16, 20)               # beats
 
 
-BREAKUP_BEAT = {"G3": 12, "K": 8, "K2": 8}      # the versions of 9 that are 18 (K2: 20) beats long, and the beat of the shot on which the world bursts
+BREAKUP_BEAT = {"G3": 12, "K": 8, "K2": 8, "K3": 8}      # the versions of 9 that are 18 (K2: 20) beats long, and the beat of the shot on which the world bursts
 
 
 def use_long(on=True):

@@ -174,3 +174,5 @@ User (2027-01-01): "Gems" instead of "Rubies": "Sure do it." (branch `v15/gems`;
 
 User (2027-01-01), after new7: "When we show of the supernova it does not seem to grow evenly? Is there a reason for that? Alos isnt it a bit weird how the planets are kind of seen from the side while gas giants are shown top down?" -> new8: the star grows in one even, faster and faster swell instead of a step on each beat. Giants: trial with bands seen from the side (branch `v15/giant-bands`), pictures first; if the user takes it, all shots with giants are filmed again.
 -> new8 made (2027-01-01), waits for the user: `trailer_1.5_new8.mp4`, `preview_new8.mp4` = new7 with 10bE4 (one swell, faster and faster up to the burst, from gold to warm white). Clip: `supernova_new8.mp4`; old and new as a graph: `star_growth_new8.png`.
+
+User (2027-01-01): "I like B, and try to finish up the trailer.. I am running out of tokens." -> new9 = new8 with 2, 6, 9 and 11 filmed again (giants from the side, game `captures/film_15e`): `trailer_1.5_new9.mp4`, `preview_new9.mp4`. check.py: only the header over 7E. Waits for the user: final?
