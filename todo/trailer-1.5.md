@@ -168,3 +168,5 @@ User (2027-01-01), after new4P: "Redo the first shot with a differen planet  2 t
 
 User (2027-01-01), after new5: "Things look fine 1. You can cut the scene of the black hole eating the olanet (right after tidal forces scene) 2. Does "rubies" make sense? Could we call it something else?" -> picks of new5 are final (1F, 16P), new6 without 10a. If the slider "Rubies" gets another name, shot 17 has to be filmed again.
 -> new6 made (2027-01-01): `trailer_1.5_new6.mp4`, `preview_new6.mp4`, 109.6 s, same music as new5. The hole (10a) is out: shot 9 goes on for 2 more beats (9K2), the star swells on four beats before the burst (10bE3). Clip: `supernova_new6.mp4`. Waits for the user: music and swelling; the word for "Rubies" (then shot 17 again).
+
+User (2027-01-01): "Gems" instead of "Rubies": "Sure do it." (branch `v15/gems`; shot 17 again). And: "In the opening shot as the asteroid hits there is a sudden jump in the clouds, could this be smoothed out somehow?" -> looked for in the game itself (branch `v15/soft-clouds`), then shot 1 again.
