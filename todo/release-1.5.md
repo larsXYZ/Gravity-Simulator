@@ -108,3 +108,5 @@ Found by the viewport sketch, reproduced, not changed (ask the user):
 - [ ] Waits for the user: closing Object Info while the editor is open, the editor returns with the next object; should that end the editing too?
 - [x] User: "Yes to both": the proto-system text says "Objects" instead of "Planets"; closing Object Info also ends the editing (`v15/planets` 8b05acb, in `play_planets/`)
 - [x] Whole numbers; before, the text while dragging a system showed "1063.000000" and "499.999969"; whole numbers instead
+- [x] Seas and clouds stayed too long on ground that begins to glow (side effect of the soft clouds): on `v15/soft-hot` edfd55e, to be merged with the giants
+- [ ] User: "isnt it a bit weird how the planets are kind of seen from the side while gas giants are shown top down?" Trial built, `v15/giant-bands` fdb6eb3, pictures `trailer/trailer1.5/captures/giants/`: B bands at the tilt of the worlds (recommended, not slower), C straight, A today. Waits for the user. If B or C: a picture test, a line in CLAUDE.md, trailer shots with giants again
