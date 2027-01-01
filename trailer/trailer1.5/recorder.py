@@ -89,7 +89,7 @@ class Studio(Film):
     """A hidden game with a film camera. quick: half the size, to try things out."""
     def __init__(s, quick=False, size=None, **k):
         w, h = size or ((960, 540) if quick else (1920, 1080)); super().__init__(w, h, **k); s.quick = quick; s.pixel = 1 if quick else 1920 / w      # a smaller window is enlarged to 1920x1080
-        s.mouse, s.down = None, False; s.version, s.extra = None, {}      # A to E: written behind the name of the take (versions.py)
+        s.mouse, s.down = None, False; s.dry = False; s.version, s.extra = None, {}      # A to E: written behind the name of the take (versions.py)
 
     def scene(s, path, *a, **k):
         super().scene(path, *a, **k); s.used = [Path(path)]; s.seed = k.get("seed")
@@ -133,6 +133,7 @@ class Studio(Film):
         """Records. frame(t, o) is called once per picture with the time and the bodies (id -> OBJECT, None when gone) as they
         are at the last picture (dry: no pictures, only the marks), and returns the timestep for this one (or (timestep, updates); 0 to stand still) and a
         function that gives the camera from the bodies as they are after it. over(picture, t): changes the finished picture."""
+        dry = dry or s.dry      # s.dry: of a whole take
         if s.version: name = f"{name}_{s.version}"
         if s.quick: out = CAP / "quick" / f"{name}.mkv"
         else: out = next(p for n in range(1, 1000) if not (p := CAP / "raw" / f"{name}_take{n}.mkv").exists())      # never over an older one

@@ -7,20 +7,23 @@ from common import *
 DUNE = 34          # the id decides where the seas of a world lie
 
 
-def opening(name="opening", id=DUNE, moon=None, speed=.9, side=147, course=141, radius=None):
+def opening(name="opening", id=DUNE, moon=None, speed=.9, side=147, course=141, radius=None, star=(), made=None, r=1960, temp=284, people=(0, 50, 0), near=((14, 380, .62, 740), (24, 620, .35, 690)),
+            belt=(1060, 1260, 7000, 4.5), giant=(2800, .05), blue=(3150, .94), cairn=(170, 270), flight=None, age=None):
     """Shots 1 and 8: a yellow star, five worlds, a belt; the third world is a desert with two small lakes, and without luck: life
-    does not start there by itself. A dark asteroid with life in its ground is on its way to it, through the belt."""
+    does not start there by itself. A dark asteroid with life in its ground is on its way to it, through the belt.
+    For other worlds (1F to 1H): star: (mass, temperature); made, r, temp: of the world, people: the colour that they give to the land; near: the two inner worlds (mass, distance,
+    angle, temperature); belt: (from, to, amount, size); giant, blue: (distance, angle); cairn: distance and temperature of the moon; flight: time until the hit; age: moves the clouds."""
     s = Scene()
-    c = sun(s)
-    s.orbit(c, "Ember", "ROCKY", 14, 380, .62, 740, "rock=60 iron=40 core=1500", ccw=-1, id=1)
-    s.orbit(c, "Haze", "TERRESTRIAL", 24, 620, .35, 690, "rock=68 iron=32 co2=300 n2=10 core=2700 isotopes=0.1", ccw=-1, id=2)
-    d = s.orbit(c, "Dune", "TERRESTRIAL", 55, 1960, .97, 284, DESERT.replace("n2=45", "n2=78") + " luck=0.01", ccw=-1, id=id, life_level=0, civ_r=0, civ_g=50, civ_b=0)    # the colour of its people tints the land: hardly any change
-    s.moon(d, "Cairn", "ROCKY", 6, 170, CAIRN if moon is None else moon, 270, MOON, id=5)    # so far that no ship gets there before the title
-    g = s.orbit(c, "Goliath", "GASGIANT", 125, 2800, .05, 170, "gas=90 water=4 rock=4 iron=2 h2=199 ch4=1 core=6000 isotopes=0.3", ccw=-1, id=7)
+    c = sun(s, *star)
+    s.orbit(c, "Ember", "ROCKY", *near[0], "rock=60 iron=40 core=1500", ccw=-1, id=1)
+    s.orbit(c, "Haze", "TERRESTRIAL", *near[1], "rock=68 iron=32 co2=300 n2=10 core=2700 isotopes=0.1", ccw=-1, id=2)
+    d = s.orbit(c, "Dune", "TERRESTRIAL", 55, r, .97, temp, (made or DESERT.replace("n2=45", "n2=78")) + " luck=0.01", ccw=-1, id=id, life_level=0, civ_r=people[0], civ_g=people[1], civ_b=people[2], **(dict(age=age) if age else {}))    # the colour of its people tints the land: hardly any change
+    s.moon(d, "Cairn", "ROCKY", 6, cairn[0], CAIRN if moon is None else moon, cairn[1], MOON, id=5)    # so far that no ship gets there before the title
+    g = s.orbit(c, "Goliath", "GASGIANT", 125, *giant, 170, "gas=90 water=4 rock=4 iron=2 h2=199 ch4=1 core=6000 isotopes=0.3", ccw=-1, id=7)
     s.ring(g, 27, 50, 2500, 1.4, 250)
-    s.orbit(c, "Mist", "GASGIANT", 60, 3150, .94, 160, "water=60 rock=18 gas=17 iron=5 h2=195 ch4=5 core=4000 isotopes=0.3", ccw=-1, id=8)
-    s.ring(c, 1060, 1260, 7000, 4.5, 250, ccw=-1)
-    s.rest(); miss = incoming(s, d, FLIGHT, speed, side, course, radius or RADIUS)
+    s.orbit(c, "Mist", "GASGIANT", 60, *blue, 160, "water=60 rock=18 gas=17 iron=5 h2=195 ch4=5 core=4000 isotopes=0.3", ccw=-1, id=8)
+    s.ring(c, *belt, 250, ccw=-1)
+    s.rest(); miss = incoming(s, d, flight or FLIGHT, speed, side, course, radius or RADIUS)
     s.save(name, timestep=5, life_rate=1, max_particles=20000); return miss
 
 

@@ -293,5 +293,29 @@
   "sea": 46446
  },
  "v_16C.json star 12 6e4038fd9956 6156eaa477ea": 255,
- "v_16P.json star 8.0 365b8a687bf6 6156eaa477ea": 218
+ "v_16P.json star 8.0 365b8a687bf6 6156eaa477ea": 218,
+ "v_1G.json hit 769a82325031 6156eaa477ea": 1352,
+ "v_1F.json hit 2c5da7d9d379 6156eaa477ea": 1902,
+ "v_1H.json hit dcf2a98a4736 6156eaa477ea": 1902,
+ "v_1H.json seed 83ebb3e3 dcf2a98a4736 6156eaa477ea": 1,
+ "v_1F.json seed 22a3c679 2c5da7d9d379 6156eaa477ea": 1,
+ "v_1G.json seed 24a40f27 769a82325031 6156eaa477ea": 8,
+ "v_9K.json torn e72bd4d13838 6156eaa477ea": {
+  "SHEDDING": 713,
+  "BREAKUP": 953,
+  "boils": 549,
+  "glows": 636
+ },
+ "v_1G.json hit d6e3fbb80956 6156eaa477ea": 1352,
+ "v_1F.json hit cca9068f4495 6156eaa477ea": 1902,
+ "v_1H.json hit 2c88e44f9969 6156eaa477ea": 1902,
+ "v_1H.json seed 83ebb3e3 2c88e44f9969 6156eaa477ea": 1,
+ "v_1F.json seed 4a3e9c2d cca9068f4495 6156eaa477ea": 1,
+ "v_1G.json seed ee57e264 d6e3fbb80956 6156eaa477ea": 23,
+ "v_1G.json hit eca1906fc12f 6156eaa477ea": 1652,
+ "v_1H.json hit 0b58c74c9157 6156eaa477ea": 1902,
+ "v_1H.json seed 83ebb3e3 0b58c74c9157 6156eaa477ea": 1,
+ "v_1G.json seed 008df6e0 eca1906fc12f 6156eaa477ea": 6,
+ "v_8F.json seed 401b30966876 6156eaa477ea": 1,
+ "v_1F.json seed 19ff6065 cca9068f4495 6156eaa477ea": 1
 }

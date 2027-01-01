@@ -80,6 +80,32 @@ JOBS["1", "E"] = lambda f: start(f, "v_1E.json", world=23, times=[(2.4, 950), (3
     widths=[(0, 4300), (.8, 4000), (1.4, 3300), (2.5, 420), (3.1, 12), (3.6, 8), (4.1, 28), (4.6, 88), (5.7, 56), (6.7, 45), (9.7, 41), (17.7, 35)]), None
 
 
+# F, G, H: the story and the camera of 1C with other worlds (the user's wish for cut new5). Less than a fifth of gold or gems colours the ground and leaves the life as it is;
+# its colour comes from the star: green, purple under a red dwarf, red under a blue-white star. radius: of the world in the game.
+TURN_ = 126000      # as TURN below: the age puts the clouds where they leave the land free
+NEW_WORLDS = {
+    "F": dict(id=19, age=.375 * TURN_, made="rock=50 iron=10 gems=11 water=1.7 isotopes=0.2 n2=78 co2=25 core=4000", radius=7.860, r=1900, temp=296),
+    "G": dict(id=44, age=.25 * TURN_, made="rock=70 iron=12 gold=13 water=1.5 isotopes=0.2 n2=40 co2=80 core=4000", radius=7.610, r=368, temp=292, star=(650, 2800), people=(60, 20, 90), near=((14, 130, .62, 700), (24, 215, .35, 480)),
+              belt=(900, 1020, 7000, 4), giant=(1750, .05), blue=(2200, .94), cairn=(60, 270), side=205, course=200, flight=1650),
+    "H": dict(id=39, age=.75 * TURN_, made="rock=58 iron=34 water=2.2 isotopes=0.2 n2=90 co2=20 core=4000", radius=7.441, r=3320, temp=281, star=(2050, 7380), people=(120, 20, 30), near=((14, 640, .62, 760), (24, 1050, .35, 700)),
+              belt=(1960, 2200, 9000, 5.5), giant=(4500, .05), blue=(4950, .94), cairn=(170, 240))}
+
+
+@scene
+def new_openings():
+    """The moon stands so that the asteroid just misses it, as in 1C."""
+    for v, k in NEW_WORLDS.items():
+        best = min((abs(scenes15.opening(f"v_1{v}", moon=m / 400, **k)[0] - 7.5), m / 400) for m in (range(80, 150) if v == "G" else range(100, 145)))
+        print("1" + v, "moon", best, scenes15.opening(f"v_1{v}", moon=best[1], **k))
+
+
+RIDE = dict(times=[(2.2, 950), (3.0, 400), (3.6, 250), (4.35, 192), (4.75, 95), (5.0, 44), (5.7, 17)], turn=2.0, spot=(.69, .5), lead=(.40, .46), follow=(.6, 2.8))      # as 1C
+ride = lambda w0: [(0, w0), (.8, w0 * 40 / 43), (1.4, w0 * 30 / 43), (2.3, 300), (2.9, 10), (3.5, 6.2), (4.3, 17), (4.7, 21), (5.05, 38), (5.7, 38), (6.7, 33), (9.7, 32), (17.7, 28)]
+JOBS["1", "F"] = lambda f: start(f, "v_1F.json", world=19, **RIDE, widths=ride(4300)[:-3] + [(6.7, 34), (9.7, 33.5), (17.7, 29.5)]), None      # a little wider: this world is larger than that of 1C
+JOBS["1", "G"] = lambda f: start(f, "v_1G.json", world=44, **RIDE | dict(times=[(1.5, 1150), (2.2, 800), (3.0, 330), (3.6, 160), (4.35, 68), (4.75, 50), (5.0, 38), (5.7, 17)]), widths=ride(3100), w0=3100, fast=95), None
+JOBS["1", "H"] = lambda f: start(f, "v_1H.json", world=39, **RIDE, widths=ride(6400), w0=6400), None
+
+
 # ---------------------------------------------------------------- 2: kinds of worlds
 
 SEA, ICE, LAVA = (next(k[5] for k in KINDS if k[0] == n) for n in ("sea", "ice", "lava"))
@@ -354,10 +380,11 @@ spread("E", (.58, .44), (.51, .44), [(0, 50), (1, 58), (3.2, 100), (5.5, 134), (
 
 # ---------------------------------------------------------------- 9, 10: destruction
 
-def tidal(version, build_, id, k, w, fx, fy, air=False, slow=None):
+def tidal(version, build_, id, k, w, fx, fy, air=False, slow=None, plan=None, seconds=12, least=40):
     """k: share of the way from the giant to the world at which the camera looks; the rest as in take9.
     air: slowest while the rim of air thins (from the first streams to about halfway to the breakup).
-    slow: [(second of the take without it, second of this one)]: smaller timesteps in parts of the take; the camera goes with what happens."""
+    slow: [(second of the take without it, second of this one)]: smaller timesteps in parts of the take; the camera goes with what happens.
+    plan: from the measured times to (second, simulated time), in place of the one below; least: mass from which the world still counts as whole."""
     late = lambda points: [(round(float(np.interp(t, *zip(*slow))), 3), v) for t, v in points] if slow else points
     k, w, fx, fy = map(late, (k, w, fx, fy))
     file = f"v_9{version}.json"; BUILD.append(lambda: build_(file[:-5]))
@@ -366,25 +393,26 @@ def tidal(version, build_, id, k, w, fx, fy, air=False, slow=None):
         T = times(f, file, "torn", m); a, b, sea = T["SHEDDING"], T["BREAKUP"], T["boils"]; f.scene(SC / file, 1); ghost = {}
         c = [(0, sea - 75), (2, sea - 20), (3.4, sea - 2), (4.2, sea + 12), (5.3, T["glows"]), (6, max(a + 20, T["glows"] + 15)), (7.8, b), (9.2, b + 50), (10.5, b + 130), (12, b + 250)]
         if air: c = [(0, sea - 75), (2, sea - 15), (3, sea), (3.7, sea + 14), (4.5, T["glows"]), (4.95, a + 2), (6.8, a + .45 * (b - a)), (7.8, b)] + c[-4:][1:]
+        if plan: c = plan(T)
         step = clock(late(c)); until(f, c[0][1])
         def frame(t, o):
             dt = step(t); g = o[7]
-            if o[id] and o[id]["mass"] > 40: ghost.update(p=[o[id][c] - g[c] for c in "xy"], v=[o[id][c + "v"] - g[c + "v"] for c in "xy"])
+            if o[id] and o[id]["mass"] > least: ghost.update(p=[o[id][c] - g[c] for c in "xy"], v=[o[id][c + "v"] - g[c + "v"] for c in "xy"])
             else:
                 f.mark("torn")
                 for _ in range(4):
                     r = math.hypot(*ghost["p"]); q = -G * (g["mass"] + 60) / r ** 3; ghost["v"] = [v + q * p * dt / 4 for v, p in zip(ghost["v"], ghost["p"])]; ghost["p"] = [p + v * dt / 4 for v, p in zip(ghost["v"], ghost["p"])]
             def camera(o):
-                p = [o[id][c] - o[7][c] for c in "xy"] if o[id] and o[id]["mass"] > 40 else ghost["p"]; s = path(t, k)
+                p = [o[id][c] - o[7][c] for c in "xy"] if o[id] and o[id]["mass"] > least else ghost["p"]; s = path(t, k)
                 return f.at((o[7]["x"] + s * p[0], o[7]["y"] + s * p[1]), path(t, w, log=True), path(t, fx), path(t, fy))
             return updates(dt), camera
-        f.film("shot09", slow[-1][1] if slow else 12, frame, [7, id])
+        f.film("shot09", slow[-1][1] if slow else seconds, frame, [7, id])
     JOBS["9", version] = take, None
 
 
-def giant_and(world=LIVING, id=27, giant=JUPITER, turn=-.10, flip=False, closest=48, temp=290, gtemp=260, ring=None, age=0):
+def giant_and(world=LIVING, id=27, giant=JUPITER, turn=-.10, flip=False, closest=48, temp=290, gtemp=260, ring=None, age=0, mass=70, big=395, start=150, far=420):
     def build(name):
-        s = Scene(); g = s.add("Goliath", "GASGIANT", 395, (0, 0), (0, 0), gtemp, giant, id=7); p = s.add("Tide", "TERRESTRIAL", 70, (0, 0), (0, 0), temp, world, id=id, age=age * TURN); fall(s, g, p, closest, 150, 420, turn)
+        s = Scene(); g = s.add("Goliath", "GASGIANT", big, (0, 0), (0, 0), gtemp, giant, id=7); p = s.add("Tide", "TERRESTRIAL", mass, (0, 0), (0, 0), temp, world, id=id, age=age * TURN); fall(s, g, p, closest, start, far, turn)
         if flip:
             for b in (g, p): b["x"] *= -1; b["xv"] *= -1
         if ring: s.ring(g, *ring, 220)
@@ -409,6 +437,12 @@ NINE["G2"] = (giant_and(id=17, age=.2), *NINE["G"][1:])
 for v, a in NINE.items(): tidal(v, *a, air=True)
 # G3: G2 with half as much time again: from the first streams to the breakup 5.5 s instead of 2.85, then 4 s instead of 2.7 for the arc
 tidal("G3", *NINE["G2"], air=True, slow=[(0, 0), (4.95, 4.95), (6.8, 8.2), (7.8, 10.47), (10.47, 14.47), (12, 16.5)])
+
+# K: less before, more after (the user's wish for cut new5). The world of G3, half as heavy and on a rounder orbit, so that what is left of it goes round the giant within the shot instead of far out:
+# about 5.3 s until it bursts (0.5 s into the take the shot begins), then 6.7 s: an arc, a ring round the giant, a piece that falls into it on beat 17; time runs faster and faster and the camera opens up.
+tidal("K", giant_and(id=17, age=.2, mass=35, big=355, closest=46, start=89.99, far=90), 17, [(0, .88), (3, .97), (5.83, .97), (6.6, .85), (7.6, .42), (9, .06), (10.2, 0), (13.1, 0)],
+      [(0, 54), (2, 42), (3.5, 43), (4.8, 49), (5.83, 55), (6.6, 84), (7.5, 160), (8.3, 266), (9.3, 368), (10.5, 425), (13.1, 475)], [(0, .62), (5.8, .64), (7.2, .68), (8.1, .725), (9.3, .68), (10.5, .63), (13.1, .60)], [(0, .42), (5.8, .46), (7.2, .49), (8.1, .49), (9, .52), (10.2, .55), (13.1, .50)], least=12, seconds=13.1,
+      plan=lambda T: [(0, T["boils"] - 30), (.5, T["boils"] - 20), (1.3, T["boils"] + 4), (2.3, T["SHEDDING"] + 2), (4.2, T["SHEDDING"] + .55 * (T["BREAKUP"] - T["SHEDDING"])), (5.83, T["BREAKUP"]), (7, T["BREAKUP"] + 110), (8.3, T["BREAKUP"] + 430), (10, T["BREAKUP"] + 1120), (12.5, T["BREAKUP"] + 2640), (13.1, T["BREAKUP"] + 3010)])
 
 
 def eaten(version, w, fx, fy, star=(900, 3000), closest=80, turn=-.1, flip=False, after=((3, 90), (6, 340), (8, 368)), far=620):
@@ -859,6 +893,25 @@ making("C2", DRY, 17, (.29, .44, 36, 31), [("pick", beat_(1), beat_(2), "Ruby wo
 
 # ---------------------------------------------------------------- filmed again with clouds and gas clouds (captures/film_15): the user's choice, called C2, D2 ...
 
+def after_opening(v, seed8=None):
+    """The world of 1F (or 1G, 1H) as it is at the end of the opening, for shots 8 and 13: v_8<v>.json and v_13<v>.json."""
+    with Studio(quick=True) as f:
+        tmp = Path(f.folder.name) / "dump.json"; f.dry = True; JOBS["1", v][0](f); f.dry = False; f.cmd(f"DUMP {tmp.as_posix()}"); d = json.loads(tmp.read_text(encoding="utf8"))
+        takes.settle(d, NEW_WORLDS[v]["id"]); (SC / f"v_8{v}.json").write_text(json.dumps(d), encoding="utf8"); small(SC / f"v_8{v}.json")
+        next(b for b in d["bodies"] if b["id"] == NEW_WORLDS[v]["id"]).update(life_timer=0, life_level=5); (SC / f"v_13{v}.json").write_text(json.dumps(d), encoding="utf8"); small(SC / f"v_13{v}.json")
+
+
+def settlers(v):
+    """8A with the world of 1F: the seed whose ship lands closest to 6.95 s, as in 8A2."""
+    def take(f):
+        w = dict(scene=f"v_8{v}.json", world=NEW_WORLDS[v]["id"])
+        def seed(): found = {n: colonies(f, n, dry=True, **w).get("colony", 99) for n in range(1, 7)}; print(found); return min(found, key=lambda n: abs(found[n] - 6.95))
+        colonies(f, times(f, w["scene"], "seed", seed), **w)
+    JOBS["8", v] = take, None
+
+
+settlers("F")
+saved("K", "City world", target="Dune", load="v_13F.json", row="scenario_Desert_star", rate=1.5, widths=((0, 290), (.4, 200), (1.3, 60), (5.7, 48)), top=400, dialog=(2.3, (960, 24)), below=True)      # 13G4 with the world of 1F
 saved("G2", "City world", target="Dune", load="v_14B.json", row="scenario_Desert_star", rate=1.5, widths=((0, 290), (.4, 200), (1.3, 60), (5.7, 48)), top=400, dialog=(2.3, (960, 24)))      # four scenarios in the menu
 saved("G3", "City world", target="Dune", load="v_14B.json", row="scenario_Desert_star", rate=1.5, widths=((0, 290), (.4, 200), (1.3, 60), (5.7, 48)), top=400, dialog=(2.3, (960, 24)), below=True)      # the mouse does not cross the scenarios of the game, whose descriptions would show
 AGAIN = {"1": "C", "2": "D", "3": "F", "4": "F", "5": "K", "6": "H", "7": "E", "8": "A", "9": "G", "10_hole": "E", "10_supernova": "E", "11": "A", "12": "A", "13": "G", "14": "D", "15": "H"}
@@ -899,7 +952,8 @@ def run(key, quick):
 
 if __name__ == "__main__":
     args = sys.argv[1:]; quick = "--quick" in args; n = int(args.pop(args.index("-j") + 1)) if "-j" in args else 1; args = [a for a in args if not a.startswith("-")]
-    if "--scenes" in sys.argv: build()
+    if "--after" in sys.argv: after_opening(args[0][-1])      # --after 1F
+    elif "--scenes" in sys.argv: build()
     elif "--list" in sys.argv: print(*sorted(f"{a}_{b}" for a, b in JOBS))
     elif n == 1:
         for k in names(args): run(k, quick)

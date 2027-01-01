@@ -3,6 +3,7 @@
     python trailer/trailer1.5/edit/cut.py --preview    960x540  -> trailer/trailer1.5/captures/trailer/preview.mp4
     python trailer/trailer1.5/edit/cut.py              1920x1080 @ 60 -> .../captures/trailer/trailer_1.5.mp4
     python trailer/trailer1.5/edit/cut.py --pick "1B 2A 10aC" --name preview_mine --preview     with these versions of the shots (all others A)
+    python trailer/trailer1.5/edit/cut.py --clip 9 --pick "..." --name shot9     only this shot and a second of the next, 720p with music
     python trailer/trailer1.5/edit/check.py [--preview] [--name preview_mine]        checks and contact sheet
 
 Takes: captures/broll15/best.json names the take of a clip; without an entry the newest finished one is used.
@@ -169,9 +170,9 @@ def plan(picks=None):
     for i, c in enumerate(clips("15", "15_methane", "15_sulphur", "15_gold")): real(68 + 2 * i, 70 + 2 * i, c, 1.2, 15)
     # 8: colonies; the ship lands on bar 20
     c, = clips("8", "8"); on_beat(74, 84, c, T[c].moment("colony", 6.97), 6, 8)
-    # 9: torn apart, on bar 23 (LONG 2: 24)
+    # 9: torn apart, on bar 23 (LONG 2: 24, with 9K 23 again and more time for what comes after)
     n = 102 if LONG == 2 else 96
-    c, = clips("9", "9"); on_beat(84, n, c, T[c].moment("torn", 7.77, "breakup"), 12 if LONG == 2 else 8, 9)
+    c, = clips("9", "9"); on_beat(84, n, c, T[c].moment("torn", 7.77, "breakup"), BREAKUP_BEAT.get((picks or {}).get("9"), 12) if LONG == 2 else 8, 9)
     # 10: star at the black hole (LONG 2: from the moment it is torn open), then the supernova: the burst on bar 25 (27)
     c, = clips("10a", "10_hole"); m = 5 if LONG == 2 else 3; real(n, n + m, c, 2.08 if LONG == 2 else 3.8, 10); n += m
     c, = clips("10b", "10_supernova"); on_beat(n, n + 4, c, T[c].moment("death", 2.98, "flash", "supernova", "burst"), 1, 10, flash=1); n += 4
@@ -218,6 +219,9 @@ HEADERS = [
 HEAD_GROUPS = [(20,), (28, 36, 44), (56,), (64,), (68,), (77,), (84,), (103, 106, 109), (112,), (123,)]   # one place each
 FOLLOWS = {36: 28, 44: 36, 106: 103, 109: 106}      # the same header goes on: it does not leave, unless its place changes
 TITLE = (16, 20)               # beats
+
+
+BREAKUP_BEAT = {"G3": 12, "K": 8}      # the versions of 9 that are 18 beats long, and the beat of the shot on which the world bursts
 
 
 def use_long(on=True):
@@ -446,7 +450,7 @@ def music(end):
 
 def main(PRE, picks=None, name=None):
     t0 = time.time(); OUT.mkdir(parents=True, exist_ok=True); tag = name or ("preview" if PRE else "trailer_1.5")
-    if picks and {"16", "17"} & set(picks): use_long(2 if picks.get("9") == "G3" else True)
+    if picks and {"16", "17"} & set(picks): use_long(2 if picks.get("9") in BREAKUP_BEAT else True)
     segs, notes, total = plan(picks)
     parts = OUT / f"_parts_{tag}"; parts.mkdir(exist_ok=True)
     with Pool(10 if PRE else 4) as pool:
@@ -471,6 +475,24 @@ def main(PRE, picks=None, name=None):
     print(f"wrote {out}  {total / FPS:.2f} s, in {time.time() - t0:.0f} s")
 
 
+def clip(shot, picks, name):
+    """One shot of the cut and a second of the next, 1280x720 with its music, to look at on a phone."""
+    if {"16", "17"} & set(picks): use_long(2 if picks.get("9") in BREAKUP_BEAT else True)
+    segs, notes, total = plan(picks); mine = [s for s in segs if s["shot"] == shot]; f0, f1 = mine[0]["f0"], min(total, mine[-1]["f1"] + FPS); parts = OUT / f"_parts_{name}"; parts.mkdir(parents=True, exist_ok=True)
+    with Pool(6) as pool:
+        where, _ = places(segs, pool); jobs = []
+        for s in segs:
+            for a in range(max(s["f0"], f0), min(s["f1"], f1), 120): jobs.append((0, s, a, min(a + 120, s["f1"], f1), where, total, 720, parts / f"{len(jobs):03d}.mp4"))
+        pool.map(render, jobs, chunksize=1)
+    (parts / "list.txt").write_text("".join(f"file '{j[-1].name}'\n" for j in jobs)); wav, af = music(total / FPS); out = OUT / f"{name}.mp4"; length = (f1 - f0) / FPS
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-i", str(parts / "list.txt"), "-ss", f"{f0 / FPS:.4f}", "-i", str(wav), "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", af + f",afade=t=out:st={length - .5:.3f}:d=0.5", "-ar", "48000",
+                    "-c:a", "aac", "-b:a", "192k", "-t", f"{length:.4f}", "-movflags", "+faststart", str(out)], check=True)
+    for p in parts.iterdir(): p.unlink()
+    parts.rmdir(); wav.unlink(); print(f"wrote {out}  {length:.2f} s", *notes, sep="\n")
+
+
 if __name__ == "__main__":
+    if "--clip" in sys.argv:
+        get = lambda n: sys.argv[sys.argv.index(n) + 1]; clip(int(get("--clip")), parse_picks(get("--pick")), get("--name")); sys.exit()
     option = lambda n: sys.argv[sys.argv.index(n) + 1] if n in sys.argv else None
     main("--preview" in sys.argv, parse_picks(option("--pick")) if "--pick" in sys.argv else None, option("--name"))

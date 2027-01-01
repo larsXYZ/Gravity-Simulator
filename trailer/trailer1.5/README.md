@@ -83,3 +83,11 @@ In 13F-H the title is typed letter by letter in the second hidden game, by messa
   `cut.py --name NAME [--preview] --pick "1C2 2D2 3F3 4F3 5K3 6H3 7E2 8A2 9G3 10aE2 10bE2 11A2 12A2 13G4 14D2 15H3 16C2 17C3"`; with `16P` instead of `16C2` it is new4P.
   16P is a proto-system made with the tool of the game (`proto` in `versions.py`, seed 6, radius 400): with radius 600 the centre is so heavy that it is a star after 200 to 700 time units, before there are arms.
 - The first takes of 13 typed the title by messages to the window; games from b1697fd on ignore those, so it is typed with `KEYDOWN` now.
+- **Another first world, and more of what comes after the breakup** (`trailer_1.5_new5.mp4`, game `captures/film_15c`): new4P with `1F 8F 9K 13K` instead of `1C2 8A2 9G3 13G4`; all other takes and cuts are the same.
+  1F, 1G, 1H (`NEW_WORLDS` in `versions.py`) have the story, camera and beats of 1C: a red world that turns green, a golden one under a red dwarf that turns purple, a grey one with wide ice caps under a blue-white star
+  that turns red. Less than 20% gold or gems colours the ground only; the colour of life comes from the star. Belts stand far enough from the world that their dust does not drift through the picture later.
+  Years are short near a red dwarf: in 1G the light goes round the world once while life spreads.
+  8F and 13K are 8A2 and 13G4 with the world of 1F: `versions.py --after 1F` writes their scenes (the end of the opening). For 1G or 1H: `--after 1G`, then `settlers("G")` and a `saved(...)` like 13K.
+  9K: bursts on beat 92 (`BREAKUP_BEAT` in `cut.py`), a piece hits the giant on beat 101. The world has half the mass of that in 9G3 and a rounder orbit (90 to 46 instead of 420 to 48): from the old orbit
+  the remains fly out to 400 and come back only after 12,000 time units, so no ring would be seen.
+  `cut.py --clip 9 --pick "..." --name NAME` makes only one shot and a second of the next, 720p with music.
