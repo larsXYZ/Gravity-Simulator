@@ -176,3 +176,5 @@ User (2027-01-01), after new7: "When we show of the supernova it does not seem t
 -> new8 made (2027-01-01), waits for the user: `trailer_1.5_new8.mp4`, `preview_new8.mp4` = new7 with 10bE4 (one swell, faster and faster up to the burst, from gold to warm white). Clip: `supernova_new8.mp4`; old and new as a graph: `star_growth_new8.png`.
 
 User (2027-01-01): "I like B, and try to finish up the trailer.. I am running out of tokens." -> new9 = new8 with 2, 6, 9 and 11 filmed again (giants from the side, game `captures/film_15e`): `trailer_1.5_new9.mp4`, `preview_new9.mp4`. check.py: only the header over 7E. Waits for the user: final?
+
+User (2027-01-01) on new9: "It's final". The film to publish is `trailer_1.5_new9.mp4` (`trailer_1.5_final.mp4` is an older cut).
