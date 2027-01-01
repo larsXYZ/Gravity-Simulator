@@ -1,6 +1,8 @@
-# Where to go on (2026-12-31, midnight)
+# Where to go on (2027-01-01, evening)
 
-- `feature/v1.5` holds everything incl. the fixes of the code review (whole suite passed, 21 groups), not pushed. `play_planets/` is a Release build of it.
-- Review and speed: review-1.5.md. The five questions there are left for now (user, 2027-01-01); ask about the installer again before it is built.
-- **Now:** the trailer (trailer-1.5.md: cut new3, the shots with the old slider again, listen at 0:43), clean-up, manual tests (camera, focus), version text and colour, installers -> release-1.5.md.
-- Worktrees `planets` (v15/fix-interface) and `cloudfeed` (v15/fix-saves) are contained in feature/v1.5.
+The user is short of tokens: be brief, one helper at most, no extra rounds.
+
+- `feature/v1.5` holds everything (giants from the side merged, whole suite passed), not pushed. `play_planets/` is a Release build of it.
+- Trailer: `trailer_1.5_new9.mp4`, waits for the last yes. Song credit and code go into the video description (`copyright_song.txt`).
+- **Left for the release** (release-1.5.md): version text in the launcher (v1.5, green 64, 214, 120), README, clean-up (old worktrees, v15 branches, `play_planets/`, old films), camera and focus tests while the user is away from the PC, `make_installer.bat x64` and `Win32`; ask first whether 1.5 replaces an installed 1.4 (review-1.5.md). Push, pull request, tag, release only when the user says so.
+- Left for now by the user: the other four questions in review-1.5.md.
