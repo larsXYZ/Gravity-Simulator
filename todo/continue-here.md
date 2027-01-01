@@ -1,8 +1,8 @@
 # Where to go on (2027-01-01, evening)
 
-The user is short of tokens: be brief, one helper at most, no extra rounds.
+The user is short of tokens: be brief.
 
-- `feature/v1.5` holds everything (giants from the side merged, whole suite passed), not pushed. `play_planets/` is a Release build of it.
-- Trailer: `trailer_1.5_new9.mp4`, final (user, 2027-01-01). Song credit and code go into the video description (`copyright_song.txt`).
-- **Left for the release** (release-1.5.md): version text in the launcher (v1.5, green 64, 214, 120), README, clean-up (old worktrees, v15 branches, `play_planets/`, old films), camera and focus tests while the user is away from the PC, `make_installer.bat x64` and `Win32`; ask first whether 1.5 replaces an installed 1.4 (review-1.5.md). Push, pull request, tag, release only when the user says so.
-- Left for now by the user: the other four questions in review-1.5.md.
+- `feature/v1.5` is pushed (up to e763280; newer commits are local: installer, thumbnails, notes). Everything is merged and tested.
+- Installers built with `make_installer.bat` and checked (contents, versions, both games start): `installers/Gravity-Simulator-1.5.0-win64.msi`, `-win32.msi`. They replace an installed 1.4 (same upgrade codes; not tried by installing). They hold developer files of SFML and TGUI as before.
+- Trailer final: `trailer_1.5_new9.mp4`. Thumbnail: `captures/thumbnail/A_world.jpg` (user: "Love the first one").
+- **Left:** camera and focus tests while the user is away from the PC, README, clean-up of old worktrees and branches. Pull request, tag `v1.5.0` and GitHub release only when the user says so; text: release-notes-1.5.0.md.

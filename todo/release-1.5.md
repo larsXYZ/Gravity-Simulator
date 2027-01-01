@@ -11,7 +11,7 @@ Features are closed (user, 2026-12-29: "this is enough features we have now, let
 - [ ] README, CLAUDE.md; release notes: draft in [release-notes-1.5.0.md](release-notes-1.5.0.md), waits for the user
 - [x] Speed against v1.4: faster nearly everywhere, nothing noticeably slower -> review-1.5.md
 - [ ] Full tests, camera and focus tests while the user is away from the PC
-- [ ] Version 1.5 in game and launcher (`src/main.cpp`), in green (64, 214, 120), chosen by the user; installers x64 and Win32 with `make_installer.bat`
+- [x] Version 1.5 in game and launcher (`src/main.cpp`), in green (64, 214, 120), chosen by the user; installers x64 and Win32 with `make_installer.bat`
 - [x] Trailer -> `trailer-1.5.md`, final: `trailer_1.5_new9.mp4`
 - [ ] Push, pull request, tag, GitHub release: only when the user says so
 
