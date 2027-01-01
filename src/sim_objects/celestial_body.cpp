@@ -451,6 +451,7 @@ void CelestialBody::giveMass(double m) noexcept
 void CelestialBody::setSeaFloor(double cover) noexcept
 {
 	seaFloor = isWorld() && state.made.known() ? std::max(cover, PlanetRules::seaLevel(getPlanet())) : 0.0;
+	scenery.floor = seaFloor;
 }
 
 // Only a look: what a sea leaves behind is bare until life on land has spread over it, from the old shore inwards.
@@ -468,6 +469,7 @@ void CelestialBody::updateDerived() noexcept
 		worldClass = WorldClass::None;
 		greenhouse = coreWarmth = 0.0;
 		clouds = {};
+		hasScenery = false;
 		return;
 	}
 	state.mass = getMass();
@@ -476,6 +478,9 @@ void CelestialBody::updateDerived() noexcept
 	greenhouse = PlanetRules::greenhouseOf(state);
 	coreWarmth = PlanetRules::coreWarmth(state);
 	clouds = PlanetRules::cloudsOf(state);
+	hasScenery = state.mass >= ASTEROID_LIMIT && !PlanetRules::isGasWorld(state);
+	if (hasScenery)
+		scenery = PlanetRules::sceneryOf(state, clouds, seaFloor);
 }
 
 void CelestialBody::setAtmosphere(double kPa) noexcept
@@ -709,7 +714,8 @@ CelestialBody CelestialBody::splitOff(double m)
 		if (PlanetRules::isGasWorld(state))
 			PlanetRules::loseAir(state, share);
 		else
-			for (double& gas : state.made.air) gas *= RocheLimit::keptAir(share);
+			for (auto* air : { &state.made.air, &scenery.air }) // what tides take is not seen later
+				for (double& gas : *air) gas *= RocheLimit::keptAir(share);
 	}
 	part.setMass(m);
 	part.tEnergy *= share;
@@ -821,7 +827,11 @@ void CelestialBody::updatePlanet(double timestep, bool heat_enabled, double life
 	if (volumeOf(state.made) != volume) // a sea is lost
 		updateSize();
 	coverSeaFloor(timestep, lifeRate);
+	const bool seen = hasScenery;
+	const PlanetRules::Scenery before = scenery;
 	updateDerived();
+	if (seen && hasScenery) // an impact heats all of it at once
+		scenery = PlanetRules::towards(before, scenery, 1.0 - std::exp(-timestep / SCENERY_TIME));
 }
 
 // After updatePlanet: what lives there as one level, and its people.

@@ -15,7 +15,7 @@ namespace
 {
 using C = Composition;
 
-constexpr const char* PART_WORDS[C::PARTS] = { "rock", "iron", "water", "carbon", "gas", "gold", "rubies", "isotopes", "methane", "sulphur" };
+constexpr const char* PART_WORDS[C::PARTS] = { "rock", "iron", "water", "carbon", "gas", "gold", "gems", "isotopes", "methane", "sulphur" };
 constexpr const char* GAS_WORDS[C::AIRS] = { "nitrogen", "carbon dioxide", "oxygen", "methane", "hydrogen" };
 constexpr const char* LEVEL_WORDS[] = { "", "Single celled", "Multicellular", "Large multicellular" };
 constexpr const char* PLACE_WORDS[PLACES] = { "in the ground", "in the ocean", "under the ice", "on land", "in the atmosphere" };
@@ -136,7 +136,7 @@ std::string amount(double v) { return v < 0.1 ? fixed(v, 2) : v < 10 ? fixed(v, 
 
 const char* partWord(Composition::Part part) { return PART_WORDS[part]; }
 
-// "Rock and iron, a little water": at most four ingredients; gold, rubies and isotopes also as traces
+// "Rock and iron, a little water": at most four ingredients; gold, gems and isotopes also as traces
 std::string madeOf(const PlanetState& p, Memory& memory)
 {
 	struct Found { int part, n; bool rare, kept; };
@@ -170,7 +170,7 @@ std::string madeOf(const PlanetState& p, Memory& memory)
 		}
 		if (f.part == C::ISOTOPES && f.n >= 2)
 			continue;
-		rest.push_back(std::string(f.n == 1 ? "a trace of " : f.n == 2 ? "a little " : "some ") + PART_WORDS[f.part]);
+		rest.push_back(std::string(f.n == 1 ? "a trace of " : f.n == 3 ? "some " : f.part == C::GEMS ? "a few " : "a little ") + PART_WORDS[f.part]);
 	}
 	if (isotopes)
 		rest.push_back("rich in isotopes");

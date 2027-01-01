@@ -1,6 +1,7 @@
 #include "planet_state.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <initializer_list>
 
@@ -397,6 +398,36 @@ CloudState cloudsOf(const PlanetState& p)
 	if (!(all > 0.0)) return {};
 	return { smooth(pressure + CLOUDS_STEAM * steam, CLOUDS_AIR_NONE, CLOUDS_AIR_GOOD) * (1 - smooth(p.surface, CLOUDS_COOL, CLOUDS_HOT)) * std::min(1.0, all),
 		methane / all, sulphur / all, co2 / all };
+}
+
+Scenery sceneryOf(const PlanetState& p, const CloudState& clouds, double seaFloor)
+{
+	const double pressure = p.made.pressure();
+	Scenery s{ clouds, seaIfAny(p, SEA_WATER, pressure), seaIfAny(p, SEA_METHANE, pressure), seaIfAny(p, SEA_SULPHUR, pressure), p.made.air, p.surface, seaFloor, landCover(p) };
+	s.floor = std::max({ seaFloor, shownCover(s.water), shownCover(s.methane), shownCover(s.sulphur) });
+	return s;
+}
+
+Scenery towards(const Scenery& from, Scenery to, double part)
+{
+	// What comes or goes does not change its kind: clouds of methane do not turn white while they fade.
+	Scenery start = from;
+	const auto keepKind = [](auto& a, auto& b) {
+		if (a.cover <= 0.0) { const auto kind = b; a = kind; a.cover = 0.0; }
+		else if (b.cover <= 0.0) { const auto kind = a; b = kind; b.cover = 0.0; }
+	};
+	keepKind(start.clouds, to.clouds);
+	keepKind(start.water, to.water);
+	keepKind(start.methane, to.methane);
+	keepKind(start.sulphur, to.sulphur);
+
+	using Numbers = std::array<double, sizeof(Scenery) / sizeof(double)>;
+	const auto a = std::bit_cast<Numbers>(start);
+	auto b = std::bit_cast<Numbers>(to);
+	for (std::size_t i = 0; i < b.size(); ++i)
+		if (std::abs(a[i] - b[i]) > 1e-4) // or it is there
+			b[i] = a[i] + (b[i] - a[i]) * part;
+	return std::bit_cast<Scenery>(b);
 }
 
 double throughClouds(const CloudState& clouds) { return 1 - CLOUD_SHADE * clouds.cover; }

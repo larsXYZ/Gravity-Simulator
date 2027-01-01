@@ -73,6 +73,8 @@ function sizeOf(p) {"""),
     ],
     "words.js": [
         ("amount(R.radiusOf(p.mass))", "amount(R.worldRadius(p))"),
+        ('"gold", "rubies", "isotopes"', '"gold", "gems", "isotopes"'),
+        ('f.n === 2 ? "a little " : "some "', 'f.n === 3 ? "some " : name === "gems" ? "a few " : "a little "'),
         # Words that say less than they did, so that they are always true.
         ('(warmth > 120 ? "Boiling away" : "Boiled into the sky") : capital(name) + " boiled into the sky"',
          '(warmth > 120 ? "Evaporating" : "Evaporated") : "Evaporated " + name'),

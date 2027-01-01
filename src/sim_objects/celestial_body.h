@@ -66,6 +66,8 @@ private:
 
 	//APPEARANCE (drawn by BodyRenderer)
 	double seaFloor = 0;                       // up to here the low ground is bare or under a sea, as part of the disc like SeaState::cover
+	PlanetRules::Scenery scenery;              // follows the state within SCENERY_TIME; not saved
+	bool hasScenery = false;                   // only on worlds with ground, not on asteroids
 	int randBrightness;
 	int numBands;                              // darker and lighter bands of a gas giant
 	std::array<std::int8_t, maxAtmoLayer> bandBrightness{};
@@ -110,6 +112,7 @@ public:
 	[[nodiscard]] double getLifeIn(Place place) const noexcept { return state.life[place]; }
 	[[nodiscard]] double getGreenhouse() const noexcept { return greenhouse; }
 	[[nodiscard]] const PlanetRules::CloudState& getClouds() const noexcept { return clouds; }
+	[[nodiscard]] PlanetRules::Scenery getScenery() const { return hasScenery ? scenery : PlanetRules::sceneryOf(getPlanet(), clouds, seaFloor); }	// as it is seen
 	[[nodiscard]] double getStarlight() const noexcept { return std::max(starlight, 0.0); }
 	[[nodiscard]] bool knowsStarlight() const noexcept { return starlight >= 0.0; }
 	// Of the place, K. For the rules it counts only when there is a star, else it is 0.
@@ -144,7 +147,7 @@ public:
 	void setSeaFloor(double cover) noexcept;	// at least the present sea
 	void setStarlight(double light) noexcept { starlight = light; }
 	void setWarmth(double kelvin) noexcept { warmth = kelvin; }
-	void updateDerived() noexcept;	// kind, greenhouse, core warmth and whether life is dormant: done once per update, and after changes from outside
+	void updateDerived() noexcept;	// kind, greenhouse, core warmth and whether life is dormant: done once per update, and after changes from outside, which are seen at once
 	void setLifeLevel(lType level);
 	void setFuel(double f) noexcept { fuel = f; }
 	void setSubType(StellarSubType st) noexcept { subType = st; }

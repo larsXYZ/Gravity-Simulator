@@ -322,7 +322,7 @@ namespace
 		return apart < FLOOR_APART ? scaled(own, FLOOR_DARKER) : pale;
 	}
 
-	Rgb groundColor(const PlanetState& p, bool gas, double pressure, double wet)
+	Rgb groundColor(const PlanetState& p, bool gas, double pressure, double wet, double surface)
 	{
 		const auto& made = p.made.body;
 		if (gas)
@@ -331,7 +331,7 @@ namespace
 		// Dry and dusty under air.
 		const double plain = 1.0 - std::min(1.0, 4 * (made[C::GOLD] + made[C::GEMS]) + made[C::CARBON]);
 		return mix(solidOf(p).color, DUSTY, 0.75 * plain * smoothstep(0.02, 0.8, pressure) * (1.0 - smoothstep(0.02, 0.35, wet))
-			* smoothstep(150.0, 220.0, p.surface));
+			* smoothstep(150.0, 220.0, surface));
 	}
 
 	// Tides that stretch a world take its air first and its boiled seas later: without air steam and clouds do not show.
@@ -489,7 +489,9 @@ sf::Vector2<double> Land::search(uint64_t dice) const
 
 WorldLook lookOf(const CelestialBody& body, bool withAverage)
 {
-	const PlanetState planet = body.getPlanet();
+	PlanetState planet = body.getPlanet();
+	const PlanetRules::Scenery scenery = body.getScenery();
+	planet.made.air = scenery.air;
 	const auto& made = planet.made.body;
 	const double temperature = body.getTemp() + body.getInnerHeat(), pressure = planet.made.pressure();
 	const Rgb hot = heat_color(temperature);
@@ -499,12 +501,12 @@ WorldLook lookOf(const CelestialBody& body, bool withAverage)
 	WorldLook look;
 	look.gas = PlanetRules::isGasWorld(planet);
 	const auto seaOf = [&](Sea sea, C::Part part) { return made[part] > 0.0 && !look.gas ? PlanetRules::seaState(planet, sea) : SeaState{}; };
-	const SeaState water = seaOf(SEA_WATER, C::WATER), methane = seaOf(SEA_METHANE, C::METHANE);
+	const SeaState &water = scenery.water, &methane = scenery.methane, &sulphur = scenery.sulphur;
 	if (pressure > 0.0 && !(look.gas && body.getType() == GASGIANT))
 		look.air = airRing(planet.made, pressure, look.gas, water, methane, body.getTidalStretch());
 
-	Rgb ground = scaled(groundColor(planet, look.gas, pressure, water.cover * (1.0 - water.vapour)), 1.0, 20.0 * numberOf(body, 990001) - 10.0);
-	if (const double green = PlanetRules::landCover(planet); green > 0.0)
+	Rgb ground = scaled(groundColor(planet, look.gas, pressure, water.cover * (1.0 - water.vapour), scenery.surface), 1.0, 20.0 * numberOf(body, 990001) - 10.0);
+	if (const double green = scenery.land; green > 0.0)
 		ground = mix(ground, landColor(planet.form, planet.light), green);
 	if (body.getLife().hasCivilization())
 		ground = mix(ground, mix(body.getLife().getCol(), sf::Color::White, 0.5), 0.28 * lifeDensity(body));
@@ -516,7 +518,7 @@ WorldLook lookOf(const CelestialBody& body, bool withAverage)
 	// Snow lies on the land and on plains of sulphur.
 	const double iced = water.frozen > 0.0 ? std::pow(frozenPart(water), 1.4) : 0.0;
 	Rgb snow = mix(WATER_ICE, SOOTY_ICE, 0.75 * smoothstep(0.004, 0.06, made[C::CARBON]));
-	const double living = planet.form == CARBON_LIFE ? 0.0 : PlanetRules::landCover(planet);
+	const double living = planet.form == CARBON_LIFE ? 0.0 : scenery.land;
 	if (living > 0.0) // its land is ice as well
 		snow = mix(snow, ground, living);
 	const Rgb ice = shown(snow);
@@ -541,14 +543,13 @@ WorldLook lookOf(const CelestialBody& body, bool withAverage)
 		covers[look.layerCount] = std::min(cover / ALL_SEA, 1.0);
 		look.layers[look.layerCount++] = { color, frozen, pattern.levelFor(cover), pole };
 	};
-	const SeaState sulphur = seaOf(SEA_SULPHUR, C::SULPHUR);
 	const double level = std::max({ PlanetRules::shownCover(water), PlanetRules::shownCover(methane), PlanetRules::shownCover(sulphur) });
-	if (const double bare = body.getSeaFloor() - level; bare > FLOOR_HIDDEN)
+	if (const double bare = scenery.floor - level; bare > FLOOR_HIDDEN)
 	{
 		add(level + bare * smoothstep(FLOOR_HIDDEN, FLOOR_SHOWN, bare), shown(floorColor(solidOf(planet))), ice, bottom.pole);
 		look.firstSea = look.layerCount;
 	}
-	if (made[C::SULPHUR] > 0.0)
+	if (sulphur.cover > 0.0)
 	{
 		add(PlanetRules::shownCover(sulphur), shown(SULPHUR_ICE), ice, bottom.pole);
 		add(sulphur.cover * sulphur.open, shown(SULPHUR));
@@ -570,7 +571,7 @@ WorldLook lookOf(const CelestialBody& body, bool withAverage)
 	if (withAverage && !look.isPlain())
 		findAverage(look, covers);
 
-	const PlanetRules::CloudState& clouds = body.getClouds();
+	const PlanetRules::CloudState& clouds = scenery.clouds;
 	const double sky = clouds.cover * (1.0 - airTaken(pressure, body.getTidalStretch()));
 	if (sky > CLOUDS_FROM && !testmode::cloudsHidden())
 	{

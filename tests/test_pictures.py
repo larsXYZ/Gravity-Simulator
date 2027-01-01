@@ -669,6 +669,79 @@ def test_clouds_change_without_jumps(sim, tmp_path):
     assert shares[0] < 0.55 and shares[-1] > 0.6, shares
 
 
+def struck(sim, folder, mass, timestep=5):
+    """A world with sea, ice and clouds just after an asteroid hit it from the left, not so hot that it glows. Returns the picture of the last update before it."""
+    (folder / "strike.json").write_text(json.dumps({"particles": [], "bodies": [
+        {"id": 7, "x": 0, "y": 0, "xv": 0, "yv": 0, "mass": 55, "type": "TERRESTRIAL", "temp": 297, "age": 47250},
+        {"id": 9, "x": -60, "y": 2, "xv": 1, "yv": 0, "mass": mass, "type": "ROCKY", "temp": 200}]}))
+    sim.load(folder / "strike.json")
+    sim.batch(["SET gui 0", "SET bloom 0", "SET clouds 1", "SET heat 0", f"SET timestep {timestep}",
+               "COMPOSE 7 rock=50 iron=10 gems=11 water=1.7 n2=78 co2=25 core=4000"])
+    before = None
+    for _ in range(400):
+        before = far_side(sim, folder)
+        sim.step(1)
+        if sim.history("COLLISION"):
+            return before
+    raise AssertionError("no impact")
+
+
+def far_side(sim, folder):
+    """The half of the world away from the impact and its dust."""
+    o = sim.object(7)
+    sim.cmd(f"CAM TO {o['x']} {o['y']} {o['radius'] * 8} 0")
+    return {p: c for p, c in disc(picture(sim, folder), 8).items() if p[0] > 0}
+
+
+def changed(a, b):
+    both = a.keys() & b.keys()  # the impact changes the radius a little
+    return sum(not close(a[p], b[p], 10) for p in both) / len(both)
+
+
+def reloaded(sim, folder):
+    sim.cmd(f"DUMP {(folder / 'struck.json').as_posix()}")
+    sim.load(folder / "struck.json")
+    sim.cmd("SET gui 0")
+    return far_side(sim, folder)
+
+
+@pytest.mark.parametrize("mass, vapour", [(0.005, 0), (0.015, 0.95)])
+def test_an_impact_changes_sky_and_sea_softly(sim, tmp_path, mass, vapour):
+    """It heats the world in one update: ice melts, the sea boils, clouds grow. The picture takes one to two seconds."""
+    first = before = struck(sim, tmp_path, mass)
+    assert sim.object(7)["sea"]["vapour"] >= vapour and sim.object(7)["sea"]["frozen"] == 0
+    steps = []
+    for _ in range(40):
+        now = far_side(sim, tmp_path)
+        steps.append(changed(before, now))
+        before = now
+        sim.step(1)
+    assert max(steps) < 0.07, steps
+    sim.step(200)
+    last = far_side(sim, tmp_path)
+    assert changed(first, last) > 0.08, "the sea and the sky have changed"
+    assert changed(last, reloaded(sim, tmp_path)) < 0.02, "by now it is as it should be"
+
+
+def test_what_an_impact_changes_is_seen_at_once_after_loading(sim, tmp_path):
+    before = struck(sim, tmp_path, 0.015)
+    now = far_side(sim, tmp_path)
+    assert changed(now, far_side(sim, tmp_path)) == 0, "paused"
+    assert changed(before, now) < 0.07 and changed(before, reloaded(sim, tmp_path)) > 0.1
+    settled = far_side(sim, tmp_path)
+    sim.step(1)
+    assert changed(settled, far_side(sim, tmp_path)) < 0.02, "and stays so"
+
+
+def test_sky_and_sea_take_the_same_time_at_any_timestep(sim, tmp_path):
+    seen = []
+    for timestep, updates in (2, 60), (10, 12):
+        struck(sim, tmp_path, 0.015, timestep)
+        sim.step(updates)
+        seen.append(far_side(sim, tmp_path))
+    assert changed(*seen) < 0.05
+
+
 def test_clouds_drift_and_come_back_from_a_file(sim, tmp_path):
     def shot():
         return disc(picture(sim, tmp_path))

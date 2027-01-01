@@ -42,6 +42,14 @@ namespace PlanetRules
 	enum class SeaForm { None, Open, Vapour, Frozen };
 	// Of the sky, 0 to 1. The last three: how much of these clouds is not of water, together at most 1.
 	struct CloudState { double cover = 0.0, methane = 0.0, sulphur = 0.0, co2 = 0.0; };
+	// What is seen of sky, seas and land. Only a look: CelestialBody lets it follow the state softly.
+	struct Scenery
+	{
+		CloudState clouds;
+		SeaState water, methane, sulphur;
+		std::array<double, Composition::AIRS> air{};	// kPa
+		double surface = 0.0, floor = 0.0, land = 0.0;	// K; up to where low ground is bare or under a sea; part of the land under life
+	};
 	struct ShownSea { int sea = -1; SeaForm form = SeaForm::None; double amount = 0.0; };
 
 	// warmth: how warm the stars keep this place, K; 0 without a star. light: surface temperature of the star that
@@ -76,6 +84,8 @@ namespace PlanetRules
 	[[nodiscard]] double seaLevel(const PlanetState& p);		// the most that one sea fills now; not of molten rock and metal
 	[[nodiscard]] ShownSea shownSea(const PlanetState& p);		// the open one that covers most, else one that boils, else a frozen one
 	[[nodiscard]] CloudState cloudsOf(const PlanetState& p);	// none on gas worlds and asteroids
+	[[nodiscard]] Scenery sceneryOf(const PlanetState& p, const CloudState& clouds, double seaFloor);
+	[[nodiscard]] Scenery towards(const Scenery& from, Scenery to, double part);	// part: 0 to 1
 	[[nodiscard]] double throughClouds(const CloudState& clouds);	// part of the warmth from outside that reaches the ground
 	[[nodiscard]] double coreMolten(const PlanetState& p);		// 0 to 1
 	[[nodiscard]] double fieldOf(const PlanetState& p);			// 0 to 1

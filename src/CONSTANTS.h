@@ -220,6 +220,8 @@ const double BREAKUP_MIN_TEMP = 3000.0;   // of the pieces, for a body that was 
 const double BREAKUP_DUST = 60.0;         // particles times radius
 const double BREAKUP_DENSER_MIDDLE = 0.6; // of the dust; 0 spreads it evenly from tip to tip
 const double BREAKUP_SPEED = 1.0;         // of the pieces at the tips, away from the middle, in speeds of the streams there
+// What is seen of clouds, seas, ice and air follows an impact within about this time (time units). Only a look
+const double SCENERY_TIME = 150.0;
 // The light of a torn body fades within about this time, while its pieces begin to shine, and its disc sooner.
 // Only seen.
 const double TORN_BODY_FADE = 120.0;
