@@ -3,7 +3,7 @@
     python trailer/trailer1.5/edit/cut.py --preview    960x540  -> trailer/trailer1.5/captures/trailer/preview.mp4
     python trailer/trailer1.5/edit/cut.py              1920x1080 @ 60 -> .../captures/trailer/trailer_1.5.mp4
     python trailer/trailer1.5/edit/cut.py --pick "1B 2A 10aC" --name preview_mine --preview     with these versions of the shots (all others A)
-    python trailer/trailer1.5/edit/cut.py --clip 9 --pick "..." --name shot9     only this shot and a second of the next, 720p with music
+    python trailer/trailer1.5/edit/cut.py --clip 9 --pick "..." --name shot9     only this shot and a second of the next, 720p with music (--part 66-75: these seconds of the film instead)
     python trailer/trailer1.5/edit/check.py [--preview] [--name preview_mine]        checks and contact sheet
 
 Takes: captures/broll15/best.json names the take of a clip; without an entry the newest finished one is used.
@@ -33,7 +33,7 @@ frame_of = lambda beat: 0 if beat == 0 else round(at(beat) * FPS)
 MUSIC, SEAM, XFADE = [(0, 16), (12, 28), (38, None)], .07, .03
 JOINS = [64, 128]              # film beats at which the song jumps
 LAST_NOTE = 128 + 8            # song bar 40 = film beat 136
-LONG = False                   # with the gas clouds (16) and a world of one's own (17): use_long(); 2: also more time for what is torn apart (9G3): use_long(2)
+LONG = False                   # with the gas clouds (16) and a world of one's own (17): use_long(); 2: also more time for what is torn apart (9G3): use_long(2); 3: that without the black hole (10a-): use_long(3)
 END_BEAT, END_MAX = 128, 8.2   # end card: from this beat, at most this long (the ring has died away by then)
 
 
@@ -104,8 +104,9 @@ def parse_picks(text):
     """'1B 2A 10aC 10D' -> {'1': 'B', '2': 'A', '10a': 'D', '10b': 'D'}"""
     picks = {}
     for w in text.split():
-        m = re.fullmatch(r"0*(\d+)([ab]?)([A-Z]\d?)", w)
+        m = re.fullmatch(r"0*(\d+)([ab]?)([A-Z]\d?)|0*(10)(a)(-)", w)
         if not m: raise SystemExit(f"--pick: '{w}' is not a shot and a version such as C or C2")
+        m = [None, *(g for g in m.groups() if g is not None)]      # 10a-: without the black hole
         for k in ([m[1] + m[2]] if m[1] != "10" or m[2] else ["10a", "10b"]): picks[k] = m[3]
     return picks
 
@@ -171,11 +172,12 @@ def plan(picks=None):
     # 8: colonies; the ship lands on bar 20
     c, = clips("8", "8"); on_beat(74, 84, c, T[c].moment("colony", 6.97), 6, 8)
     # 9: torn apart, on bar 23 (LONG 2: 24, with 9K 23 again and more time for what comes after)
-    n = 102 if LONG == 2 else 96
-    c, = clips("9", "9"); on_beat(84, n, c, T[c].moment("torn", 7.77, "breakup"), BREAKUP_BEAT.get((picks or {}).get("9"), 12) if LONG == 2 else 8, 9)
+    n = 104 if LONG == 3 else 102 if LONG == 2 else 96
+    c, = clips("9", "9"); on_beat(84, n, c, T[c].moment("torn", 7.77, "breakup"), BREAKUP_BEAT.get((picks or {}).get("9"), 12) if LONG >= 2 else 8, 9)
     # 10: star at the black hole (LONG 2: from the moment it is torn open), then the supernova: the burst on bar 25 (27)
-    c, = clips("10a", "10_hole"); m = 5 if LONG == 2 else 3; real(n, n + m, c, 2.08 if LONG == 2 else 3.8, 10); n += m
-    c, = clips("10b", "10_supernova"); on_beat(n, n + 4, c, T[c].moment("death", 2.98, "flash", "supernova", "burst"), 1, 10, flash=1); n += 4
+    # LONG 3: no black hole; 9 has two beats more, the star four before its burst, which stays on beat 108
+    if LONG != 3: c, = clips("10a", "10_hole"); m = 5 if LONG == 2 else 3; real(n, n + m, c, 2.08 if LONG == 2 else 3.8, 10); n += m
+    c, = clips("10b", "10_supernova"); m = 4 if LONG == 3 else 1; on_beat(n, n + m + 3, c, T[c].moment("death", 2.98, "flash", "supernova", "burst"), m, 10, flash=1); n += m + 3
     if LONG:      # 16: gas clouds become a star, on bar 27 (29)
         c, = clips("16", "16"); on_beat(n, n + 8, c, T[c].moment("star", 6.0), 5, 16); n += 8
     # 11: one system, one layer after the other, without a jump in the motion
@@ -221,7 +223,7 @@ FOLLOWS = {36: 28, 44: 36, 106: 103, 109: 106}      # the same header goes on: i
 TITLE = (16, 20)               # beats
 
 
-BREAKUP_BEAT = {"G3": 12, "K": 8}      # the versions of 9 that are 18 beats long, and the beat of the shot on which the world bursts
+BREAKUP_BEAT = {"G3": 12, "K": 8, "K2": 8}      # the versions of 9 that are 18 (K2: 20) beats long, and the beat of the shot on which the world bursts
 
 
 def use_long(on=True):
@@ -233,10 +235,15 @@ def use_long(on=True):
         + [(h[0] + 8, h[1] + 8, *h[2:]) for h in HEADERS if 103 <= h[0] < 112] + [(120, 130, you("make your own worlds"), "bl br br* tl tr"), (130, 136, *HEADERS[-2][2:]), (139, 144, *HEADERS[-1][2:])]
     HEAD_GROUPS[-3:] = [(103,), (111, 114, 117), (120,), (130,), (139,)]
     del FOLLOWS[106], FOLLOWS[109]; FOLLOWS.update({114: 111, 117: 114})
-    if on == 2:      # 9 takes 18 beats instead of 12, the black hole 5 instead of 3. The song goes back two bars more at its first jump, so all from the supernova on has the same music as before
+    if on >= 2:      # 9 takes 18 beats instead of 12, the black hole 5 instead of 3. The song goes back two bars more at its first jump, so all from the supernova on has the same music as before
         MUSIC[1] = (10, 24); JOINS[1] += 8; END_BEAT += 8; LAST_NOTE += 8; later = lambda b: b + 8 if b > 84 else b
-        HEADERS[:] = [(later(h[0]), h[1] + 6 if h[0] == 84 else later(h[1]), *h[2:]) for h in HEADERS]; HEAD_GROUPS[:] = [tuple(map(later, g)) for g in HEAD_GROUPS]
+        HEADERS[:] = [(later(h[0]), h[1] + (8 if on == 3 else 6) if h[0] == 84 else later(h[1]), *h[2:]) for h in HEADERS]; HEAD_GROUPS[:] = [tuple(map(later, g)) for g in HEAD_GROUPS]
         moved = {later(a): later(b) for a, b in FOLLOWS.items()}; FOLLOWS.clear(); FOLLOWS.update(moved)
+
+
+def how_long(picks): return True if picks.get("9") not in BREAKUP_BEAT else 3 if picks.get("10a") == "-" else 2
+
+
 PAD, EDGE_X, EDGE_Y = 24, 120, 70
 
 
@@ -450,7 +457,7 @@ def music(end):
 
 def main(PRE, picks=None, name=None):
     t0 = time.time(); OUT.mkdir(parents=True, exist_ok=True); tag = name or ("preview" if PRE else "trailer_1.5")
-    if picks and {"16", "17"} & set(picks): use_long(2 if picks.get("9") in BREAKUP_BEAT else True)
+    if picks and {"16", "17"} & set(picks): use_long(how_long(picks))
     segs, notes, total = plan(picks)
     parts = OUT / f"_parts_{tag}"; parts.mkdir(exist_ok=True)
     with Pool(10 if PRE else 4) as pool:
@@ -475,10 +482,12 @@ def main(PRE, picks=None, name=None):
     print(f"wrote {out}  {total / FPS:.2f} s, in {time.time() - t0:.0f} s")
 
 
-def clip(shot, picks, name):
-    """One shot of the cut and a second of the next, 1280x720 with its music, to look at on a phone."""
-    if {"16", "17"} & set(picks): use_long(2 if picks.get("9") in BREAKUP_BEAT else True)
-    segs, notes, total = plan(picks); mine = [s for s in segs if s["shot"] == shot]; f0, f1 = mine[0]["f0"], min(total, mine[-1]["f1"] + FPS); parts = OUT / f"_parts_{name}"; parts.mkdir(parents=True, exist_ok=True)
+def clip(shot, picks, name, part=None):
+    """One shot of the cut and a second of the next (or part: from and to in seconds of the film), 1280x720 with its music, to look at on a phone."""
+    if {"16", "17"} & set(picks): use_long(how_long(picks))
+    segs, notes, total = plan(picks); mine = [s for s in segs if s["shot"] == shot]; f0, f1 = mine[0]["f0"], min(total, mine[-1]["f1"] + FPS)
+    if part: f0, f1 = (round(t * FPS) for t in part)
+    parts = OUT / f"_parts_{name}"; parts.mkdir(parents=True, exist_ok=True)
     with Pool(6) as pool:
         where, _ = places(segs, pool); jobs = []
         for s in segs:
@@ -493,6 +502,6 @@ def clip(shot, picks, name):
 
 if __name__ == "__main__":
     if "--clip" in sys.argv:
-        get = lambda n: sys.argv[sys.argv.index(n) + 1]; clip(int(get("--clip")), parse_picks(get("--pick")), get("--name")); sys.exit()
+        get = lambda n: sys.argv[sys.argv.index(n) + 1]; clip(int(get("--clip")), parse_picks(get("--pick")), get("--name"), list(map(float, get("--part").split("-"))) if "--part" in sys.argv else None); sys.exit()
     option = lambda n: sys.argv[sys.argv.index(n) + 1] if n in sys.argv else None
     main("--preview" in sys.argv, parse_picks(option("--pick")) if "--pick" in sys.argv else None, option("--name"))

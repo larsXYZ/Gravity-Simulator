@@ -317,5 +317,14 @@
  "v_1H.json seed 83ebb3e3 0b58c74c9157 6156eaa477ea": 1,
  "v_1G.json seed 008df6e0 eca1906fc12f 6156eaa477ea": 6,
  "v_8F.json seed 401b30966876 6156eaa477ea": 1,
- "v_1F.json seed 19ff6065 cca9068f4495 6156eaa477ea": 1
+ "v_1F.json seed 19ff6065 cca9068f4495 6156eaa477ea": 1,
+ "v_10_supernova_E3.json death 23a990b414ec 6156eaa477ea": {
+  "death": 4450
+ },
+ "v_9K2.json torn e72bd4d13838 6156eaa477ea": {
+  "SHEDDING": 713,
+  "BREAKUP": 953,
+  "boils": 549,
+  "glows": 636
+ }
 }

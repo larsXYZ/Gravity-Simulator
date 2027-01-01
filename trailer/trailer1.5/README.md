@@ -91,3 +91,7 @@ In 13F-H the title is typed letter by letter in the second hidden game, by messa
   9K: bursts on beat 92 (`BREAKUP_BEAT` in `cut.py`), a piece hits the giant on beat 101. The world has half the mass of that in 9G3 and a rounder orbit (90 to 46 instead of 420 to 48): from the old orbit
   the remains fly out to 400 and come back only after 12,000 time units, so no ring would be seen.
   `cut.py --clip 9 --pick "..." --name NAME` makes only one shot and a second of the next, 720p with music.
+- **Without the black hole** (`trailer_1.5_new6.mp4`, game `captures/film_15c`): new5 with `9K2 10a- 10bE3` instead of `9K 10aE2 10bE2`; `10a-` leaves shot 10a out (`use_long(3)`). Same length and music: the 5 beats
+  go to shot 9 (2 more, cut on the bar at beat 104) and to the star before its burst (4 beats instead of 1, burst on beat 108 as before). 9K2 is 9K filmed 1.3 s longer. 10bE3 (`swelling` in `versions.py`) is the star of 10bE
+  with more fuel left: still small, it swells in a step on each beat, flares white, turns gold and bursts. The steps are only the speed of the simulated time.
+  Do not run `versions.py --scenes` for a new scene only: it writes all scenes again, for minutes. `cut.py --clip 10 --part 66-75 --pick "..." --name NAME` makes a clip of these seconds of the film.

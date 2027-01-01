@@ -440,9 +440,11 @@ tidal("G3", *NINE["G2"], air=True, slow=[(0, 0), (4.95, 4.95), (6.8, 8.2), (7.8,
 
 # K: less before, more after (the user's wish for cut new5). The world of G3, half as heavy and on a rounder orbit, so that what is left of it goes round the giant within the shot instead of far out:
 # about 5.3 s until it bursts (0.5 s into the take the shot begins), then 6.7 s: an arc, a ring round the giant, a piece that falls into it on beat 17; time runs faster and faster and the camera opens up.
-tidal("K", giant_and(id=17, age=.2, mass=35, big=355, closest=46, start=89.99, far=90), 17, [(0, .88), (3, .97), (5.83, .97), (6.6, .85), (7.6, .42), (9, .06), (10.2, 0), (13.1, 0)],
-      [(0, 54), (2, 42), (3.5, 43), (4.8, 49), (5.83, 55), (6.6, 84), (7.5, 160), (8.3, 266), (9.3, 368), (10.5, 425), (13.1, 475)], [(0, .62), (5.8, .64), (7.2, .68), (8.1, .725), (9.3, .68), (10.5, .63), (13.1, .60)], [(0, .42), (5.8, .46), (7.2, .49), (8.1, .49), (9, .52), (10.2, .55), (13.1, .50)], least=12, seconds=13.1,
-      plan=lambda T: [(0, T["boils"] - 30), (.5, T["boils"] - 20), (1.3, T["boils"] + 4), (2.3, T["SHEDDING"] + 2), (4.2, T["SHEDDING"] + .55 * (T["BREAKUP"] - T["SHEDDING"])), (5.83, T["BREAKUP"]), (7, T["BREAKUP"] + 110), (8.3, T["BREAKUP"] + 430), (10, T["BREAKUP"] + 1120), (12.5, T["BREAKUP"] + 2640), (13.1, T["BREAKUP"] + 3010)])
+# K2: the same pictures and 1.3 s more at the end, for the cut without the black hole (new6)
+for v, length in (("K", 13.1), ("K2", 14.4)):
+  tidal(v, giant_and(id=17, age=.2, mass=35, big=355, closest=46, start=89.99, far=90), 17, [(0, .88), (3, .97), (5.83, .97), (6.6, .85), (7.6, .42), (9, .06), (10.2, 0), (13.1, 0)],
+        [(0, 54), (2, 42), (3.5, 43), (4.8, 49), (5.83, 55), (6.6, 84), (7.5, 160), (8.3, 266), (9.3, 368), (10.5, 425), (13.1, 475)], [(0, .62), (5.8, .64), (7.2, .68), (8.1, .725), (9.3, .68), (10.5, .63), (13.1, .60)], [(0, .42), (5.8, .46), (7.2, .49), (8.1, .49), (9, .52), (10.2, .55), (13.1, .50)], least=12, seconds=length,
+        plan=lambda T: [(0, T["boils"] - 30), (.5, T["boils"] - 20), (1.3, T["boils"] + 4), (2.3, T["SHEDDING"] + 2), (4.2, T["SHEDDING"] + .55 * (T["BREAKUP"] - T["SHEDDING"])), (5.83, T["BREAKUP"]), (7, T["BREAKUP"] + 110), (8.3, T["BREAKUP"] + 430), (10, T["BREAKUP"] + 1120), (12.5, T["BREAKUP"] + 2640), (13.1, T["BREAKUP"] + 3010)])
 
 
 def eaten(version, w, fx, fy, star=(900, 3000), closest=80, turn=-.1, flip=False, after=((3, 90), (6, 340), (8, 368)), far=620):
@@ -486,6 +488,25 @@ burst("B", [(0, 1900), (3, 1500), (5, 2700), (7, 3000)], (.655, .46))           
 burst("C", [(0, 3000), (3, 2700), (5, 3300), (7, 3500)], (.5, .5), worlds=((620, .08), (900, .52), (1150, .83), (1400, .3)))     # wide: the whole shell
 burst("D", [(0, 2100), (3, 1750), (5, 1500), (7, 1400)], (.38, .5), mass=3000, temp=19000)                                     # a neutron star stays; closing in
 burst("E", [(0, 1500), (3, 1250), (5, 2300), (7, 2600)], (.55, .45), mass=1600, temp=5000, fuel=20000.0)                                      # a yellow star
+
+
+def swelling(version, fuel=26000.0, before=3.2):
+    """10bE with four beats before the burst (cut new6): the star of E with more fuel left, so that it is still small. It swells to its full size in steps, one on each beat, turns from white to
+    yellow and bursts. The steps are only the speed of the simulated time; the last .12 s and all after the burst run as in E, with its camera."""
+    file = f"v_10_supernova_{version}.json"; BEAT = 2 / 3
+    BUILD.append(lambda: edit("v_10_supernova_E.json", file, lambda d, by: by["Sun"].update(fuel=fuel)))
+    def take(f):
+        D = times(f, file, "death", lambda: (f.scene(SC / file, 10), f.survey(10, 0, {"death": lambda o: o is None or o["type"] != "STAR"}))[1])["death"]; f.scene(SC / file, 10)
+        b = [before - n * BEAT for n in (4, 3, 2, 1)]; hold = .12; end = D - 600 * hold
+        points = [(0, 120), (b[0], 250), (b[0] + .3, 950), (b[1], 1030), (b[1] + .3, 1560), (b[2], 1620), (b[2] + .3, 1850), (b[3], 1885), (b[3] + .36, 2400), (before - hold, end), (before, D)]; step = clock(points); f.step(9); f.play(3, 1)
+        def frame(t, o):
+            if o[0] is None: f.mark("death")
+            return updates(step(t)) if t < before - hold else 10, f.at((0, 0), path(t, [(0, 1520), (before, 1250), (before + 2, 2300), (before + 4, 2600)], log=True), .55, .45)
+        f.film("shot10_supernova", before + 4, frame, [0])
+    JOBS["10_supernova", version] = take, None
+
+
+swelling("E3")
 
 
 # ---------------------------------------------------------------- 11: layers

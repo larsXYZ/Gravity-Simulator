@@ -27,7 +27,7 @@ Stopped 2026-12-31: go on with continue-here.md
 [DONE]        proto-systems Recipe B (found by a search) goes into the tool -> proto-systems.md
 [DONE]        speed-buttons Pause, slow, play, fast, fastest instead of the timestep slider -> speed-buttons.md
 [DONE]        info-click    Small objects are easier to hit with the Info tool (12 pixels), in v15/planets and play_planets
-[IN_PROGRESS] trailer-1.5   Cut new5 (new opening, more after the breakup) waits for the user -> trailer-1.5.md
+[IN_PROGRESS] trailer-1.5   Cut new6 (without the black hole) waits for the user -> trailer-1.5.md
 [DONE]        world-texts   Plain texts about worlds, nothing about the real world -> world-texts.md, info-texts.md
 [PLANNED]     release-1.5   Clean-up, review, tests, installers, notes -> release-1.5.md
 
