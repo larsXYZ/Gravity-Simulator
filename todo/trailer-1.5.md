@@ -161,3 +161,4 @@ User (2026-12-31): "the shots where objects are torn apart, like by the black ho
 
 User (2027-01-01): "please start on the trailer?" -> cut new4: as new3, all shots with panels in view filmed again with the finished game (speed buttons instead of the slider, Follow in Object Info), and 16 (gas clouds, their rule has changed). Game folder `captures/film_15c` = Release build of 3198d22.
 User, on showing a real proto-system in shot 16 without making the film longer: "Do that" -> second version 16P, cut new4P beside new4; the user picks.
+-> Done (2027-01-01): `trailer_1.5_new4.mp4` (16 filmed again) and `trailer_1.5_new4P.mp4` (16P: a proto-system of radius 400, seed 6, its star on the beat), both 109.6 s. Filmed again with film_15c: 3, 4, 5, 6, 13, 15, 16, 17. The old slider was never in the picture. Recommended: new4P. Clips for the phone: `shot16_new4.mp4`, `shot16P_new4.mp4`. check.py: only the header over 7E. Waits for the user: 16 or 16P; music at 0:42.7.

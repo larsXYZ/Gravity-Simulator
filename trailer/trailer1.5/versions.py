@@ -755,6 +755,40 @@ gathering("B", 3, [(0, 300), (2.5, 420), (4.4, 660), (9, 820)], spot=(.62, .46))
 gathering("C", 16, [(0, 900), (4.3, 720), (6, 760), (9, 880)], spot=(.38, .46), mixes=(GAS_MIX, BLUE_MIX))      # on the left, the right half stays free for the header
 
 
+def proto(version, seed, R, stand, spot=(.382, .45), before=7.0, after=12.0):
+    """A real proto-system, as the tool of the game makes it, dragged to a circle of radius R (captures/film_15c). Up to the moment the centre becomes a star the
+    steps are even (before), so that the moment can be measured; then they grow softly (after). stand: (seconds from that moment, width of the picture)."""
+    file = f"v_16{version}.json"
+    def build():
+        with Studio(quick=True) as g:
+            g.reset(seed=seed, timestep=5); g.cmd("SET gui 1"); g.cmd("CAM TO 0 0 2600 0"); g.ui_set("tools", next(i for i in g.ui()["tools"]["items"] if "roto" in i))
+            g.drag(*g.world_to_window(0, 0), *g.world_to_window(R, 0)); g.flush(); g.cmd(f"DUMP {(SC / file).as_posix()}")
+        def change(d, by): d["config"].update(max_particles=20000, show_gui=0, bloom_enabled=1, paused=1, fuel_burn_rate=1.0, **{k: 0 for k in d["config"] if k.startswith("layer_")})
+        edit(file, file, change)
+    BUILD.append(build)
+    def take(f):
+        if not (SC / file).exists(): build()
+        c = max(json.loads((SC / file).read_text(encoding="utf8"))["bodies"], key=lambda b: b["mass"])["id"]
+        def m():
+            f.scene(SC / file, before, 0, seed=seed)
+            for k in range(900):
+                f.cmd("STEP 1")
+                if f.object(c)["type"] == "STAR": return k + 1
+            raise RuntimeError("no star")
+        born = times(f, file, f"star {before}", m); f.scene(SC / file, before, 0, seed=seed); s = {}
+        def frame(t, o):
+            k = round(t * FPS); star = born / FPS
+            if o[c] and o[c]["type"] == "STAR": f.mark("star")
+            def camera(o):
+                p = xy(o[c]); s["at"] = tuple(a + .05 * (b - a) for a, b in zip(s.get("at", p), p)); return f.at(s["at"], path(t - star, stand, log=True), *spot)      # follows softly, without the small knocks of each merger
+            return (before if k <= born else ramp(k, born, born + 30, before, after), 1), camera
+        f.film("shot16", born / FPS + 3.2, frame, [c])
+    JOBS["16", version] = take, None
+
+
+proto("P", 6, 400, [(-3.5, 1620), (0, 1240), (2, 1300), (3.2, 1360)], before=8.0)      # smaller than 600: there the centre is so heavy that it is a star before there are arms
+
+
 # ---------------------------------------------------------------- 17: a world of one's own, made with the list and the sliders of the Object Editor
 
 PARTS = ("rock", "iron", "water", "carbon", "gas", "gold", "gems", "isotopes", "methane", "sulphur")
@@ -830,8 +864,12 @@ saved("G3", "City world", target="Dune", load="v_14B.json", row="scenario_Desert
 AGAIN = {"1": "C", "2": "D", "3": "F", "4": "F", "5": "K", "6": "H", "7": "E", "8": "A", "9": "G", "10_hole": "E", "10_supernova": "E", "11": "A", "12": "A", "13": "G", "14": "D", "15": "H"}
 for (clip, v), job_ in list(JOBS.items()):
     if AGAIN.get(clip, AGAIN.get(clip.split("_")[0])) == v and (v != "A" or clip in ("8", "11_orbit", "11_roche", "11_lagrange", "12")): JOBS[clip, v + "2"] = JOBS.get((clip, v + "2"), job_)
+# ... and with the finished game (captures/film_15c), what shows a window of the interface: F3, K3, H3 ..., and the gas clouds (cut new4)
+FINISHED = {"3": "F2", "4": "F2", "5": "K2", "6": "H2", "13": "G3", "15": "H2", "17": "C2", "16": "C"}
+for (clip, v), job_ in list(JOBS.items()):
+    if FINISHED.get(clip.split("_")[0]) == v: JOBS[clip, v[0] + str(int(v[1:] or 1) + 1)] = job_
 for (clip, v), e in list(EMPHASIS.items()):
-    if v == "H": EMPHASIS[clip, "H2"] = e | dict(card=(770, 806, 1.86) if clip[0] == "6" else (880, 950, 2.5))
+    if v == "H": EMPHASIS[clip, "H2"] = e | dict(card=(770, 806, 1.86) if clip[0] == "6" else (880, 950, 2.5)); EMPHASIS[clip, "H3"] = EMPHASIS[clip, "H2"]
 
 
 # ----------------------------------------------------------------

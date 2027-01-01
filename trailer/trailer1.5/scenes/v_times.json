@@ -283,5 +283,15 @@
   "BREAKUP": 727,
   "boils": 527,
   "glows": 570
- }
+ },
+ "v_3F2.json ice 9482aca76f6c 6156eaa477ea": {
+  "half": 4700,
+  "shut": 9500
+ },
+ "v_5K2.json hit 826b55c629f4 6156eaa477ea": {
+  "hit": 226,
+  "sea": 46446
+ },
+ "v_16C.json star 12 6e4038fd9956 6156eaa477ea": 255,
+ "v_16P.json star 8.0 365b8a687bf6 6156eaa477ea": 218
 }

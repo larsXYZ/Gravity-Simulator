@@ -78,4 +78,8 @@ In 13F-H the title is typed letter by letter in the second hidden game, by messa
 - **More time for what is torn apart** (`trailer_1.5_new3.mp4`): the same picks with `9G3` instead of `9G2`; `9G3` in `--pick` switches this on (`use_long(2)`). 9G3 is the scene and framing of 9G2 filmed with
   smaller timesteps from the first streams on (`slow` in `versions.py`, `captures/film_15b`): 18 beats instead of 12, breakup on beat 96. The black hole has 5 beats instead of 3: the same take 10aE2 from the moment the
   star is torn open. All later shots are 8 beats later, 109.6 s. The song goes back from bar 16 to 10 instead of 12, so the supernova (beat 108) and all after it have the same music as before.
+- **The finished game** (`trailer_1.5_new4.mp4`, `trailer_1.5_new4P.mp4`, game `captures/film_15c`, 3198d22): new3 with every shot that shows a window filmed again (3F3 4F3 5K3 6H3 13G4 15H3 17C3: Object Info
+  has the button Follow) and 16C2 (clouds become part of heavier bodies). The same scenes and cameras; all other shots came out the same and keep their takes.
+  `cut.py --name NAME [--preview] --pick "1C2 2D2 3F3 4F3 5K3 6H3 7E2 8A2 9G3 10aE2 10bE2 11A2 12A2 13G4 14D2 15H3 16C2 17C3"`; with `16P` instead of `16C2` it is new4P.
+  16P is a proto-system made with the tool of the game (`proto` in `versions.py`, seed 6, radius 400): with radius 600 the centre is so heavy that it is a star after 200 to 700 time units, before there are arms.
 - The first takes of 13 typed the title by messages to the window; games from b1697fd on ignore those, so it is typed with `KEYDOWN` now.
