@@ -37,13 +37,13 @@ def between(a, b, k): return a["x"] * (1 - k) + b["x"] * k, a["y"] * (1 - k) + b
 
 # ---------------------------------------------------------------- 1: the opening
 
-def opening(f, seed, dry=False, scene="opening.json", world=DUNE, H=None, times=None, widths=None, spot=(.655, .5), lead=(.43, .44), follow=(.7, 3.3), turn=2.2, early=0.0, w0=4300, fast=None):
+def opening(f, seed, dry=False, scene="opening.json", world=DUNE, H=None, times=None, widths=None, spot=(.655, .5), lead=(.43, .44), follow=(.7, 3.3), turn=2.2, early=0.0, w0=4300, fast=None, after=((7.4, 14), (7.9, 45)), go=(7.85, 8.6)):
     """The camera follows an asteroid with life through the system until it hits the desert; then it stays with the world.
-    times: (second, time before the hit); widths: of the picture; spot: place of the world; lead: of the asteroid, reached during follow; turn: s before the hit at which the camera starts to go from one to the other, early: s before the hit at which it is there. w0: width of the first picture; fast: simulated time per picture while life spreads."""
+    times: (second, time before the hit); widths: of the picture; spot: place of the world; lead: of the asteroid, reached during follow; turn: s before the hit at which the camera starts to go from one to the other, early: s before the hit at which it is there. w0: width of the first picture; fast: simulated time per picture while life spreads; after: (second, time after the hit), go: seconds between which time speeds up to fast."""
     f.scene(SC / scene, 5, 1, seed=seed); f.play(6, 1); H = H or PLAN["1"]["hit"]; at = 6.7; seen = {}; state = dict(rate=1.0, land=0.0, tribe=None, city=None)
     a0, sun0 = f.object(9), f.object(0); fx0, fy0 = .33 + (a0["x"] - sun0["x"]) / w0, .46 + (a0["y"] - sun0["y"]) / w0 * 16 / 9
     # Fast through the system, slower as the asteroid just misses the moon (189 before the hit), slow motion at the impact, then years in seconds.
-    step = clock([(0, 30)] + [(t, H - b) for t, b in times or [(2.6, 950), (3.5, 400), (4.0, 211), (4.7, 165), (5.1, 82), (5.8, 23)]] + [(at, H), (7.4, H + 14), (7.9, H + 45)])
+    step = clock([(0, 30)] + [(t, H - b) for t, b in times or [(2.6, 950), (3.5, 400), (4.0, 211), (4.7, 165), (5.1, 82), (5.8, 23)]] + [(at, H)] + [(t, H + d) for t, d in after])
     widths = widths or [(0, w0), (.8, 4000), (1.4, 3300), (2.6, 420), (3.3, 11), (3.8, 7), (4.4, 21), (5.1, 42), (5.8, 45), (at, 41), (9.7, 39.5), (17.7, 34)]
     want = [(8.6, .02), (9.4, .5), (10.4, 1.5), (11.1, 2.15), (11.5, 2.4)]
 
@@ -64,7 +64,7 @@ def opening(f, seed, dry=False, scene="opening.json", world=DUNE, H=None, times=
             goal = path(min(t + .25, 12.6), want); need = (goal - land) / .25; got = (land - state["land"]) * FPS
             rate = 10.0 if got <= 1e-7 else state["rate"] * min(1.25, max(.8, need / got)) if need > 0 else state["rate"] * .8
         state["rate"] = rate = min(10.0, max(0.0, rate)); state["land"] = land; f.cmd(f"SET life_rate {rate:.4f}")
-        ts = step(t) if t < 7.85 else ramp(t, 7.85, 8.6, step(7.8), fast or PLAN["1"]["fast"])
+        ts = step(t) if t < go[0] else ramp(t, *go, step(go[0] - .05), fast or PLAN["1"]["fast"])
         if state["city"] is not None: ts = ramp(t, state["city"], state["city"] + .35, ts, 2)
         w = path(t, widths, log=True)
         k, near = ease((t - follow[0]) / (follow[1] - follow[0])), ease((t - at + turn) / (turn - early))

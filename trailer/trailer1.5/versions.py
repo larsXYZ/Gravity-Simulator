@@ -102,6 +102,10 @@ def new_openings():
 RIDE = dict(times=[(2.2, 950), (3.0, 400), (3.6, 250), (4.35, 192), (4.75, 95), (5.0, 44), (5.7, 17)], turn=2.0, spot=(.69, .5), lead=(.40, .46), follow=(.6, 2.8))      # as 1C
 ride = lambda w0: [(0, w0), (.8, w0 * 40 / 43), (1.4, w0 * 30 / 43), (2.3, 300), (2.9, 10), (3.5, 6.2), (4.3, 17), (4.7, 21), (5.05, 38), (5.7, 38), (6.7, 33), (9.7, 32), (17.7, 28)]
 JOBS["1", "F"] = lambda f: start(f, "v_1F.json", world=19, **RIDE, widths=ride(4300)[:-3] + [(6.7, 34), (9.7, 33.5), (17.7, 29.5)]), None      # a little wider: this world is larger than that of 1C
+# F2: 1F with the game in which clouds, ice and seas follow an impact softly (captures/film_15d), within about 150 time units. At the pace of 1F nearly all of that time would pass within four pictures, when time speeds up.
+# So time goes on after the hit such that the share of the change that is done grows evenly over about 1.7 seconds.
+SOFT = [(6.7 + t, -150 * math.log(1 - share)) for t, share in ((.25, .07), (.5, .23), (.85, .48), (1.15, .71), (1.4, .87), (1.65, .95))]
+JOBS["1", "F2"] = lambda f: start(f, "v_1F.json", world=19, **RIDE, widths=ride(4300)[:-3] + [(6.7, 34), (9.7, 33.5), (17.7, 29.5)], after=SOFT, go=(8.1, 8.55), fast=205), None
 JOBS["1", "G"] = lambda f: start(f, "v_1G.json", world=44, **RIDE | dict(times=[(1.5, 1150), (2.2, 800), (3.0, 330), (3.6, 160), (4.35, 68), (4.75, 50), (5.0, 38), (5.7, 17)]), widths=ride(3100), w0=3100, fast=95), None
 JOBS["1", "H"] = lambda f: start(f, "v_1H.json", world=39, **RIDE, widths=ride(6400), w0=6400), None
 
@@ -942,6 +946,7 @@ for (clip, v), job_ in list(JOBS.items()):
 FINISHED = {"3": "F2", "4": "F2", "5": "K2", "6": "H2", "13": "G3", "15": "H2", "17": "C2", "16": "C"}
 for (clip, v), job_ in list(JOBS.items()):
     if FINISHED.get(clip.split("_")[0]) == v: JOBS[clip, v[0] + str(int(v[1:] or 1) + 1)] = job_
+JOBS["17", "C4"] = JOBS["17", "C3"]      # C3 with "Gems" instead of "Rubies" on the slider (captures/film_15d, cut new7)
 for (clip, v), e in list(EMPHASIS.items()):
     if v == "H": EMPHASIS[clip, "H2"] = e | dict(card=(770, 806, 1.86) if clip[0] == "6" else (880, 950, 2.5)); EMPHASIS[clip, "H3"] = EMPHASIS[clip, "H2"]
 

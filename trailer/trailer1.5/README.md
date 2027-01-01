@@ -95,3 +95,8 @@ In 13F-H the title is typed letter by letter in the second hidden game, by messa
   go to shot 9 (2 more, cut on the bar at beat 104) and to the star before its burst (4 beats instead of 1, burst on beat 108 as before). 9K2 is 9K filmed 1.3 s longer. 10bE3 (`swelling` in `versions.py`) is the star of 10bE
   with more fuel left: still small, it swells in a step on each beat, flares white, turns gold and bursts. The steps are only the speed of the simulated time.
   Do not run `versions.py --scenes` for a new scene only: it writes all scenes again, for minutes. `cut.py --clip 10 --part 66-75 --pick "..." --name NAME` makes a clip of these seconds of the film.
+- **No jump of the clouds at the impact, and "Gems"** (`trailer_1.5_new7.mp4`, game `captures/film_15d`, 915c752): new6 with `1F2 ... 17C4` instead of `1F ... 17C3`; all other takes, cuts and music are the same.
+  In this game clouds, ice and seas follow an impact within about 150 time units. 1F2 is 1F with another pace of time after the hit (`SOFT` in `versions.py`; `after` and `go` in `takes.py`): the change is spread evenly over
+  1.7 s (at most 2% of it from one picture to the next, in 1F all at once), and time speeds up 0.25 s later but to 205 instead of 190, so that the land turns green and the lights come on at the same moments.
+  The other takes have no such jump and stay; 9K2 filmed with this game would show seas and clouds on a world that already glows. `TRAILER_GAME` must be set for every command: without it the old `film_final` is used.
+  `cut.py --name NAME [--preview] --pick "1F2 2D2 3F3 4F3 5K3 6H3 7E2 8F 9K2 10a- 10bE3 11A2 12A2 13K 14D2 15H3 16P 17C4"`
