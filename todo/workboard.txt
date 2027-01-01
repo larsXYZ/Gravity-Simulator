@@ -29,7 +29,7 @@ Stopped 2026-12-31: go on with continue-here.md
 [DONE]        info-click    Small objects are easier to hit with the Info tool (12 pixels), in v15/planets and play_planets
 [DONE]        trailer-1.5   Final: trailer_1.5_new9.mp4; published only when the user says so -> trailer-1.5.md
 [DONE]        world-texts   Plain texts about worlds, nothing about the real world -> world-texts.md, info-texts.md
-[PLANNED]     release-1.5   Clean-up, review, tests, installers, notes -> release-1.5.md
+[DONE]        release-1.5   Released 2027-01-01 as v1.5.0 -> release-1.5.md
 
 === v1.6 (user, 2026-12-29: improved "civ tech") ================================
 [DESIGN]      v1.6-plan     All of 1.6 as one design, ten questions for the user -> v1.6-plan.md
