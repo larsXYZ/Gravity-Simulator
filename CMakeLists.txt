@@ -126,11 +126,11 @@ set(CMAKE_INSTALL_OPENMP_LIBRARIES TRUE) # vcomp140.dll
 include(InstallRequiredSystemLibraries)
 
 set(CPACK_WIX_VERSION 4)
-# Never change these: a new version replaces an installed one with the same number. 1.4.0 had others.
+# Never change these: a new version replaces an installed one with the same number. Those of 1.4.0, so that it is replaced too.
 if(ARCHITECTURE STREQUAL "x64")
-    set(CPACK_WIX_UPGRADE_GUID "A14081D9-2D8F-4F44-88E0-0EA8BB85FD55")
+    set(CPACK_WIX_UPGRADE_GUID "1F2D9908-EFD7-4103-846C-4AF76AC12DD1")
 else()
-    set(CPACK_WIX_UPGRADE_GUID "9481ECC9-F01E-4B32-BC2A-CECEBF66EC57")
+    set(CPACK_WIX_UPGRADE_GUID "84C7F4EF-F38C-4EFE-8F1E-2FAFADC997D5")
 endif()
 set(CPACK_PACKAGE_NAME "Gravity-Simulator")
 set(CPACK_PACKAGE_EXECUTABLES Gravity-Simulator "Gravity-Simulator")
