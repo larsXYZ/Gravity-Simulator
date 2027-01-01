@@ -15,6 +15,8 @@ namespace StringConstants {
     inline const std::string MODE_WINDOWED = "WINDOWED";
 
     // Planet type strings
+    inline const std::string PLANET_ASTEROID = "Asteroid";
+    inline const std::string PLANET_GAS_CLOUD = "Gas cloud";
     inline const std::string PLANET_ROCKY = "Rocky";
     inline const std::string PLANET_TERRESTRIAL = "Terrestrial";
     inline const std::string PLANET_GAS_GIANT = "Gas Giant";

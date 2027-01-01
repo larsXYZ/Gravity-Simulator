@@ -4,7 +4,7 @@
 
 Bound::Bound()
 {
-	is_active = true;
+	is_active = false;
 	indicator.setPosition(sf::Vector2f(0, 0));
 	indicator.setOrigin(START_RADIUS, START_RADIUS);
 	indicator.setRadius(START_RADIUS);

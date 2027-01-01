@@ -1,6 +1,9 @@
 #include "diagnostics_ui.h"
 #include "space.h"
 #include "console.h"
+#include "input.h"
+#include "test_mode.h"
+#include "pixel_view.h"
 
 #include <algorithm>
 #include <string>
@@ -62,7 +65,7 @@ void DiagnosticsUi::init()
 	toastLabel_->setTextSize(13);
 	toastLabel_->setPosition(12, 7);
 	toastLabel_->getRenderer()->setTextColor(sf::Color::White);
-	toastPanel_->add(toastLabel_);
+	toastPanel_->add(toastLabel_, "toast_text");
 
 	toastDismiss_ = tgui::Button::create("");
 	toastDismiss_->setPosition(0, 0);
@@ -74,9 +77,9 @@ void DiagnosticsUi::init()
 	toastDismiss_->getRenderer()->setBorderColorDown(sf::Color::Transparent);
 	toastDismiss_->setTextSize(1);
 	toastDismiss_->onPress([this]() { dismissCurrentToast(); });
-	toastPanel_->add(toastDismiss_);
+	toastPanel_->add(toastDismiss_, "toast_dismiss");
 
-	gui_.add(toastPanel_);
+	gui_.add(toastPanel_, "toast");
 
 	// --- Unseen badge (above the Options cog) --------------------------------
 	badge_ = tgui::Button::create("1");
@@ -95,7 +98,7 @@ void DiagnosticsUi::init()
 	badge_->getRenderer()->setRoundedBorderRadius(11);
 	badge_->setVisible(false);
 	badge_->onPress([this]() { openWindow(); });
-	gui_.add(badge_);
+	gui_.add(badge_, "diagnostics_badge");
 
 	// --- Diagnostics window (white ChildWindow, like System Insight) ---------
 	diagWindow_ = tgui::ChildWindow::create("Diagnostics");
@@ -112,7 +115,7 @@ void DiagnosticsUi::init()
 	logText_->setReadOnly(true);
 	logText_->getRenderer()->setTextColor(sf::Color::Black);
 	logText_->getRenderer()->setBackgroundColor(sf::Color(250, 250, 250));
-	diagWindow_->add(logText_);
+	diagWindow_->add(logText_, "diagnostics_log");
 
 	showConsoleCheckBox_ = tgui::CheckBox::create("Show console window");
 	showConsoleCheckBox_->setPosition(10, "100% - 33");
@@ -125,17 +128,19 @@ void DiagnosticsUi::init()
 		console::apply(checked);
 		space_->saveOptions();
 	});
-	diagWindow_->add(showConsoleCheckBox_);
+	diagWindow_->add(showConsoleCheckBox_, "show_console");
 
 	copyButton_ = tgui::Button::create("Copy");
 	copyButton_->setPosition("100% - 196", "100% - 34");
 	copyButton_->setSize(88, 24);
 	copyButton_->setTextSize(12);
 	copyButton_->onPress([this]() {
+		if (testmode::isEnabled())
+			return; // the clipboard belongs to the user
 		const std::string text = diag::formatAll();
 		sf::Clipboard::setString(sf::String::fromUtf8(text.begin(), text.end()));
 	});
-	diagWindow_->add(copyButton_);
+	diagWindow_->add(copyButton_, "diagnostics_copy");
 
 	clearButton_ = tgui::Button::create("Clear");
 	clearButton_->setPosition("100% - 100", "100% - 34");
@@ -149,9 +154,9 @@ void DiagnosticsUi::init()
 		refreshLog();
 		refreshBadge(diag::snapshot());
 	});
-	diagWindow_->add(clearButton_);
+	diagWindow_->add(clearButton_, "diagnostics_clear");
 
-	gui_.add(diagWindow_);
+	gui_.add(diagWindow_, "diagnostics");
 
 	// Font for the F1-hidden fallback strip. On normal runs this succeeds
 	// silently; if the font is missing, TGUI startup already failed earlier.
@@ -170,10 +175,21 @@ void DiagnosticsUi::layoutToast()
 	const float w = std::min(560.0f, std::max(260.0f, static_cast<float>(winSize.x) * 0.8f));
 	const float x = (static_cast<float>(winSize.x) - w) * 0.5f;
 	toastPanel_->setSize(w, kToastHeight);
-	toastPanel_->setPosition(std::max(0.0f, x), 10.0f);
 	toastLabel_->setMaximumTextWidth(w - 24.0f);
 	toastLabel_->setSize(w - 24.0f, kToastHeight - 14.0f);
 	toastDismiss_->setSize(w, kToastHeight);
+	placeToast();
+}
+
+// At the top centre, but below the speed buttons where the window is too narrow for both.
+void DiagnosticsUi::placeToast()
+{
+	const float winWidth = static_cast<float>(window_.getSize().x);
+	const float w = toastPanel_->getSize().x;
+	const float x = std::max(0.0f, (winWidth - w) * 0.5f);
+	const tgui::Widget::Ptr buttons = gui_.get("speed_buttons");
+	const bool covers = buttons && space_->config.show_gui && x + w > buttons->getPosition().x - 5.0f;
+	toastPanel_->setPosition(x, covers ? buttons->getPosition().y + buttons->getSize().y + 5.0f : 10.0f);
 }
 
 void DiagnosticsUi::startNextToast()
@@ -272,7 +288,8 @@ void DiagnosticsUi::update(Space& space)
 	// Toast timer / hover pause / auto-dismiss.
 	if (toastActive_)
 	{
-		const sf::Vector2i mp = sf::Mouse::getPosition(window_);
+		placeToast(); // F1 or a new window size may have changed the place
+		const sf::Vector2i mp = input::mousePosition(window_);
 		const bool hovered = toastPanel_->isVisible() &&
 			toastPanel_->isMouseOnWidget(sf::Vector2f(static_cast<float>(mp.x), static_cast<float>(mp.y)));
 		if (!hovered)
@@ -321,7 +338,7 @@ void DiagnosticsUi::drawFallback(sf::RenderWindow& window)
 
 	const sf::Vector2u winSize = window.getSize();
 	const sf::View previousView = window.getView();
-	window.setView(window.getDefaultView());
+	window.setView(pixelView(window));
 
 	const float w = std::min(560.0f, std::max(260.0f, static_cast<float>(winSize.x) * 0.8f));
 	const float x = std::max(0.0f, (static_cast<float>(winSize.x) - w) * 0.5f);

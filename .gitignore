@@ -21,15 +21,15 @@
 *.app
 
 build*
+__pycache__/
+installers/
 # Trailer capture output (raw takes/stills/backups stay untracked; scaffolding is tracked)
-trailer/captures/
-trailer/.backup/
-trailer/__pycache__/
-
-trailer2/captures/
-trailer2/.backup/
-trailer2/__pycache__/
-trailer2/edit/__pycache__/
+trailer/**/captures/
+trailer/**/.backup/
 # licensed track, not redistributable
-trailer2/*.mp3
-trailer2/edit/music.png
+trailer/**/*.mp3
+trailer/**/edit/music.png
+.pytest_cache/
+.claude/worktrees/
+# licence code of the track
+trailer/**/copyright_song.txt

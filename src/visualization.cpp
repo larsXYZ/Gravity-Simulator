@@ -1,8 +1,13 @@
 #include "visualization.h"
 #include "space.h"
 #include "diagnostics.h"
+#include "orbit_path.h"
+#include "roche_limit.h"
+#include "ribbon.h"
+#include "pixel_view.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -366,25 +371,14 @@ namespace
 
 	// --- layer: habitability heatmap ----------------------------------------
 	//
-	// Spatial field showing the UNION of possible habitability at each point of
-	// the simulation area for a hypothetical TERRESTRIAL planet over every
-	// attainable atmosphere A in [0, maxAtmo] (0..600 kPa):
+	// How well life on land could do at each place of the simulation area, on a planet with a sea and the best
+	// air for that place:
 	//   T_eq(x) = ambient equilibrium temperature (same model as TemperatureLayer)
-	//   T_body(x, A) = T_eq(x) * (1 + greenHouseEffectMult * A)  (game's greenhouse model)
-	//   supportedBiomass(A) = 100000 / (1 + LIFE_PREFERRED_TEMP_MULTIPLIER*(T_body-298)^2
-	//                                       + LIFE_PREFERRED_ATMO_MULTIPLIER*(A-300)^2) - 5000
-	// A region counts as habitable if ANY atmosphere would support life there, so
-	// at each point we take max_{A in [0, maxAtmo]} supportedBiomass(A) (clamped >= 0,
-	// normalized by 95000). The denominator is a convex quadratic in A, so the
-	// maximizing atmosphere is found analytically and clamped to the valid range:
-	//   a = T_eq * greenHouseEffectMult, b = T_eq - 298
-	//   A* = clamp((M_atmo*300 - M_temp*a*b) / (M_temp*a^2 + M_atmo), 0, maxAtmo)
-	// This is O(1) per sample after the flux sum and exact (no atmosphere sampling loop).
-	// The resulting normalized biomass is strongly peaked near T_eq ~ 240 K (where
-	// greenhouse warming with A = 300 reaches 298 K) with a long, low-biomass
-	// fringe; normalize() applies a log compression so that whole possible region
-	// is visible (transparent = uninhabitable, translucent orange/yellow fringe,
-	// greener/brighter = strongly habitable).
+	//   T(x, g) = T_eq(x) * (1 + g), where the air can make the greenhouse g anything from GREENHOUSE_LEAST
+	//             (just enough nitrogen to live) to GREENHOUSE_MOST (about 300 kPa of CO2)
+	//   habitability = the greatest PlanetRules::landComfort(T), found by taking the T nearest to the comfortable
+	//             middle. O(1) per sample after the flux sum.
+	// Transparent = uninhabitable, translucent orange/yellow fringe, green = all is well.
 
 	const std::vector<ColorStop>& habitabilityStops()
 	{
@@ -416,15 +410,8 @@ namespace
 			if (sources.empty()) return false;
 
 			const double fluxToTemp = tempConstTwo / SBconst;
-			const double preferredTemp = static_cast<double>(LIFE_PREFERRED_TEMP);
-			const double preferredAtmo = static_cast<double>(LIFE_PREFERRED_ATMO);
-			const double maxAtmoD = static_cast<double>(maxAtmo);
-			const double tempMult = LIFE_PREFERRED_TEMP_MULTIPLIER;
-			const double atmoMult = LIFE_PREFERRED_ATMO_MULTIPLIER;
-			const double greenhouse = greenHouseEffectMult;
-			constexpr double kMaxSupportedBiomass = 100000.0;
-			constexpr double kBiomassFloor = 5000.0;
-			constexpr double kBiomassNorm = kMaxSupportedBiomass - kBiomassFloor; // 95000
+			constexpr double GREENHOUSE_LEAST = 0.01, GREENHOUSE_MOST = 0.48;
+			constexpr double COMFORTABLE = 295.0;	// K, in the middle of the best temperatures
 
 			const int stride = cols + 1;
 			for (int gy = 0; gy <= rows; ++gy)
@@ -446,34 +433,9 @@ namespace
 					}
 					const double tEq = fluxToTemp * flux;
 					double normalized = 0.0;
-					// Any T_eq beyond ~1e5 K is hopelessly uninhabitable; cap to keep
-					// the analytic quadratic well-conditioned (and avoid overflow).
-					if (std::isfinite(tEq) && tEq >= 0.0 && tEq <= 1.0e5)
-					{
-						// Minimize the biomass denominator over atmosphere A in [0, maxAtmo]:
-						//   a = T_eq * greenhouse, b = T_eq - preferredTemp
-						//   d/dA [tempMult*(b + a*A)^2 + atmoMult*(A - preferredAtmo)^2] = 0
-						//   => A* = (atmoMult*preferredAtmo - tempMult*a*b)
-						//           / (tempMult*a^2 + atmoMult)
-						const double a = tEq * greenhouse;
-						const double b = tEq - preferredTemp;
-						const double denomA = tempMult * a * a + atmoMult;
-						double bestAtmo = denomA > 0.0
-							? (atmoMult * preferredAtmo - tempMult * a * b) / denomA
-							: preferredAtmo;
-						bestAtmo = std::clamp(bestAtmo, 0.0, maxAtmoD);
-						const double tBody = tEq * (1.0 + greenhouse * bestAtmo);
-						const double dt = tBody - preferredTemp;
-						const double da = bestAtmo - preferredAtmo;
-						const double denominator =
-							1.0 + tempMult * dt * dt + atmoMult * da * da;
-						if (std::isfinite(denominator) && denominator > 0.0)
-						{
-							double biomass = kMaxSupportedBiomass / denominator - kBiomassFloor;
-							if (biomass < 0.0 || !std::isfinite(biomass)) biomass = 0.0;
-							normalized = std::clamp(biomass / kBiomassNorm, 0.0, 1.0);
-						}
-					}
+					if (std::isfinite(tEq) && tEq > 0.0)
+						normalized = PlanetRules::landComfort(std::clamp(COMFORTABLE,
+							tEq * (1.0 + GREENHOUSE_LEAST), tEq * (1.0 + GREENHOUSE_MOST)));
 					outRaw[static_cast<size_t>(gy) * stride + gx] = static_cast<float>(normalized);
 				}
 			}
@@ -489,14 +451,8 @@ namespace
 
 		float normalize(float rawValue) const override
 		{
-			// Log-compress normalized biomass: the atmosphere-union envelope has a
-			// sharp peak at the ideal T_eq and a wide low-biomass fringe, and a
-			// linear mapping would hide that fringe as flat dark red. log10(1 + 999n)/3
-			// maps 0 -> 0 (uninhabitable), small positive -> visible orange/yellow,
-			// 1 -> 1, preserving the red/orange/yellow/green gradient's meaning.
-			const float n = std::clamp(rawValue, 0.0f, 1.0f);
-			if (n <= 0.0f) return 0.0f;
-			return std::clamp(std::log10(1.0f + 999.0f * n) / 3.0f, 0.0f, 1.0f);
+			// The fringe is narrow: raised a little, so that it can be seen.
+			return std::sqrt(std::clamp(rawValue, 0.0f, 1.0f));
 		}
 
 		sf::Color colorForNormalized(float t) const override
@@ -760,7 +716,7 @@ namespace
 			const auto& planets = ctx.space.getPlanets();
 			// Life rings for every living world (same visuals the info panel uses).
 			for (const auto& p : planets)
-				ctx.space.drawLifeVisuals(ctx.window, p);
+				ctx.space.drawLifeVisuals(ctx.window, p, ctx.zoom);
 
 			// One connection MST per civilization (interplanetary stage and up).
 			std::unordered_set<int> drawnCivs;
@@ -769,7 +725,7 @@ namespace
 				if (p.getLife().getTypeEnum() < 6) continue;
 				const int civId = p.getLife().getId();
 				if (drawnCivs.insert(civId).second)
-					ctx.space.drawCivConnections(ctx.window, p, false);
+					ctx.space.drawCivConnections(ctx.window, p, ctx.zoom);
 			}
 		}
 
@@ -778,8 +734,7 @@ namespace
 	// --- layer: all-body trails ---------------------------------------------
 	//
 	// Keeps a separate per-body world-space polyline for every body currently
-	// in the scene (the selected-object dotted trail in Space::trail is left
-	// untouched). Points are appended at a fixed angular step around each
+	// in the scene. Points are appended at a fixed angular step around each
 	// body's strongest attractor (~1 degree per segment), so long orbital
 	// histories stay smooth regardless of orbit size or timestep; nothing is
 	// appended while paused. Histories are seeded from the body's current
@@ -793,16 +748,14 @@ namespace
 		bool isEnabled(const SimConfig& c) const override { return c.layer_trails; }
 		void setEnabled(SimConfig& c, bool e) const override { c.layer_trails = e; }
 
+		// The body in Object Info has a cyan trail of its last updates, whether the layer is on or not.
+		bool isVisible(const LayerContext& ctx) const override
+		{
+			return isEnabled(ctx.space.config) || ctx.space.getObjectInfo().is_active();
+		}
+
 		void update(const LayerContext& ctx) override
 		{
-			if (!isEnabled(ctx.space.config))
-			{
-				clearAll();
-				lastIteration_ = -1;
-				epoch_ = ctx.space.getSimEpoch();
-				return;
-			}
-
 			const int epoch = ctx.space.getSimEpoch();
 			if (epoch != epoch_)
 			{
@@ -815,6 +768,15 @@ namespace
 			{
 				clearAll();
 				lastIteration_ = -1;
+			}
+			updateSelected(ctx);
+
+			if (!isEnabled(ctx.space.config))
+			{
+				dirty_ = dirty_ || !trails_.empty();
+				trails_.clear();
+				lastIteration_ = -1;
+				return;
 			}
 
 			const auto& planets = ctx.space.getPlanets();
@@ -864,6 +826,7 @@ namespace
 			}
 			if (ctx.iteration == lastIteration_)
 				return; // Paused or no simulation advance this frame.
+			dirty_ = true; // the ribbons end at the bodies
 
 			// Adaptive point cap keeps total vertex work bounded for crowded scenes.
 			const int bodyCount = std::max(static_cast<int>(planets.size()), 1);
@@ -894,7 +857,7 @@ namespace
 				{
 					t.points.push_back(pos);
 					t.lastPoint = pos;
-					while (t.points.size() > maxPoints) t.points.pop_front();
+					if (t.points.size() > maxPoints) t.points.erase(t.points.begin(), t.points.end() - maxPoints);
 					t.color = trailColorForBody(p); // stars change color as they cool
 					dirty_ = true;
 				}
@@ -902,19 +865,19 @@ namespace
 			lastIteration_ = ctx.iteration;
 		}
 
-		void drawOverlay(const LayerContext& ctx) override
+		// Under the bodies, so that black holes bend the trails too.
+		void drawScene(const LayerContext& ctx) override
 		{
-			if (!isEnabled(ctx.space.config)) return;
-			if (dirty_) rebuildSegments();
-			if (segments_.getVertexCount() == 0) return;
-			ctx.window.draw(segments_);
+			const sf::FloatRect view(ctx.worldView.getCenter() - ctx.worldView.getSize() / 2.0f, ctx.worldView.getSize());
+			if (dirty_ || view_ != view) rebuildRibbons(ctx, view);
+			ctx.scene->draw(ribbons_.data(), ribbons_.size(), sf::TriangleStrip);
 		}
 
 
 	private:
 		struct BodyTrail
 		{
-			std::deque<sf::Vector2f> points;
+			std::vector<sf::Vector2f> points;
 			sf::Vector2f lastPoint{};
 			sf::Color color{ 220, 220, 225 };
 		};
@@ -923,6 +886,13 @@ namespace
 		static constexpr size_t kTrailMinPoints = 128;
 		static constexpr size_t kTrailMaxPoints = 6000;
 		static constexpr float kTrailMinStep = 0.01f;
+		static constexpr int kTrailAlpha = 200; // where the body is
+		static constexpr float kTrailWidthPx = 1.6f; // on the screen, at any zoom
+		// The trail of the selected body: covers its line of the layer.
+		static constexpr float kSelectedWidthPx = 3.0f;
+		static constexpr int kSelectedLifetime = 1200; // in updates of the simulation
+		static constexpr int kSelectedInterval = 10;
+		inline static const sf::Color kSelectedColor{ 0, 255, 255, 200 };
 		// ~1 degree of orbit per trail segment (2*pi/360).
 		static constexpr float kTrailAngleStep = 0.0174533f;
 
@@ -951,58 +921,484 @@ namespace
 
 		void clearAll()
 		{
-			if (!trails_.empty() || segments_.getVertexCount() != 0)
+			if (!trails_.empty() || !selected_.empty() || !ribbons_.empty())
 			{
 				trails_.clear();
-				segments_.clear();
+				selected_.clear();
+				ribbons_.clear();
 				dirty_ = false;
 			}
 		}
 
-		void rebuildSegments()
+		void updateSelected(const LayerContext& ctx)
 		{
-			std::size_t segmentCount = 0;
-			for (const auto& entry : trails_)
+			const ObjectInfo& info = ctx.space.getObjectInfo();
+			const Planet* body = ctx.space.findPlanetPtr(info.get_target_id());
+			if (!body || selection_ != info.getSelectionNumber())
 			{
-				const auto& pts = entry.second.points;
-				if (pts.size() >= 2) segmentCount += pts.size() - 1;
+				dirty_ = dirty_ || !selected_.empty();
+				selected_.clear();
+				selection_ = info.getSelectionNumber();
 			}
-			if (segmentCount == 0)
-			{
-				segments_.clear();
-				dirty_ = false;
+			if (!body || (!selected_.empty() && ctx.iteration == selectedIteration_))
 				return;
-			}
-			segments_.resize(segmentCount * 2);
-			std::size_t vi = 0;
-			for (const auto& entry : trails_)
+			selectedIteration_ = ctx.iteration;
+			if (selected_.empty() || ctx.iteration >= selected_.back().iteration + kSelectedInterval)
+				selected_.push_back({ body->getPosition(), ctx.iteration });
+			while (selected_.front().iteration + kSelectedLifetime < ctx.iteration)
+				selected_.pop_front();
+			dirty_ = true;
+		}
+
+		void rebuildRibbons(const LayerContext& ctx, const sf::FloatRect& view)
+		{
+			ribbons_.clear();
+			// Opacity is kTrailAlpha * (part of the trail)^0.65, rounded. This is from which part on it is more than i.
+			static const auto brighter = []
 			{
-				const BodyTrail& t = entry.second;
-				const size_t n = t.points.size();
-				if (n < 2) continue;
-				const float denom = static_cast<float>(n - 1);
-				auto alphaAt = [denom](size_t i)
-				{
-					const float f = static_cast<float>(i) / denom;
-					return static_cast<sf::Uint8>(std::lround(200.0f * std::pow(f, 0.65f)));
-				};
-				for (size_t i = 0; i + 1 < n; ++i)
-				{
-					sf::Color c0 = t.color; c0.a = alphaAt(i);
-					sf::Color c1 = t.color; c1.a = alphaAt(i + 1);
-					segments_[vi++] = sf::Vertex(t.points[i], c0);
-					segments_[vi++] = sf::Vertex(t.points[i + 1], c1);
-				}
+				std::array<double, kTrailAlpha> parts;
+				for (int i = 0; i < kTrailAlpha; ++i)
+					parts[i] = std::pow((i + 0.5) / kTrailAlpha, 1.0 / 0.65);
+				return parts;
+			}();
+			for (const auto& body : ctx.space.getPlanets())
+			{
+				const auto found = trails_.find(body.getId());
+				if (found == trails_.end()) continue;
+				const BodyTrail& t = found->second;
+				const std::size_t n = t.points.size() + 1; // and where the body is now
+				int alpha = 0;
+				appendRibbon(ribbons_, n, 0.5f * kTrailWidthPx * ctx.zoom, view,
+					[&](std::size_t i) { return i < t.points.size() ? t.points[i] : body.getPosition(); },
+					[&](std::size_t i)
+					{
+						while (alpha < kTrailAlpha && static_cast<double>(i) / (n - 1) >= brighter[alpha])
+							++alpha;
+						return sf::Color(t.color.r, t.color.g, t.color.b, static_cast<sf::Uint8>(alpha));
+					});
 			}
+			if (const Planet* body = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().get_target_id()))
+				appendRibbon(ribbons_, selected_.empty() ? 0 : selected_.size() + 1, 0.5f * kSelectedWidthPx * ctx.zoom, view,
+					[&](std::size_t i) { return i < selected_.size() ? selected_[i].position : body->getPosition(); },
+					[&](std::size_t i)
+					{
+						const int age = i < selected_.size() ? ctx.iteration - selected_[i].iteration : 0;
+						return withAlpha(kSelectedColor, kSelectedColor.a * (1.0 - static_cast<double>(age) / kSelectedLifetime));
+					});
+			view_ = view;
 			dirty_ = false;
 		}
 
+		struct SelectedPoint
+		{
+			sf::Vector2f position;
+			int iteration;
+		};
+		std::deque<SelectedPoint> selected_;
+		int selection_{ 0 };
+		int selectedIteration_{ -1 };
 		std::unordered_map<int, BodyTrail> trails_;
-		sf::VertexArray segments_{ sf::PrimitiveType::Lines };
+		std::vector<sf::Vertex> ribbons_; // of the picture with this view
+		sf::FloatRect view_;
 		int lastIteration_{ -1 };
 		int epoch_{ -1 };
 		bool dirty_{ false };
 	};
+
+	// --- thin lines, as wide on screen at every zoom --------------------------
+
+	using Vec2d = sf::Vector2<double>;
+
+	float fade(float value, float from, float to)
+	{
+		return std::clamp((value - from) / (to - from), 0.0f, 1.0f);
+	}
+
+	// Window pixels of places in the world.
+	struct PixelView
+	{
+		Vec2d corner, screen;
+		double pixelsPerUnit;
+
+		explicit PixelView(const sf::RenderTarget& target)
+			: corner(target.getView().getCenter() - target.getView().getSize() * 0.5f)
+			, screen(target.getSize())
+			, pixelsPerUnit(screen.x / target.getView().getSize().x)
+		{
+		}
+		Vec2d operator()(Vec2d world) const { return (world - corner) * pixelsPerUnit; }
+	};
+
+	void drawPixels(sf::RenderTarget& target, const sf::Drawable& shapes, const sf::BlendMode& blend = sf::BlendAlpha)
+	{
+		const sf::View previousView = target.getView();
+		target.setView(pixelView(target));
+		target.draw(shapes, blend);
+		target.setView(previousView);
+	}
+
+	// Full colour in the middle and clear at `width` to both sides, which looks as
+	// wide as `width` at any angle.
+	void appendSoftLine(sf::VertexArray& triangles, sf::Vector2f a, sf::Vector2f b, float width, sf::Color color)
+	{
+		const sf::Vector2f d = b - a;
+		const float length = std::hypot(d.x, d.y);
+		if (!(length > 0.0f)) return;
+		const sf::Color clear(color.r, color.g, color.b, 0);
+		for (const float edge : { -width, width })
+		{
+			const sf::Vector2f side = sf::Vector2f(-d.y, d.x) * (edge / length);
+			for (const auto& [corner, c] : { std::pair{ a, color }, { b, color }, { b + side, clear },
+				{ a, color }, { b + side, clear }, { a + side, clear } })
+				triangles.append(sf::Vertex(corner, c));
+		}
+	}
+
+	// The curve at(from) .. at(to) in pixels, in as many straight parts as it needs to look
+	// round. Parts outside the screen are left out, so its size does not matter.
+	template <typename Curve>
+	void appendCurve(sf::VertexArray& triangles, const Curve& at, double from, double to, Vec2d screen, sf::Color color)
+	{
+		const auto append = [&](const auto& self, double t0, Vec2d a, double t1, Vec2d b, int depth) -> void {
+			const double middle = (t0 + t1) / 2;
+			const Vec2d m = at(middle);
+			const double bend = std::hypot(m.x - (a.x + b.x) / 2, m.y - (a.y + b.y) / 2);
+			const double margin = 4 * bend + 2;
+			if (std::max(a.x, b.x) < -margin || std::min(a.x, b.x) > screen.x + margin ||
+				std::max(a.y, b.y) < -margin || std::min(a.y, b.y) > screen.y + margin)
+				return;
+			if (bend < 0.1 || depth == 0)
+				return appendSoftLine(triangles, sf::Vector2f(a), sf::Vector2f(b), 1.0f, color);
+			self(self, t0, a, middle, m, depth - 1);
+			self(self, middle, m, t1, b, depth - 1);
+		};
+		constexpr int parts = 32;
+		for (int i = 0; i < parts; ++i)
+		{
+			const double t0 = from + (to - from) * i / parts, t1 = from + (to - from) * (i + 1) / parts;
+			append(append, t0, at(t0), t1, at(t1), 40);
+		}
+	}
+
+	// --- layer: orbit of the body in Object Info ----------------------------
+
+	class OrbitLayer final : public IVisualizationLayer
+	{
+	public:
+		const char* id() const override { return "layer_orbit"; }
+		const char* displayName() const override { return "Orbit"; }
+		bool isEnabled(const SimConfig& c) const override { return c.layer_orbit; }
+		void setEnabled(SimConfig& c, bool e) const override { c.layer_orbit = e; }
+
+		void update(const LayerContext&) override {}
+
+		bool isExact(const LayerContext& ctx) const override { return ctx.space.getObjectInfo().getPartnerId() != -1; }
+
+		// Under the bodies, which hide it where they are.
+		void drawScene(const LayerContext& ctx) override
+		{
+			const Planet* target = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().get_target_id());
+			const Planet* partner = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().getPartnerId());
+			if (!target || !partner) return;
+
+			const Vec2d at(target->getPosition()), other(partner->getPosition());
+			const double total = target->getMass() + partner->getMass();
+			const double share = partner->getMass() / total; // of the distance, up to the common centre
+			const Vec2d center = at + (other - at) * share;
+
+			const PixelView toPixels(*ctx.scene);
+			const Vec2d fromCenter = toPixels(center) - toPixels.screen * 0.5;
+			const double reach = (std::hypot(fromCenter.x, fromCenter.y) + std::hypot(toPixels.screen.x, toPixels.screen.y))
+				/ toPixels.pixelsPerUnit / share;
+			const OrbitPath path = orbitPath(at - other, Vec2d(target->getVelocity() - partner->getVelocity()), total, reach);
+			if (path.size == 0.0) return;
+			// A tiny path would be a dot.
+			const float alpha = path.closed ? 170.0f * fade(static_cast<float>(path.size * share * toPixels.pixelsPerUnit), 3.0f, 10.0f) : 170.0f;
+
+			sf::VertexArray lines(sf::PrimitiveType::Triangles);
+			appendCurve(lines, [&](double t) { return toPixels(center + path.at(t) * share); }, -path.end, path.end,
+				toPixels.screen, sf::Color(kColor.r, kColor.g, kColor.b, static_cast<sf::Uint8>(alpha)));
+			drawPixels(*ctx.scene, lines, ctx.exactBlend);
+		}
+
+	private:
+		inline static const sf::Color kColor{ 190, 215, 240 };
+	};
+
+	// --- layer: Roche limit of the pair in Object Info, and of a body being placed ---
+
+	sf::Color dangerColor(const CelestialBody& heavy)
+	{
+		return heavy.isMagnetar() ? sf::Color(190, 110, 255) : sf::Color(255, 140, 0);
+	}
+
+	class RocheLayer final : public IVisualizationLayer
+	{
+	public:
+		const char* id() const override { return "layer_roche"; }
+		const char* displayName() const override { return "Roche limit"; }
+		bool isEnabled(const SimConfig& c) const override { return c.layer_roche; }
+		void setEnabled(SimConfig& c, bool e) const override { c.layer_roche = e; }
+
+		void update(const LayerContext&) override {}
+
+		bool isExact(const LayerContext& ctx) const override { return isPlacing(ctx) || ctx.space.getObjectInfo().getPartnerId() != -1; }
+
+		// Under the bodies.
+		void drawScene(const LayerContext& ctx) override
+		{
+			if (isPlacing(ctx) && drawPlacing(ctx, *ctx.placedBody))
+				return;
+			const Planet* target = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().get_target_id());
+			const Planet* partner = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().getPartnerId());
+			if (!target || !partner) return;
+			// Whichever is torn. At most one of the two can tear the other.
+			const PixelView toPixels(*ctx.scene);
+			auto area = dangerArea(toPixels, *target, *partner);
+			if (!area)
+				area = dangerArea(toPixels, *partner, *target);
+			if (area)
+				draw(ctx, { *area }, area->center);
+		}
+
+	private:
+		static bool isPlacing(const LayerContext& ctx) { return ctx.placedBody && ctx.space.config.gravity_enabled; }
+
+		// In screen pixels.
+		struct Area
+		{
+			Vec2d center;
+			double breakup, shedding;
+			sf::Color color;
+		};
+
+		// Around every body that would tear the new one, and around the new one when it would tear
+		// the body in Object Info. False when there is none of either.
+		bool drawPlacing(const LayerContext& ctx, const CelestialBody& placed)
+		{
+			const PixelView toPixels(*ctx.scene);
+			std::vector<Area> areas;
+			bool any = false;
+			const auto add = [&](const CelestialBody& victim, const CelestialBody& heavy) {
+				const auto area = dangerArea(toPixels, victim, heavy);
+				if (!area) return;
+				any = true;
+				// Too small to see, hidden under its own body, or outside the view.
+				const double dx = area->center.x - std::clamp(area->center.x, 0.0, toPixels.screen.x);
+				const double dy = area->center.y - std::clamp(area->center.y, 0.0, toPixels.screen.y);
+				if (area->shedding >= 2.0 && area->shedding > heavy.getRadius() * toPixels.pixelsPerUnit
+					&& std::hypot(dx, dy) < area->shedding + 1.0)
+					areas.push_back(*area);
+			};
+			for (const Planet& heavy : ctx.space.getPlanets())
+				add(placed, heavy);
+			if (const Planet* selected = ctx.space.findPlanetPtr(ctx.space.getObjectInfo().get_target_id()))
+				add(*selected, placed);
+			draw(ctx, areas, toPixels(Vec2d()));
+			return any;
+		}
+
+		// Around the heavy body: where the victim would shed mass, and stronger where it would be torn apart.
+		static std::optional<Area> dangerArea(const PixelView& toPixels, const CelestialBody& victim, const CelestialBody& heavy)
+		{
+			const auto zones = RocheLimit::zonesFor(victim, heavy);
+			if (zones.breakup <= 0.0) return std::nullopt;
+			return Area{ toPixels(Vec2d(heavy.getPosition())), zones.breakup * toPixels.pixelsPerUnit,
+				zones.shedding * toPixels.pixelsPerUnit, dangerColor(heavy) };
+		}
+
+		// Lightly tinted and hatched, crosswise where it is torn apart. Where areas overlap, each
+		// of the four sorts of shapes counts once, so that they do not add up; for that the lines
+		// of all of them have to lie on the same grid, through `anchor`.
+		void draw(const LayerContext& ctx, const std::vector<Area>& areas, Vec2d anchor)
+		{
+			sf::RenderTarget& target = *ctx.scene;
+			const Vec2d screen(target.getSize());
+			for (sf::VertexArray& shapes : sorts_)
+			{
+				shapes.setPrimitiveType(sf::PrimitiveType::Triangles);
+				shapes.clear(); // keeps the memory
+			}
+			for (const Area& a : areas)
+			{
+				const sf::Color color = a.color;
+				appendDisc(sorts_[0], a.center, a.shedding, sf::Color(color.r, color.g, color.b, 12));
+				appendDisc(sorts_[1], a.center, a.breakup, sf::Color(color.r, color.g, color.b, 29));
+				appendHatching(sorts_[2], a.center, a.shedding, anchor, screen, 1, color);
+				appendHatching(sorts_[3], a.center, a.breakup, anchor, screen, -1, color);
+			}
+
+			const sf::Vector2u size = target.getSize();
+			if (areas.size() > 1 && union_.getSize() != size && !union_.create(size.x, size.y))
+				diag::warn("Roche limit", "Overlapping areas add up: no render texture");
+			const bool merge = areas.size() > 1 && union_.getSize() == size;
+			for (const sf::VertexArray& shapes : sorts_)
+			{
+				if (shapes.getVertexCount() == 0) continue;
+				if (!merge)
+				{
+					drawPixels(target, shapes, ctx.exactBlend);
+					continue;
+				}
+				union_.clear(sf::Color::Transparent);
+				union_.draw(shapes, sf::BlendMode(sf::BlendMode::One, sf::BlendMode::One, sf::BlendMode::Max));
+				union_.display();
+				drawPixels(target, sf::Sprite(union_.getTexture()), ctx.exactBlend);
+			}
+		}
+
+		std::array<sf::VertexArray, 4> sorts_;
+		sf::RenderTexture union_;
+
+		// The edge fades over one pixel, so that it is smooth.
+		static void appendDisc(sf::VertexArray& triangles, Vec2d center, double radius, sf::Color color)
+		{
+			const sf::Color clear(color.r, color.g, color.b, 0);
+			const int corners = std::clamp(static_cast<int>(8 * std::sqrt(radius)), 24, 20000);
+			const double inner = std::max(radius - 0.5, 0.0), outer = radius + 0.5;
+			const sf::Vector2f middle(center);
+			sf::Vector2f in(center + Vec2d(inner, 0)), out(center + Vec2d(outer, 0));
+			for (int i = 1; i <= corners; ++i)
+			{
+				const double angle = 2 * PI * i / corners;
+				const Vec2d direction(std::cos(angle), std::sin(angle));
+				const sf::Vector2f nextIn(center + direction * inner), nextOut(center + direction * outer);
+				for (const auto& [place, c] : { std::pair{ middle, color }, { in, color }, { nextIn, color },
+					{ in, color }, { out, clear }, { nextOut, clear },
+					{ in, color }, { nextOut, clear }, { nextIn, color } })
+					triangles.append(sf::Vertex(place, c));
+				in = nextIn;
+				out = nextOut;
+			}
+		}
+
+		// Slanted lines inside a circle, one of them through `anchor`.
+		static void appendHatching(sf::VertexArray& triangles, Vec2d center, double radius, Vec2d anchor, Vec2d screen, int slant, sf::Color color)
+		{
+			constexpr double gap = 9.0;
+			color.a = 60;
+			const Vec2d along = Vec2d(1, slant) / std::sqrt(2.0), across(-along.y, along.x);
+			const Vec2d middle = screen * 0.5 - center;
+			const double view = std::hypot(screen.x, screen.y) / 2;
+			const double there = middle.x * across.x + middle.y * across.y, here = middle.x * along.x + middle.y * along.y;
+			const double shift = std::fmod((anchor - center).x * across.x + (anchor - center).y * across.y, gap);
+			const int first = static_cast<int>(std::ceil((std::max(-radius, there - view) - shift) / gap));
+			const int last = static_cast<int>(std::floor((std::min(radius, there + view) - shift) / gap));
+			for (int i = first; i <= last; ++i)
+			{
+				const double off = shift + i * gap, half = std::sqrt(radius * radius - off * off);
+				const double from = std::max(-half, here - view), to = std::min(half, here + view);
+				if (from < to)
+					appendSoftLine(triangles, sf::Vector2f(center + across * off + along * from),
+						sf::Vector2f(center + across * off + along * to), 1.0f, color);
+			}
+		}
+	};
+
+	// --- layer: Lagrange points of the pair in Object Info ------------------
+
+	class LagrangeLayer final : public IVisualizationLayer
+	{
+	public:
+		LagrangeLayer() { fontLoaded_ = diag::loadAppFont(font_); }
+
+		const char* id() const override { return "layer_lagrange"; }
+		const char* displayName() const override { return "Lagrange points"; }
+		bool isEnabled(const SimConfig& c) const override { return c.layer_lagrange; }
+		void setEnabled(SimConfig& c, bool e) const override { c.layer_lagrange = e; }
+
+		void update(const LayerContext&) override {}
+
+		void drawOverlay(const LayerContext& ctx) override
+		{
+			const auto pair = ctx.space.getObjectInfo().lagrangePair(ctx.space);
+			if (!pair) return;
+
+			const sf::Vector2f screen(static_cast<float>(ctx.screenWidth), static_cast<float>(ctx.screenHeight));
+			const float pixelsPerUnit = screen.x / ctx.worldView.getSize().x;
+			const sf::Vector2f viewCorner = ctx.worldView.getCenter() - ctx.worldView.getSize() * 0.5f;
+
+			// Seen from far away the five would pile up on the pair.
+			const float pairFade = fade(static_cast<float>(pair->distance) * pixelsPerUnit, 30.0f, 70.0f);
+
+			sf::VertexArray shapes(sf::PrimitiveType::Triangles);
+			std::vector<sf::Text> labels;
+			for (int i = 0; i < 5; ++i)
+			{
+				const lagrange::Point& p = pair->points[i];
+				const float room = fade(static_cast<float>(p.clearance) * pixelsPerUnit, 3.0f, 9.0f);
+				const float strength = pairFade * room * static_cast<float>(p.confidence);
+				if (strength < 0.02f) continue;
+
+				const sf::Vector2f at = (sf::Vector2f(static_cast<float>(p.x), static_cast<float>(p.y)) - viewCorner) * pixelsPerUnit;
+				if (at.x < -40.0f || at.y < -40.0f || at.x > screen.x + 40.0f || at.y > screen.y + 40.0f) continue;
+
+				const auto alpha = [strength](float full) { return static_cast<sf::Uint8>(full * strength); };
+				const sf::Vector2f out(static_cast<float>(p.outX), static_cast<float>(p.outY));
+				appendCross(shapes, at, out, kArm + 1.0f, 2.0f, sf::Color(0, 0, 0, alpha(150.0f))); // keeps it readable on heatmaps
+				appendCross(shapes, at, out, kArm, 1.0f, sf::Color(kCrossColor.r, kCrossColor.g, kCrossColor.b, alpha(255.0f)));
+
+				if (!fontLoaded_) continue;
+				// Drawn at half size: stays sharp while it moves by parts of a pixel.
+				sf::Text label("L" + std::to_string(i + 1), font_, 2 * kTextSize);
+				label.setScale(0.5f, 0.5f);
+				label.setFillColor(sf::Color(kLabelColor.r, kLabelColor.g, kLabelColor.b, alpha(200.0f)));
+				label.setOutlineColor(sf::Color(0, 0, 0, alpha(110.0f)));
+				label.setOutlineThickness(2.0f);
+				const sf::FloatRect box = label.getLocalBounds();
+				label.setOrigin(box.left + box.width * 0.5f, box.top + box.height * 0.5f);
+				label.setPosition(at + sf::Vector2f(static_cast<float>(p.labelX), static_cast<float>(p.labelY)) * kLabelDistance);
+				labels.push_back(label);
+			}
+
+			const sf::View previousView = ctx.window.getView();
+			ctx.window.setView(sf::View(sf::FloatRect(0.0f, 0.0f, screen.x, screen.y)));
+			ctx.window.draw(shapes);
+			for (const sf::Text& label : labels)
+				ctx.window.draw(label);
+			ctx.window.setView(previousView);
+		}
+
+	private:
+		// Screen pixels, whatever the zoom.
+		static constexpr float kArm = 7.0f;
+		static constexpr float kLabelDistance = 18.0f;
+		static constexpr unsigned int kTextSize = 11;
+		inline static const sf::Color kCrossColor{ 255, 40, 40 };
+		inline static const sf::Color kLabelColor{ 190, 215, 240 };
+
+		// One line along `axis` and one across it.
+		static void appendCross(sf::VertexArray& shapes, sf::Vector2f center, sf::Vector2f axis, float arm, float width, sf::Color color)
+		{
+			const sf::Vector2f across(-axis.y, axis.x);
+			appendSoftLine(shapes, center - axis * arm, center + axis * arm, width, color);
+			appendSoftLine(shapes, center - across * arm, center + across * arm, width, color);
+		}
+
+		sf::Font font_;
+		bool fontLoaded_{ false };
+	};
+}
+
+// --- Roche limit rings --------------------------------------------------------
+
+void drawTidalRings(sf::RenderTarget& target, const CelestialBody& victim, const CelestialBody& heavy, sf::Uint8 alpha)
+{
+	const auto zones = RocheLimit::zonesFor(victim, heavy);
+	const PixelView toPixels(target);
+	const Vec2d center = toPixels(Vec2d(heavy.getPosition()));
+	const sf::Color color = dangerColor(heavy);
+	sf::VertexArray lines(sf::PrimitiveType::Triangles);
+	const auto append_ring = [&](double radius, sf::Uint8 ring_alpha) {
+		const double pixels = radius * toPixels.pixelsPerUnit;
+		appendCurve(lines, [&](double t) { return center + Vec2d(std::cos(t), std::sin(t)) * pixels; }, 0.0, 2 * PI,
+			toPixels.screen, sf::Color(color.r, color.g, color.b, ring_alpha));
+	};
+	if (zones.breakup > 0.0)
+		append_ring(zones.breakup, alpha);
+	if (zones.shedding > zones.breakup) // magnetars have no shedding zone
+		append_ring(zones.shedding, static_cast<sf::Uint8>(alpha * 0.4));
+	drawPixels(target, lines);
 }
 
 // --- visualization grid sizing ----------------------------------------------
@@ -1156,10 +1552,21 @@ void HeatmapFieldLayer::drawScene(const LayerContext& ctx)
 {
 	if (!isEnabled(ctx.space.config) || !cacheValid_ || !hasData_ || mesh_.getVertexCount() == 0)
 		return;
-	ctx.scene.draw(mesh_);
+	ctx.scene->draw(mesh_, ctx.exactBlend);
 }
 
 // --- VisualizationManager ---------------------------------------------------
+
+LayerContext::LayerContext(Space& space, sf::RenderTarget& window, BloomEffect& bloom, const sf::View& worldView, float zoom)
+	: space(space), window(window), bloom(bloom), worldView(worldView), zoom(zoom), iteration(space.get_iteration())
+	, screenWidth(window.getSize().x), screenHeight(window.getSize().y), vizDensity(space.config.viz_density)
+{
+}
+
+bool IVisualizationLayer::isVisible(const LayerContext& ctx) const
+{
+	return isEnabled(ctx.space.config);
+}
 
 VisualizationManager::VisualizationManager()
 {
@@ -1171,6 +1578,9 @@ VisualizationManager::VisualizationManager()
 	addLayer(std::make_unique<LifeDrawingLayer>());
 	addLayer(std::make_unique<TrailsLayer>());
 	addLayer(std::make_unique<HabitabilityLayer>());
+	addLayer(std::make_unique<OrbitLayer>());
+	addLayer(std::make_unique<RocheLayer>());
+	addLayer(std::make_unique<LagrangeLayer>());
 }
 
 void VisualizationManager::addLayer(std::unique_ptr<IVisualizationLayer> layer)
@@ -1190,16 +1600,40 @@ void VisualizationManager::drawScene(const LayerContext& ctx)
 {
 	for (auto& layer : layers_)
 	{
-		if (layer->isEnabled(ctx.space.config))
+		if (layer->isVisible(ctx))
 			layer->drawScene(ctx);
 	}
+}
+
+bool VisualizationManager::hasExact(const LayerContext& ctx) const
+{
+	return std::any_of(layers_.begin(), layers_.end(),
+		[&](const auto& layer) { return layer->isVisible(ctx) && layer->isExact(ctx); });
+}
+
+void VisualizationManager::drawExact(LayerContext& ctx, sf::RenderTexture& exact)
+{
+	exact.clear(sf::Color::Black);
+	exact.setView(ctx.worldView);
+	LayerContext exactCtx = ctx;
+	exactCtx.scene = &exact;
+	for (auto& layer : layers_)
+	{
+		if (layer->isVisible(ctx) && layer->isExact(ctx))
+			layer->drawScene(exactCtx);
+	}
+	exact.display();
+
+	// Colours as always. In alpha these layers count as background, over what is under them.
+	ctx.exactBlend = sf::BlendMode(sf::BlendMode::SrcAlpha, sf::BlendMode::OneMinusSrcAlpha, sf::BlendMode::Add,
+		sf::BlendMode::Zero, sf::BlendMode::OneMinusSrcAlpha, sf::BlendMode::Add);
 }
 
 void VisualizationManager::drawOverlay(const LayerContext& ctx)
 {
 	for (auto& layer : layers_)
 	{
-		if (layer->isEnabled(ctx.space.config))
+		if (layer->isVisible(ctx))
 			layer->drawOverlay(ctx);
 	}
 }
@@ -1242,7 +1676,7 @@ void VisualizationManager::drawLegends(const LayerContext& ctx)
 	top = std::max(top, 2.0f);
 
 	const sf::View previousView = ctx.window.getView();
-	ctx.window.setView(ctx.window.getDefaultView());
+	ctx.window.setView(pixelView(ctx.window));
 
 	// Match the opaque near-white TGUI window style used by the rest of the app.
 	sf::RectangleShape panel({ panelWidth, panelHeight });

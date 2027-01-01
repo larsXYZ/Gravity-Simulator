@@ -7,6 +7,12 @@
 #include "sim_config.h"
 
 class Space;
+class CelestialBody;
+class BloomEffect;
+
+// The breakup limit, and fainter around it the start of the shedding zone.
+// Draws nothing when the heavy body cannot tear this victim. Needs a world view.
+void drawTidalRings(sf::RenderTarget& target, const CelestialBody& victim, const CelestialBody& heavy, sf::Uint8 alpha);
 
 // Screen-space sampling grid used by spatial visualization layers.
 struct VizGridSize
@@ -23,19 +29,24 @@ float vizCellSizePx(int density);
 // screen. Shared by HeatmapFieldLayer and any future grid-sampling layers.
 VizGridSize vizGridSize(unsigned int screenWidth, unsigned int screenHeight, int density);
 
-// Per-frame data handed to every visualization layer.
-// The scene target already has the world view (mainView) set by Space::runSim.
+// One picture of the world: from where, how near and onto what. Space::drawWorld draws it, and
+// it is handed to every visualization layer.
 struct LayerContext
 {
+	LayerContext(Space& space, sf::RenderTarget& window, BloomEffect& bloom, const sf::View& worldView, float zoom);
+
 	Space& space;
-	sf::RenderTarget& scene;   // Pre-bloom scene target (world view); underlay goes here.
-	sf::RenderWindow& window;  // Final window; overlays and screen-space legends go here.
+	sf::RenderTarget& window;  // Where the picture ends up; overlays and screen-space legends go here.
+	BloomEffect& bloom;        // With textures as large as the picture.
 	const sf::View& worldView; // Camera view in world coordinates.
-	float zoom{ 1.0f };        // World units per screen pixel (click_and_drag_handler zoom).
-	int iteration{ 0 };
-	unsigned int screenWidth{ 0 };
-	unsigned int screenHeight{ 0 };
-	int vizDensity{ VIZ_DENSITY_DEFAULT };
+	float zoom;                // World units per pixel.
+	sf::RenderTarget* scene{ nullptr }; // Pre-bloom scene target (world view), set by drawWorld; underlay goes here.
+	int iteration;
+	unsigned int screenWidth;
+	unsigned int screenHeight;
+	int vizDensity;
+
+	const CelestialBody* placedBody{ nullptr };  // being placed with a tool
 
 	// Placement of the unified screen-space layer indicator panel (the compact
 	// white box listing all active layer titles), expressed as insets in pixels
@@ -44,6 +55,9 @@ struct LayerContext
 	// icon (and shares its bottom edge) whether or not the edit pencil is shown.
 	float layerIndicatorRightInset{ 109.0f };
 	float layerIndicatorBottomInset{ 8.0f };
+
+	// How layers that show values are drawn into the scene, see VisualizationManager::drawExact.
+	sf::BlendMode exactBlend{ sf::BlendAlpha };
 
 	// Convenience grid dimensions for layers that sample a screen-space grid.
 	VizGridSize gridSize() const
@@ -61,7 +75,7 @@ struct LayerContext
 //      for spatial scalar fields) in visualization.cpp.
 //   3. Register it in VisualizationManager::VisualizationManager().
 //   4. Wire the flag to UDP SET/GET in udp_server.cpp, to dumpState/loadState
-//      in space.cpp, and to a checkbox in Space::initSetup()/syncConfigToWidgets().
+//      in space_persistence.cpp, and to a checkbox in Space::initSetup()/syncConfigToWidgets().
 // Spatial sampling fineness is shared via SimConfig::viz_density and exposed
 // to layers as LayerContext::vizDensity / LayerContext::gridSize() (see
 // vizGridSize()); include it in cache keys when the grid changes.
@@ -77,12 +91,18 @@ public:
 	virtual bool isEnabled(const SimConfig& config) const = 0;
 	virtual void setEnabled(SimConfig& config, bool enabled) const = 0;
 
+	// Whether there is something to draw. A layer may show the selected body while it is off.
+	virtual bool isVisible(const LayerContext& ctx) const;
+
 	// Called once per frame, before any drawing (also while disabled, so layers
 	// can release cached state; check isEnabled before sampling). Recompute
 	// caches here.
 	virtual void update(const LayerContext& ctx) = 0;
 	// World-space underlay drawn into the pre-bloom scene target before the planets.
 	virtual void drawScene(const LayerContext& ctx) {}
+	// Whether drawScene shows values or places now, which black holes must not bend.
+	// Such a layer draws with ctx.exactBlend.
+	virtual bool isExact(const LayerContext& ctx) const { return false; }
 	// World-space overlay drawn onto the window after bloom/black-hole discs
 	// (crisp, on top of planets, in world view).
 	virtual void drawOverlay(const LayerContext& ctx) {}
@@ -101,6 +121,11 @@ public:
 	// always dispatched so layers can clear state when toggled off).
 	void update(const LayerContext& ctx);
 	void drawScene(const LayerContext& ctx);    // scene target, world view, before planets
+	// Draws the layers that black holes must not bend into a target of their own as well,
+	// which BloomEffect uses to put them right. Sets ctx.exactBlend so that the alpha of
+	// the scene becomes how much of them is covered.
+	[[nodiscard]] bool hasExact(const LayerContext& ctx) const;
+	void drawExact(LayerContext& ctx, sf::RenderTexture& exact);
 	void drawOverlay(const LayerContext& ctx);  // window, world view, after bloom/discs
 	// Window, default view, screen-space UI: draws one compact panel at the
 	// bottom right (left of the icon cluster) listing every active layer's
@@ -121,6 +146,7 @@ class HeatmapFieldLayer : public IVisualizationLayer
 public:
 	void update(const LayerContext& ctx) override;
 	void drawScene(const LayerContext& ctx) override;
+	bool isExact(const LayerContext& ctx) const override { return isVisible(ctx); }
 
 protected:
 	// Fill one raw sample per grid corner, row-major, (cols+1)*(rows+1) values.

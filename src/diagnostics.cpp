@@ -1,4 +1,5 @@
 #include "diagnostics.h"
+#include "test_mode.h"
 
 #include <SFML/System/Err.hpp>
 
@@ -447,6 +448,11 @@ namespace diag
 	void fatalMessageBox(const std::string& title, const std::string& text)
 	{
 #ifdef _WIN32
+		if (testmode::isEnabled())
+		{
+			std::fprintf(stderr, "%s: %s\n", title.c_str(), text.c_str());
+			return;
+		}
 		MessageBoxA(nullptr, text.c_str(), title.c_str(), MB_OK | MB_ICONERROR);
 #else
 		std::fprintf(stderr, "%s: %s\n", title.c_str(), text.c_str());

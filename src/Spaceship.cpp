@@ -14,12 +14,12 @@ namespace
 	constexpr double kTakeoffBoost = 0.45;       // Outward speed added on take-off (< maxCollisionSpeed 0.5)
 	constexpr double kSegmentEpsilon = 1e-6;
 
-	// Only solid worlds (rocky/terrestrial) under the terrestrial mass limit can be landed on.
+	// Only solid worlds (rocky/terrestrial) under the terrestrial mass limit can be landed on, not gas clouds.
 	bool isLandableBody(const Planet& planet)
 	{
 		if (planet.isMarkedForRemoval()) return false;
 		const BodyType type = planet.getType();
-		return (type == ROCKY || type == TERRESTRIAL) && planet.getMass() < TERRESTRIALLIMIT;
+		return (type == ROCKY || type == TERRESTRIAL) && planet.getMass() < TERRESTRIALLIMIT && !planet.isCloud();
 	}
 
 	// Returns the first point where segment [a, b] enters the circle (center, radius).
@@ -69,7 +69,7 @@ SpaceShip::SpaceShip()
 	exist = false;
 }
 
-int SpaceShip::move(int timeStep)
+int SpaceShip::move(float timeStep)
 {
     if (shoot_cooldown > 0)
         shoot_cooldown -= timeStep;
@@ -301,7 +301,7 @@ void SpaceShip::clearLanding()
 	timeAtGround = 0;
 }
 
-bool SpaceShip::pullofGravity(Planet forcer, SpaceShip &ship, int timeStep, bool gravity_enabled)
+bool SpaceShip::pullofGravity(Planet forcer, SpaceShip &ship, float timeStep, bool gravity_enabled)
 {
 	if (landed)
 	{
@@ -701,7 +701,7 @@ void SpaceShip::checkProjectileCollisions(Space& space, double dt)
                 if (planet.getMass() < PROJECTILE_DAMAGE_MASS_LIMIT * pow((it->power),2.0))
                 {
                     // Explode object
-                    space.explodePlanet(planet);
+                    space.destroyByWeapon(planet);
                     // Visual pop
                     space.addExplosion(intersection, planet.getRadius() * 3 * it->power, planet.getVelocity(), 25);
                     
@@ -940,7 +940,7 @@ void SpaceShip::checkShield(Space& space, double dt)
             if (shield_energy >= SHIELD_DRAIN_EXPLOSION)
             {
                 // Destroy!
-                space.addExplosion(sf::Vector2f(planet.getx(), planet.gety()), planet.getRadius()*2, planet.getVelocity(), 20);
+                space.addExplosion(sf::Vector2f(planet.getx(), planet.gety()), planet.getImpactRadius()*2, planet.getVelocity(), 20);
                 space.removePlanet(planet.getId());
                 shield_active_timer = 250.0f; // Glow for 250ms
                 shield_energy -= SHIELD_DRAIN_EXPLOSION;
@@ -1065,7 +1065,8 @@ void SpaceShip::updateTrajectory(Space& space)
 
     // Ship's trajectory length is half of the new object's (200 / 2 = 100)
     last_prediction = predict_trajectory(space.planets, ship_proxy, 100,
-        space.config.predictor_max_bodies, space.config.predictor_mass_ratio, space.config.predictor_corridor_factor);
+        space.config.predictor_max_bodies, space.config.predictor_mass_ratio, space.config.predictor_corridor_factor,
+        50.0f, space.config.gravity_enabled);
 
     // Make it blue
     for (auto& v : last_prediction.path)

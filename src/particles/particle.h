@@ -35,6 +35,7 @@ public:
 	 * For removing particles
 	 */
 	void mark_for_removal() { remove_me = true; }
+	bool is_marked_for_removal() const { return remove_me; }
 	bool to_be_removed(double curr_time) const { return remove_me || removal_time < curr_time; }
 	double get_removal_time() const { return removal_time; }
 };

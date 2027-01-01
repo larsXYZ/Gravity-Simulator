@@ -10,12 +10,17 @@
 class IParticleContainer
 {
 public:
-	~IParticleContainer() = default;
+	virtual ~IParticleContainer() = default;
 	virtual void update(const std::vector<Planet> & planets, const Bound &bound, double timestep, double curr_time, bool gravity_enabled, bool heat_enabled) = 0;
-	virtual void render_all(sf::RenderTarget &w) = 0;
-	virtual void add_particle(const sf::Vector2f& position, const sf::Vector2f& velocity, double size, double removal_time, double initial_temp, bool ice = false) = 0;
+	virtual void render_all(sf::RenderTarget &w) = 0; // what is in its view
+	virtual void add_particle(const sf::Vector2f& position, const sf::Vector2f& velocity, double size, double removal_time, double initial_temp, bool ice = false, double born = -1.0, double inner_heat = 0.0) = 0;
+	// Removes up to this many particles that nobody will miss, to make room for new ones. Returns how many.
+	// views: what is seen now, of each picture.
+	virtual size_t remove_spent(size_t wanted, const std::vector<sf::FloatRect>& views, double curr_time) = 0;
 	virtual void clear() = 0;
 	virtual size_t size() const = 0;
+	// Dust within reach of a body on a path that ends in it.
+	virtual int countFallingInto(const Planet& body, double reach) const = 0;
 	virtual std::string dumpParticles() const = 0;
 	virtual bool loadParticles(const std::string& jsonArray, std::string& err) = 0;
 };
@@ -27,17 +32,18 @@ public:
 #include <vector>
 #include <array>
 #include <algorithm>
+#include <limits>
 #include <numeric>
 
 #include "legacy_particle.h"
+#include "../physics_utils.h"
 
 class DecimatedLegacyParticleContainer : public IParticleContainer
 {
 	constexpr static size_t decimation_factor{ 4 };
 
 	std::array<std::vector<LegacyParticle>, decimation_factor> particles;
-	sf::VertexArray body_vertices{ sf::Quads };
-	sf::VertexArray glow_vertices{ sf::Quads };
+	std::vector<sf::Vertex> body_vertices, glow_vertices; // squares
 	sf::Texture circle_texture;
 	bool texture_initialized{ false };
 
@@ -70,6 +76,19 @@ class DecimatedLegacyParticleContainer : public IParticleContainer
         texture_initialized = true;
     }
 
+	static void append_square(std::vector<sf::Vertex>& vertices, sf::Vector2f pos, float r, sf::Color color)
+	{
+		// Copied, because making a sf::Vertex takes long: that is code in a DLL.
+		static const sf::Vertex corners[4]{ { {}, { 0, 0 } }, { {}, { 32, 0 } }, { {}, { 32, 32 } }, { {}, { 0, 32 } } };
+		sf::Vertex* square = &*vertices.insert(vertices.end(), corners, corners + 4);
+		square[0].position = { pos.x - r, pos.y - r };
+		square[1].position = { pos.x + r, pos.y - r };
+		square[2].position = { pos.x + r, pos.y + r };
+		square[3].position = { pos.x - r, pos.y + r };
+		for (int i = 0; i < 4; ++i)
+			square[i].color = color;
+	}
+
 public:
 
 	struct CachedPlanet {
@@ -78,6 +97,7 @@ public:
 		double thermal_energy;
 		bool emits_heat;
 		bool grace_active;
+		float own_dust_sq; // a shedding body neither pulls nor swallows dust this near: it is its own stream
 	};
 
 	void update(const std::vector<Planet>& planets, const Bound& bound, double timestep, double curr_time, bool gravity_enabled, bool heat_enabled) override
@@ -90,13 +110,15 @@ public:
 		for (const auto& planet : planets)
 		{
 			if (planet.getMass() < DUST_MIN_PHYSICS_SIZE) continue;
+			if (planet.isMarkedForRemoval()) continue; // an exploded body must not swallow its own dust
 			cached.push_back({
 				planet.getx(), planet.gety(),
 				planet.getMass(), G * planet.getMass(),
 				planet.getRadius(), planet.getRadius() * planet.getRadius(),
 				(heat_enabled && planet.emitsHeat()) ? planet.giveThermalEnergy(timestep * decimation_factor) : 0.0,
 				planet.emitsHeat(),
-				planet.disintegrationGraceTimeIsActive(curr_time)
+				planet.disintegrationGraceTimeIsActive(curr_time),
+				planet.getSheddingTo() >= 0 ? static_cast<float>(std::pow(STREAM_FREE_RADIUS * planet.getRadius(), 2)) : 0.0f
 			});
 		}
 
@@ -127,7 +149,7 @@ public:
 					particle.absorb_heat(heat);
 				}
 
-				if (gravity_enabled)
+				if (gravity_enabled && distanceSquared >= cp.own_dust_sq)
 				{
 					double real_dist;
 					if (dist_calculated)
@@ -169,7 +191,7 @@ public:
 					const float dy = cp.y - particle.get_position().y;
 					const float distanceSquared = dx * dx + dy * dy;
 
-					if (distanceSquared <= cp.radius_sq && !cp.grace_active)
+					if (distanceSquared <= cp.radius_sq && !cp.grace_active && cp.own_dust_sq == 0.0f)
 					{
 						return true;
 					}
@@ -183,48 +205,34 @@ public:
 	{
         if (!texture_initialized) init_texture();
 
+		const sf::Vector2f middle = window.getView().getCenter(), half = window.getView().getSize() / 2.0f;
 		body_vertices.clear();
 		glow_vertices.clear();
-
 		for (const auto& particle_vector : particles)
-		{
 			for (const auto& particle : particle_vector)
 			{
-				sf::Vector2f pos = particle.get_position();
-				float r = static_cast<float>(particle.get_render_radius());
-				sf::Color col = particle.get_color();
+				const sf::Vector2f pos = particle.get_position();
+				const auto r = static_cast<float>(particle.get_render_radius());
+				const auto glow = static_cast<float>(particle.get_glow_radius());
+				const float reach = std::max(r, glow);
+				if (std::abs(pos.x - middle.x) > half.x + reach || std::abs(pos.y - middle.y) > half.y + reach)
+					continue;
 
-				// Body Quad
-				body_vertices.append(sf::Vertex(sf::Vector2f(pos.x - r, pos.y - r), col, sf::Vector2f(0, 0)));
-				body_vertices.append(sf::Vertex(sf::Vector2f(pos.x + r, pos.y - r), col, sf::Vector2f(32, 0)));
-				body_vertices.append(sf::Vertex(sf::Vector2f(pos.x + r, pos.y + r), col, sf::Vector2f(32, 32)));
-				body_vertices.append(sf::Vertex(sf::Vector2f(pos.x - r, pos.y + r), col, sf::Vector2f(0, 32)));
-
-				// Heat Glow
-				double temp = particle.get_temp();
-				if (temp > 500.0)
+				append_square(body_vertices, pos, r, particle.get_color());
+				if (glow > 0.0f)
 				{
-					double glow_scale = std::sqrt(temp - 500.0) / 30.0;
-					if (glow_scale > 0.1)
-					{
-						float gr = static_cast<float>(r * glow_scale);
-                        // Using higher alpha because the texture has falloff now
-						sf::Color glow_col(255, 255, 255, 120);
-
-						glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x - gr, pos.y - gr), glow_col, sf::Vector2f(0, 0)));
-						glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x + gr, pos.y - gr), glow_col, sf::Vector2f(32, 0)));
-						glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x + gr, pos.y + gr), glow_col, sf::Vector2f(32, 32)));
-						glow_vertices.append(sf::Vertex(sf::Vector2f(pos.x - gr, pos.y + gr), glow_col, sf::Vector2f(0, 32)));
-					}
+					// Using higher alpha because the texture has falloff now
+					sf::Color color = particle.get_glow_color();
+					color.a = 120;
+					append_square(glow_vertices, pos, glow, color);
 				}
 			}
-		}
 
-		window.draw(glow_vertices, sf::RenderStates(&circle_texture));
-		window.draw(body_vertices, sf::RenderStates(&circle_texture));
+		window.draw(glow_vertices.data(), glow_vertices.size(), sf::Quads, &circle_texture);
+		window.draw(body_vertices.data(), body_vertices.size(), sf::Quads, &circle_texture);
 	}
 
-	void add_particle(const sf::Vector2f& position, const sf::Vector2f& velocity, double size, double removal_time, double initial_temp, bool ice = false) override
+	void add_particle(const sf::Vector2f& position, const sf::Vector2f& velocity, double size, double removal_time, double initial_temp, bool ice = false, double born = -1.0, double inner_heat = 0.0) override
 	{
 		auto smallest_vector = std::min_element(particles.begin(),
 			particles.end(), [](const auto& vec1, const auto& vec2) {return vec1.size() < vec2.size(); });
@@ -235,14 +243,64 @@ public:
 			size,
 			removal_time,
 			initial_temp,
-			ice
+			ice,
+			born,
+			inner_heat
 		));
+	}
+
+	// What is out of sight goes first, the farthest first. Of what can be seen only a little at a
+	// time, and the coldest, which hardly shows. Never rings and belts, which are made to
+	// last, or young dust: it belongs to what is going on.
+	size_t remove_spent(size_t wanted, const std::vector<sf::FloatRect>& views, double curr_time) override
+	{
+		if (wanted == 0)
+			return 0;
+		struct Spent { double score; LegacyParticle* particle; };
+		std::vector<Spent> hidden, seen;
+		for (auto& bucket : particles)
+			for (auto& particle : bucket)
+			{
+				const double age = particle.get_born() < 0.0 ? DUST_LIFESPAN_MAX : curr_time - particle.get_born();
+				if (age < DUST_YOUNG || particle.get_removal_time() - curr_time > DUST_LIFESPAN_MAX)
+					continue;
+				const double size = std::max(particle.get_render_radius(), particle.get_glow_radius());
+				bool visible = false;
+				double distance = std::numeric_limits<double>::max(); // squared, from the nearest view
+				for (const sf::FloatRect& view : views)
+				{
+					const sf::Vector2f offset = particle.get_position() - sf::Vector2f(view.left + view.width / 2, view.top + view.height / 2);
+					visible = visible || !(size < DUST_TINY * view.width || std::abs(offset.x) > view.width / 2 + size || std::abs(offset.y) > view.height / 2 + size);
+					distance = std::min(distance, static_cast<double>(offset.x) * offset.x + static_cast<double>(offset.y) * offset.y);
+				}
+				if (!visible)
+					hidden.push_back({ distance, &particle });
+				else if (age > DUST_OLD)
+					seen.push_back({ -particle.get_shown_temp(), &particle });
+			}
+
+		size_t removed = 0;
+		const auto removeBest = [&](std::vector<Spent>& spent, size_t count)
+		{
+			count = std::min(count, spent.size());
+			std::nth_element(spent.begin(), spent.begin() + count, spent.end(), [](const Spent& a, const Spent& b) { return a.score > b.score; });
+			for (size_t i = 0; i < count; ++i)
+				spent[i].particle->mark_for_removal();
+			removed += count;
+		};
+		removeBest(hidden, wanted);
+		removeBest(seen, std::min(wanted - removed, static_cast<size_t>(DUST_SEEN_SHARE * size())));
+		if (removed > 0)
+			for (auto& bucket : particles)
+				std::erase_if(bucket, [](const auto& particle) { return particle.is_marked_for_removal(); });
+		return removed;
 	}
 
 	void clear() override
 	{
 		for (auto & vector : particles)
 			vector.clear();
+		current_dec_simulation_target = 0;
 	}
 
 	size_t size() const override
@@ -251,6 +309,20 @@ public:
 			return sum + vec.size();
 			});
 		return total_size;
+	}
+
+	int countFallingInto(const Planet& body, double reach) const override
+	{
+		int count = 0;
+		for (const auto& bucket : particles)
+			for (const auto& particle : bucket)
+			{
+				const sf::Vector2f offset = particle.get_position() - body.getPosition();
+				if (offset.x * offset.x + offset.y * offset.y < reach * reach
+					&& willHit(offset, particle.get_velocity() - body.getVelocity(), G * body.getMass(), body.getRadius()))
+					++count;
+			}
+		return count;
 	}
 
 	std::string dumpParticles() const override
@@ -279,7 +351,10 @@ public:
 					<< ",\"size\":" << num(p.get_radius())
 					<< ",\"temp\":" << num(p.get_temp())
 					<< ",\"remove_at\":" << num(p.get_removal_time())
-					<< ",\"ice\":" << (p.is_ice() ? 1 : 0) << "}";
+					<< ",\"ice\":" << (p.is_ice() ? 1 : 0);
+				if (p.get_inner_heat() > 0.0)
+					oss << ",\"inner_heat\":" << num(p.get_inner_heat());
+				oss << "}";
 			}
 		}
 		oss << "]";
@@ -326,8 +401,10 @@ public:
 			numberAt(obj, "remove_at", removeAt);
 			double iceFlag = 0.0;
 			numberAt(obj, "ice", iceFlag);
+			double innerHeat = 0.0;
+			numberAt(obj, "inner_heat", innerHeat);
 			if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(xv) || !std::isfinite(yv) ||
-				!std::isfinite(sz) || !std::isfinite(temp) || !std::isfinite(removeAt) ||
+				!std::isfinite(sz) || !std::isfinite(temp) || !std::isfinite(removeAt) || !std::isfinite(innerHeat) ||
 				sz <= 0.0 || sz > 1e6)
 			{
 				err = "particle has invalid numeric field";
@@ -337,7 +414,7 @@ public:
 			loaded[index % decimation_factor].emplace_back(
 				sf::Vector2f(static_cast<float>(x), static_cast<float>(y)),
 				sf::Vector2f(static_cast<float>(xv), static_cast<float>(yv)),
-				sz, removeAt, temp, iceFlag != 0.0);
+				sz, removeAt, temp, iceFlag != 0.0, -1.0, std::clamp(innerHeat, 0.0, INNER_HEAT));
 			++index;
 		}
 		particles = std::move(loaded);

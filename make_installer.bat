@@ -40,7 +40,7 @@ cd /d "%BUILD_DIR%"
 cmake -S "%PROJECT_DIR%." -B "%BUILD_DIR%" -DCMAKE_BUILD_TYPE=Release -A %ARCH%
 
 REM Build the project
-cmake --build "%BUILD_DIR%" --config Release
+cmake --build "%BUILD_DIR%" --config Release --parallel
 
 cpack -G WIX -C Release
 

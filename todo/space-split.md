@@ -1,35 +1,31 @@
 # Split up `space.cpp` (starting with `colony.h` / `colony.cpp`)
 
-Status: **planned / requested** (2026-12-27). Priority: **after the current v1.4 feature work is verified/committed and after the trailer capture/plan**, before the rest of the backlog. Do not start while feature subagents are still editing `space.cpp` / `space.h`.
+Status: **Phase 1 DONE** (2026-12-28, round 1 of v1.5). Phase 2 is optional and not planned for v1.5.
 
 User request:
 > "I want us to split space.cpp up. Lets do the most immediate wins first, I'd love splitting out into colony.h /.cpp as an example."
 
-## Current state
+## Result of Phase 1
 
-`src/space.cpp` is ~4,000 lines / 139 KB and `Space` is a god-object mixing simulation state, physics, persistence, GUI widgets/callbacks, rendering, system generation, spaceships and colony-ship orbital planners.
+A purely mechanical move: same behaviour, same order of random numbers, same public interface and save format.
 
-Approximate layout (after current colony-ship fix):
+| File | Lines | What |
+|---|---|---|
+| `src/space.cpp` | 753 | `update()` and its steps, effects, spaceship, random numbers, heat at a point |
+| `src/colony.h/.cpp` | 1,095 | `ColonyShip`, transfer planner, target choice, launch, flight, drawing |
+| `src/space_ui.cpp` | 757 | `initSetup`, hotkeys, option widgets, info texts, icon buttons |
+| `src/space_persistence.h/.cpp` | 513 | Save files, `options.json`, JSON and path helpers |
+| `src/space_planets.cpp` | 476 | Adding, finding, removing, breakup, explosions, star deaths, rings, reset, centres of mass |
+| `src/space_generation.cpp` | 321 | Random clusters and stable systems |
+| `src/space_render.cpp` | 280 | Drawing |
 
-| Lines | Responsibility |
-|---|---|
-| 1–120 | Includes + anonymous helpers (icon setup, save paths, neutron subtype roll, star model) |
-| 123–238 | Basic entity helpers (`addPlanet`, effects, particles, center of mass, `step`) |
-| 240–673 | Save/load JSON, options persistence (`loadOptions`/`saveOptions`) |
-| 684–743 | Option labels + `syncConfigToWidgets` |
-| 774–1355 | `Space::update()` — gravity/heat/collision/Roche phases, absorption, stellar death, ticker, bounds, missiles |
-| 1357–1459 | Hotkeys |
-| 1460–1740 | Random planets + `planStableSystem` / `generateStableSystem` |
-| 1742–2100 | Planet lifecycle: reset, disintegration, explosion, Chandrasekhar, find/remove |
-| 2108–3100 | **Colony ships** — Lambert transfer planner, target tracking, launch/update/render (~1,000 lines) |
-| 3103–3286 | Event link, rings, spaceship update, info box update |
-| 3286–3736 | `initSetup()` — TGUI widgets/options/icon generation |
-| 3737–3770 | RNG/math helpers |
-| 3771–3997 | Drawing: MST, planets, life visuals, effects, dust, missiles, thermal field |
+- `update()` calls, in this order: `prepareHotPlanets`, `firstKickAndDrift`, `computeForcesAndContacts`, `secondKick`, `applyContacts` (with `absorbCollidedPlanets`), `killBurntOutStars`, `checkChandrasekharLimit`, `launchColonyShips`, `updateLifeEvents`, `applyBounds`, `launchMissiles`, `updateMissiles`.
+- The colony code stayed `Space` methods in their own file. A `ColonyFleet` class needs most of `Space` (bodies, particles, explosions, bound, clock), so it belongs in Phase 2.
+- `saveStatePath()` is shared by the hotkeys and the save code through `space_persistence.h`.
+- Checked against a Debug build of the old code: 54 scenes and scenarios after 100 and 1,500 steps, colony arrivals, star deaths, 600-body debris, hotkeys, 23 pictures, generated systems, rings and missiles all gave exactly the same result. Not checked: a Release build, and real mouse use of the widgets.
+- Removed because nothing called them: `isIgnoringOtherPlanet`, `Space::findPlanet`, `Space::removeSmoke`.
 
-CMake uses `file(GLOB_RECURSE "src/*")`; new `.cpp` files under `src/` are picked up after a CMake reconfigure.
-
-## Phase 1 — Mechanical splits (first wins)
+## Phase 1 — Mechanical splits (original plan)
 
 Keep the `Space` public API/save format/behavior unchanged at first; move method definitions + their local helpers into separate `.cpp` files. Add/move methods only where a seam is obvious (especially colony).
 

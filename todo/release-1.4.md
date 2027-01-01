@@ -1,6 +1,6 @@
 # 1.4 release checklist
 
-Status: **in progress** on branch `feature/v1.4` (not released yet).
+Status: **DONE** - v1.4.0 was published on 2026-12-27. Old `trailer/` files named here are now in `trailer/archive/`.
 
 ## Done (committed on `feature/v1.4`)
 

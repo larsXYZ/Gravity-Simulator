@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -8,6 +9,8 @@
 
 #include <TGUI/TGUI.hpp>
 #include <TGUI/Backend/SFML-Graphics.hpp>
+
+#include "sim_objects/celestial_body.h"
 
 enum class FunctionType
 {
@@ -22,7 +25,6 @@ enum class FunctionType
 	ADD_RINGS,
 	PROTO_SYSTEM,
 	GENERATE_SYSTEM,
-	FOLLOW_OBJECT,
 	ADD_BOUND,
 	NO_FUNCTION
 };
@@ -46,7 +48,6 @@ const std::vector<Function> function_info
 	{sf::Keyboard::S, "Spawn ship (S)", FunctionType::SPAWN_SHIP},
 	{sf::Keyboard::Q, "Rings (Q)", FunctionType::ADD_RINGS},
 	{sf::Keyboard::I, "Info (I)", FunctionType::SHOW_INFO},
-	{sf::Keyboard::F, "Follow object (F)", FunctionType::FOLLOW_OBJECT},
 	{sf::Keyboard::B, "Bound (B)", FunctionType::ADD_BOUND}
 };
 
@@ -54,7 +55,7 @@ FunctionType getSelectedFunction(tgui::ListBox::Ptr listbox);
 
 void fillFunctionGUIDropdown(tgui::ListBox::Ptr listbox);
 
-void setFunctionGUIFromHotkeys(tgui::ListBox::Ptr listbox);
+void setFunctionGUIFromHotkeys(tgui::ListBox::Ptr listbox, const sf::Event& event);
 
 class Space;
 class SpaceShip;
@@ -72,6 +73,7 @@ struct FunctionContext
 	const bool is_mouse_on_widgets;
 	tgui::Slider::Ptr mass_slider;
 	tgui::ComboBox::Ptr object_type_selector;
+	tgui::ComboBox::Ptr made_of_selector; // only visible for types that can be made of different things
 	tgui::TextArea::Ptr new_object_info;
 	Bound& bound;
 	float zoom;
@@ -92,9 +94,12 @@ struct PredictionResult {
 	std::vector<CollisionMarker> simulatedMarkers;
 };
 
-PredictionResult predict_trajectory(const std::vector<class CelestialBody>& planets_orig, const class CelestialBody& subject, int steps = 200, int maxBodies = 30, double massRatio = 0.05, double corridorFactor = 3.0);
+PredictionResult predict_trajectory(const std::vector<class CelestialBody>& planets_orig, const class CelestialBody& subject, int steps = 200, int maxBodies = 30, double massRatio = 0.05, double corridorFactor = 3.0, float dt = 50.0f, bool gravity = true);
 
 void executeFunction(FunctionContext& context);
+
+// The body the chosen tool is about to add; nothing when it does not add one.
+std::optional<Planet> bodyBeingPlaced(const FunctionContext& context);
 // Drops an unfinished drag without applying it.
 void cancelFunction();
 void giveFunctionEvent(FunctionContext& context, sf::Event event);

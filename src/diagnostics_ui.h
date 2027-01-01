@@ -35,6 +35,7 @@ private:
 	void refreshLog();
 	void refreshBadge(const diag::Snapshot& snap);
 	void layoutToast();
+	void placeToast();
 
 	tgui::Gui& gui_;
 	sf::RenderWindow& window_;

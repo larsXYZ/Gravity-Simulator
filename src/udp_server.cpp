@@ -2,11 +2,16 @@
 #include "space.h"
 #include "rng.h"
 #include "diagnostics.h"
+#include "input.h"
+#include "test_mode.h"
+#include "ui_control.h"
 #include <sstream>
 #include <iostream>
 #include <fstream>
 #include <cmath>
 #include <optional>
+#include <algorithm>
+#include <filesystem>
 
 UdpCommandServer::UdpCommandServer(unsigned short port) : port(port) {}
 
@@ -18,12 +23,13 @@ UdpCommandServer::~UdpCommandServer()
 bool UdpCommandServer::start()
 {
     recvSocket.setBlocking(false);
-    if (recvSocket.bind(port) != sf::Socket::Done)
+    if (recvSocket.bind(port, sf::IpAddress::LocalHost) != sf::Socket::Done)
     {
         diag::error("UDP", "Failed to bind UDP port " + std::to_string(port), "Port may already be in use");
         return false;
     }
 
+    port = recvSocket.getLocalPort(); // chosen by the system when 0 was asked for
     running = true;
     listenerThread = std::thread(&UdpCommandServer::listenerLoop, this);
     diag::info("UDP", "Listening on port " + std::to_string(port));
@@ -33,76 +39,192 @@ bool UdpCommandServer::start()
 void UdpCommandServer::stop()
 {
     running = false;
-    recvSocket.unbind();
     if (listenerThread.joinable())
         listenerThread.join();
+    recvSocket.unbind();
 }
 
 void UdpCommandServer::listenerLoop()
 {
-    recvSocket.setBlocking(true);
-    char buffer[4096];
+    std::vector<char> buffer(sf::UdpSocket::MaxDatagramSize);
     std::size_t received;
     sf::IpAddress sender;
     unsigned short senderPort;
+    sf::SocketSelector selector;
+    selector.add(recvSocket);
 
     while (running)
     {
-        // Use non-blocking with a short timeout approach:
-        // setBlocking(true) would block forever on shutdown, so use non-blocking + sleep
-        recvSocket.setBlocking(false);
-        auto status = recvSocket.receive(buffer, sizeof(buffer) - 1, received, sender, senderPort);
+        // Wakes at once for a command; the timeout only lets stop() end the loop.
+        if (!selector.wait(sf::milliseconds(50)))
+            continue;
 
+        const auto status = recvSocket.receive(buffer.data(), buffer.size(), received, sender, senderPort);
         if (status == sf::Socket::Done)
         {
-            buffer[received] = '\0';
-            std::string data(buffer, received);
+            std::string data(buffer.data(), received);
             // Trim trailing newline/whitespace
             while (!data.empty() && (data.back() == '\n' || data.back() == '\r' || data.back() == ' '))
                 data.pop_back();
 
             if (!data.empty())
             {
-                std::lock_guard<std::mutex> lock(queueMutex);
-                queue.push_back({std::move(data), sender, senderPort});
+                {
+                    std::lock_guard<std::mutex> lock(queueMutex);
+                    queue.push_back({std::move(data), sender, senderPort});
+                }
+                queueFilled.notify_one();
             }
         }
-        else if (status == sf::Socket::NotReady)
+        else if (status == sf::Socket::Error)
         {
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-        }
-        else
-        {
-            // Error or disconnected — exit loop. Only warn if this was not an
-            // intentional stop() (which sets running=false and unbinds).
-            if (running)
-                diag::warn("UDP", "UDP listener stopped", "Socket error");
+            diag::warn("UDP", "UDP listener stopped", "Socket error");
             break;
         }
+        // Disconnected: Windows reports that an earlier reply reached nobody. Keep listening.
     }
 }
 
 void UdpCommandServer::sendReply(const sf::IpAddress& addr, unsigned short port, const std::string& msg)
 {
-    sendSocket.send(msg.c_str(), msg.size(), addr, port);
+    if (msg.size() <= sf::UdpSocket::MaxDatagramSize)
+    {
+        if (sendSocket.send(msg.data(), msg.size(), addr, port) != sf::Socket::Done)
+            diag::warn("UDP", "Could not send reply");
+        return;
+    }
+
+    // Too long for one packet: hand it over in a file.
+    std::error_code ec;
+    const auto path = std::filesystem::temp_directory_path(ec)
+        / ("gravity-simulator-reply-" + std::to_string(this->port) + ".txt");
+    std::ofstream out(path, std::ios::trunc | std::ios::binary);
+    out << msg;
+    out.close();
+    const std::string reply = ec || !out
+        ? "ERR reply of " + std::to_string(msg.size()) + " bytes could not be written to a file"
+        : "FILE " + std::to_string(msg.size()) + " " + path.string();
+    sendSocket.send(reply.data(), reply.size(), addr, port);
 }
 
-bool UdpCommandServer::processCommands(Space& space, sf::View& view, sf::RenderWindow& window)
+bool UdpCommandServer::processCommands(Space& space, sf::View& view, sf::RenderWindow& window, tgui::Gui& gui)
 {
     std::vector<UdpCommand> local;
     {
         std::lock_guard<std::mutex> lock(queueMutex);
         local.swap(queue);
     }
-
-    for (auto& cmd : local)
+    if (!local.empty())
+        lastCommand = std::chrono::steady_clock::now();
+    for (const auto& command : local)
     {
-        std::string response = handleCommand(cmd.data, space, view, window);
-        if (!response.empty())
-            sendReply(cmd.sender, cmd.senderPort, response);
+        // One command per line; the answers come back in the same order.
+        Packet packet{command.sender, command.senderPort, {}};
+        std::istringstream packetStream(command.data);
+        for (std::string line; std::getline(packetStream, line); )
+        {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (!line.empty()) packet.lines.push_back(line);
+        }
+        packets.push_back(std::move(packet));
     }
 
-    return !local.empty();
+    // Mouse and key commands take several drawn frames. What follows them waits.
+    if (packets.empty() || input::isBusy())
+        return false;
+
+    while (!packets.empty())
+    {
+        Packet& packet = packets.front();
+        const auto& lines = packet.lines;
+        std::string& response = packet.response;
+        bool deferred = false;
+        while (packet.next < lines.size())
+        {
+            const size_t i = packet.next++;
+            if (i > 0) response += '\n';
+
+            std::istringstream words(lines[i]);
+            std::string cmd, path;
+            words >> cmd;
+            if (cmd != "SHOT")
+            {
+                response += handleCommand(lines[i], space, view, window, gui);
+                if (input::isBusy())
+                    return true;
+                continue;
+            }
+
+            // The rest of the line is the path, so it may contain spaces.
+            std::getline(words >> std::ws, path);
+            if (path.empty())
+                response += "ERR missing path";
+            else if (i + 1 < lines.size())
+                response += "ERR SHOT must be the last command in a packet";
+            else
+            {
+                // Some layers redraw only every third frame.
+                shots.push_back({path, response, packet.sender, packet.senderPort, 4});
+                deferred = true;
+            }
+        }
+        if (!deferred && !lines.empty()) // also an empty answer, or the script waits for it
+            sendReply(packet.sender, packet.senderPort, response);
+        packets.pop_front();
+    }
+
+    return true;
+}
+
+void UdpCommandServer::saveShots(sf::RenderWindow& window)
+{
+    if (shots.empty())
+        return;
+
+    for (auto& shot : shots)
+        --shot.framesLeft;
+    if (std::none_of(shots.begin(), shots.end(), [](const PendingShot& s) { return s.framesLeft <= 0; }))
+        return;
+
+    const sf::Vector2u size = window.getSize();
+    sf::Texture frame;
+    const bool copied = frame.create(size.x, size.y);
+    if (copied)
+        frame.update(window);
+    const sf::Image image = copied ? frame.copyToImage() : sf::Image();
+
+    for (const auto& shot : shots)
+    {
+        if (shot.framesLeft > 0)
+            continue;
+        const bool saved = copied && image.saveToFile(shot.path);
+        sendReply(shot.sender, shot.senderPort, shot.reply + (saved
+            ? "OK " + std::to_string(size.x) + " " + std::to_string(size.y) + " " + shot.path
+            : "ERR cannot write " + shot.path));
+    }
+    std::erase_if(shots, [](const PendingShot& s) { return s.framesLeft <= 0; });
+}
+
+void UdpCommandServer::waitForCommand(std::chrono::milliseconds limit)
+{
+    if (!shots.empty() || !packets.empty())
+        return; // draw on, so the picture is taken and mouse actions are done
+    std::unique_lock<std::mutex> lock(queueMutex);
+    queueFilled.wait_for(lock, limit, [this] { return !queue.empty(); });
+}
+
+double UdpCommandServer::secondsSinceCommand() const
+{
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - lastCommand).count();
+}
+
+static std::string diagnosticsText()
+{
+    std::string out;
+    for (const auto& entry : diag::snapshot().entries)
+        if (entry.level != diag::Level::Info)
+            out += (out.empty() ? "" : "\n") + diag::formatEntry(entry);
+    return out.empty() ? "NONE" : out;
 }
 
 static std::string bodyTypeToString(BodyType type)
@@ -142,36 +264,6 @@ static bool parseSubType(const std::string& name, StellarSubType& out)
     return false;
 }
 
-static sf::Keyboard::Key parseKeyName(const std::string& name)
-{
-    if (name == "P") return sf::Keyboard::P;
-    if (name == "R") return sf::Keyboard::R;
-    if (name == "N") return sf::Keyboard::N;
-    if (name == "O") return sf::Keyboard::O;
-    if (name == "A") return sf::Keyboard::A;
-    if (name == "D") return sf::Keyboard::D;
-    if (name == "C") return sf::Keyboard::C;
-    if (name == "G") return sf::Keyboard::G;
-    if (name == "S") return sf::Keyboard::S;
-    if (name == "Q") return sf::Keyboard::Q;
-    if (name == "I") return sf::Keyboard::I;
-    if (name == "F") return sf::Keyboard::F;
-    if (name == "B") return sf::Keyboard::B;
-    if (name == "COMMA") return sf::Keyboard::Comma;
-    if (name == "PERIOD") return sf::Keyboard::Period;
-    if (name == "F1") return sf::Keyboard::F1;
-    if (name == "F2") return sf::Keyboard::F2;
-    if (name == "F3") return sf::Keyboard::F3;
-    if (name == "F4") return sf::Keyboard::F4;
-    if (name == "F5") return sf::Keyboard::F5;
-    if (name == "F6") return sf::Keyboard::F6;
-    if (name == "F7") return sf::Keyboard::F7;
-    if (name == "F8") return sf::Keyboard::F8;
-    if (name == "F9") return sf::Keyboard::F9;
-    if (name == "F10") return sf::Keyboard::F10;
-    return sf::Keyboard::Unknown;
-}
-
 // Trailing "[seconds] [ease]" arguments of the CAM moves.
 static bool parseCameraTiming(std::istringstream& iss, double& seconds, CameraEase& ease)
 {
@@ -191,6 +283,79 @@ static bool parseCameraTiming(std::istringstream& iss, double& seconds, CameraEa
     else if (token == "OUT") ease = CameraEase::OUT;
     else return false;
     return !(iss >> token);
+}
+
+// COMPOSE <id> <class name>  or  COMPOSE <id> rock=60 iron=40 [co2=95 n2=5] [core=5500 luck=0.9] [life_ocean=1.5 life_form=carbon]
+// Ingredients are shares and replace the old ones together; so do gases (kPa), and life in all places. Life without a
+// form has the one that suits the world.
+static std::string composeCommand(std::istringstream& iss, Space& space)
+{
+    int id;
+    if (!(iss >> id)) return "ERR invalid args";
+    Planet* body = space.findPlanetPtr(id);
+    if (!body) return "ERR not found";
+    if (body->isCompactRemnant()) return "ERR remnants have no composition";
+
+    std::string text;
+    std::getline(iss >> std::ws, text);
+    PlanetState planet = body->getPlanet();
+    if (const auto named = classFromName(text))
+    {
+        PlanetRules::makeOf(planet, *named);
+        body->remake(planet);
+        return std::string("OK ") + className(body->getWorldClass());
+    }
+
+    Composition parts;
+    std::array<double, PLACES> life{};
+    std::optional<Form> form;
+    bool newBody = false, newAir = false, newLife = false, any = false;
+    std::istringstream words(text);
+    for (std::string word; words >> word; any = true)
+    {
+        const size_t equals = word.find('=');
+        const std::string name = word.substr(0, equals);
+        std::istringstream number(equals == std::string::npos ? "" : word.substr(equals + 1));
+        double amount;
+        if (name == "life_form" && equals != std::string::npos)
+        {
+            const auto found = std::find(PlanetRules::FORM_NAMES.begin(), PlanetRules::FORM_NAMES.end(), word.substr(equals + 1));
+            if (found == PlanetRules::FORM_NAMES.end()) return "ERR unknown form of life " + word;
+            form = static_cast<Form>(found - PlanetRules::FORM_NAMES.begin());
+            continue;
+        }
+        if (!(number >> amount) || !number.eof() || !std::isfinite(amount) || amount < 0.0)
+            return "ERR expected a class name or name=amount, not " + word;
+        const auto indexIn = [&name](const auto& names, const std::string& prefix) {
+            for (size_t i = 0; i < names.size(); ++i)
+                if (prefix + names[i] == name) return static_cast<int>(i);
+            return -1;
+        };
+        if (const int part = indexIn(Composition::PART_NAMES, ""); part >= 0) parts.body[part] = amount, newBody = true;
+        else if (const int gas = indexIn(Composition::AIR_NAMES, ""); gas >= 0) parts.air[gas] = amount, newAir = true;
+        else if (const int place = indexIn(PlanetRules::PLACE_NAMES, "life_"); place >= 0) life[place] = std::min(amount, 3.0), newLife = true;
+        else if (name == "core") planet.core = amount;
+        else if (name == "luck") planet.luck = std::min(amount, 1.0);
+        else if (name == "life_light") planet.light = amount;
+        else return "ERR unknown ingredient " + name;
+    }
+    if (!any) return "ERR nothing given";
+    if (newBody && !parts.known()) return "ERR no ingredients";
+    if (newBody)
+    {
+        parts.normalize();
+        planet.made.body = parts.body;
+    }
+    if (newAir) planet.made.air = parts.air;
+    if (newLife)
+    {
+        planet.life = life;
+        planet.form = PlanetRules::formOf(planet);
+        if (planet.light <= 0.0) planet.light = body->getStarlight();
+    }
+    if (form) planet.form = *form;
+    body->remake(planet);
+    return std::string("OK ") + className(body->getWorldClass());
 }
 
 static std::string handleCameraCommand(std::istringstream& iss, Space& space, const sf::View& view)
@@ -282,8 +447,9 @@ static std::string handleCameraCommand(std::istringstream& iss, Space& space, co
     return "ERR unknown camera action";
 }
 
-std::string UdpCommandServer::handleCommand(const std::string& line, Space& space, sf::View& view, sf::RenderWindow& window)
+std::string UdpCommandServer::handleCommand(const std::string& line, Space& space, sf::View& view, sf::RenderWindow& window, tgui::Gui& gui)
 {
+    const simrng::StreamScope random(simrng::Stream::Simulation);
     std::istringstream iss(line);
     std::string cmd;
     iss >> cmd;
@@ -291,6 +457,60 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
     if (cmd == "PING")
     {
         return "PONG";
+    }
+    else if (cmd == "QUIT")
+    {
+        window.close();
+        return "OK";
+    }
+    else if (cmd == "MOUSE" || cmd == "KEYDOWN" || cmd == "KEYUP" || cmd == "KEYTAP" || cmd == "UI")
+    {
+        // Never in a normal game: nothing may take over the user's session.
+        if (!testmode::isEnabled())
+            return "ERR only in --test";
+        {
+            if (cmd != "UI")
+                return uicontrol::inputCommand(cmd, iss);
+            space.updateSpeedButtons(); // an earlier line of this packet may have changed what is lit
+            return uicontrol::uiCommand(iss, gui, space.config.show_gui);
+        }
+    }
+    else if (cmd == "WINDOW") // as when the player drags its edge
+    {
+        if (!testmode::isEnabled())
+            return "ERR only in --test";
+        unsigned int width, height;
+        if (!(iss >> width >> height) || width < 100 || height < 100 || width > 8000 || height > 8000)
+            return "ERR expected a width and a height of 100 to 8000";
+        window.setSize({ width, height });
+        input::queueResize({ width, height });
+        return "OK";
+    }
+    else if (cmd == "METRICS")
+    {
+        return space.metricsJson();
+    }
+    else if (cmd == "OBJECT")
+    {
+        int id;
+        if (!(iss >> id))
+            return "ERR invalid args";
+        const Planet* p = space.findPlanetPtr(id);
+        return p ? space.objectJson(*p) : "ERR not found";
+    }
+    else if (cmd == "LAGRANGE")
+    {
+        return space.lagrangeJson();
+    }
+    else if (cmd == "HISTORY")
+    {
+        int since = 0;
+        iss >> since;
+        return space.historyJson(since);
+    }
+    else if (cmd == "ERRORS")
+    {
+        return diagnosticsText();
     }
     else if (cmd == "ADD")
     {
@@ -301,6 +521,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         Planet p(mass, x, y, xv, yv);
 
         // Optional type override: ADD <x> <y> <xv> <yv> <mass> [TYPE]
+        bool solid = false;
         std::string typeName;
         if (iss >> typeName)
         {
@@ -308,7 +529,14 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
             if (!parseBodyType(typeName, type))
                 return "ERR unknown type";
             p.setType(type);
-            p.updateRadiAndType();
+            solid = type <= TERRESTRIAL && mass >= TERRESTRIALLIMIT;
+            if (solid) // the mass alone would make it a giant or a star: it is made of what such worlds are made of
+            {
+                p.setFuel(0.0);
+                p.setTemp(0.0);
+            }
+            else
+                p.updateRadiAndType();
             // Force-seed remnant temperatures: masses that initially classify as
             // STAR/BROWNDWARF already have a non-zero temperature, which the
             // conditional (<1 K) initialization would leave unchanged.
@@ -326,7 +554,13 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         }
 
         int id = space.addPlanet(std::move(p));
+        if (Planet* added = solid ? space.findPlanetPtr(id) : nullptr)
+            added->remake(added->getPlanet());
         return "OK " + std::to_string(id);
+    }
+    else if (cmd == "COMPOSE")
+    {
+        return composeCommand(iss, space);
     }
     else if (cmd == "REMOVE")
     {
@@ -376,7 +610,7 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (!(iss >> keyName))
             return "ERR invalid args";
 
-        sf::Keyboard::Key key = parseKeyName(keyName);
+        sf::Keyboard::Key key = input::keyFromName(keyName);
         if (key == sf::Keyboard::Unknown)
             return "ERR unknown key";
 
@@ -442,6 +676,32 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         }
         return "OK " + std::to_string(space.getPlanets().size());
     }
+    else if (cmd == "SCENARIO")
+    {
+        std::string name;
+        std::getline(iss >> std::ws, name);
+        if (name == "FOLDER") // of the player's own scenarios
+        {
+            const auto folder = playerScenarioFolder().u8string();
+            return std::string(folder.begin(), folder.end());
+        }
+        if (name.starts_with("SAVE "))
+        {
+            const bool replace = name.starts_with("SAVE REPLACE ");
+            std::string err;
+            return space.saveScenario(name.substr(replace ? 13 : 5), "", view, replace, err) == Space::ScenarioSave::Saved
+                ? "OK" : "ERR " + err;
+        }
+        const std::vector<Scenario> scenarios = readScenarios();
+        if (name == "LIST")
+            return scenarioListJson(scenarios);
+        const Scenario* scenario = findScenario(scenarios, name);
+        if (!scenario)
+            return "ERR no such scenario";
+        std::string err;
+        return space.startScenario(*scenario, view, err)
+            ? "OK " + std::to_string(space.getPlanets().size()) : "ERR " + err;
+    }
     else if (cmd == "CAM")
     {
         return handleCameraCommand(iss, space, view);
@@ -502,11 +762,14 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         auto& c = space.config;
         if (key == "gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.gravity_enabled = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "heat") { int v; if (!(iss >> v)) return "ERR missing value"; c.heat_enabled = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "clouds" && testmode::isEnabled()) { int v; if (!(iss >> v)) return "ERR missing value"; testmode::showClouds(v != 0); return "OK"; }
         if (key == "bloom") { int v; if (!(iss >> v)) return "ERR missing value"; c.bloom_enabled = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "gui") { int v; if (!(iss >> v)) return "ERR missing value"; c.show_gui = (v != 0); return "OK"; }
         if (key == "system_insight") { int v; if (!(iss >> v)) return "ERR missing value"; c.system_insight = (v != 0); return "OK"; }
         if (key == "autobound") { int v; if (!(iss >> v)) return "ERR missing value"; c.autobound = (v != 0); space.saveOptions(); return "OK"; }
-        if (key == "fuel_burn") { double v; if (!(iss >> v)) return "ERR missing value"; c.fuel_burn_rate = v; space.saveOptions(); return "OK"; }
+        if (key == "fuel_burn") { double v; if (!(iss >> v)) return "ERR missing value"; c.fuel_burn_rate = std::clamp(v, 0.0, FUEL_BURN_MAX); space.saveOptions(); return "OK"; }
+        if (key == "life_rate") { double v; if (!(iss >> v)) return "ERR missing value"; c.life_rate = std::clamp(v, 0.0, LIFE_RATE_MAX); space.saveOptions(); return "OK"; }
+        if (key == "autobound_size") { double v; if (!(iss >> v)) return "ERR missing value"; c.autobound_size = autoboundSize(v); space.saveOptions(); return "OK"; }
         if (key == "layer_gravity") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "layer_temp" || key == "layer_temperature") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_temperature = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "layer_gravity_vectors" || key == "layer_grav_vectors") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_gravity_vectors = (v != 0); space.saveOptions(); return "OK"; }
@@ -515,6 +778,9 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "viz_density") { int v; if (!(iss >> v) || v < VIZ_DENSITY_MIN || v > VIZ_DENSITY_MAX) return "ERR range 0..100"; c.viz_density = v; space.saveOptions(); return "OK"; }
         if (key == "layer_trails") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_trails = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "layer_habitability") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_habitability = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "layer_orbit") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_orbit = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "layer_roche") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_roche = (v != 0); space.saveOptions(); return "OK"; }
+        if (key == "layer_lagrange") { int v; if (!(iss >> v)) return "ERR missing value"; c.layer_lagrange = (v != 0); space.saveOptions(); return "OK"; }
         if (key == "temperature_unit") { int v; if (!(iss >> v) || v < 0 || v > 2) return "ERR range 0..2"; c.temperature_unit = v; space.saveOptions(); return "OK"; }
         if (key == "max_particles") { int v; if (!(iss >> v) || v < MAX_PARTICLES_MIN || v > MAX_PARTICLES_MAX) return "ERR range 0..20000"; c.max_particles = v; space.saveOptions(); return "OK"; }
         if (key == "timestep") { float v; if (!(iss >> v)) return "ERR missing value"; c.timestep_slider_value = v; return "OK"; }
@@ -540,6 +806,8 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "gui") return std::to_string(c.show_gui ? 1 : 0);
         if (key == "system_insight") return std::to_string(c.system_insight ? 1 : 0);
         if (key == "autobound") return std::to_string(c.autobound ? 1 : 0);
+        if (key == "autobound_size") return std::to_string(c.autobound_size);
+        if (key == "life_rate") { std::ostringstream out; out << c.life_rate; return out.str(); }
         if (key == "fuel_burn") { std::ostringstream out; out << c.fuel_burn_rate; return out.str(); }
         if (key == "layer_gravity") return std::to_string(c.layer_gravity ? 1 : 0);
         if (key == "layer_temp" || key == "layer_temperature") return std::to_string(c.layer_temperature ? 1 : 0);
@@ -548,6 +816,9 @@ std::string UdpCommandServer::handleCommand(const std::string& line, Space& spac
         if (key == "viz_density") return std::to_string(c.viz_density);
         if (key == "layer_trails") return std::to_string(c.layer_trails ? 1 : 0);
         if (key == "layer_habitability") return std::to_string(c.layer_habitability ? 1 : 0);
+        if (key == "layer_orbit") return std::to_string(c.layer_orbit ? 1 : 0);
+        if (key == "layer_roche") return std::to_string(c.layer_roche ? 1 : 0);
+        if (key == "layer_lagrange") return std::to_string(c.layer_lagrange ? 1 : 0);
         if (key == "temperature_unit") return std::to_string(c.temperature_unit);
         if (key == "max_particles") return std::to_string(c.max_particles);
         if (key == "timestep") { std::ostringstream out; out << c.timestep_slider_value; return out.str(); }

@@ -1,27 +1,80 @@
 GRAVITY SIMULATOR - WORKBOARD (local Azure DevOps-style backlog)
-Branch: feature/v1.4        Last updated: 2026-12-27
-States: IN_PROGRESS | READY_NEXT | PLANNED | REQUESTED | DESIGN | DONE | BLOCKED
+Branch: feature/v1.5        Last updated: 2026-12-30
+States: IN_PROGRESS | PAUSED | BUILT (waits for the user's play test) | READY_NEXT | PLANNED | REQUESTED | DESIGN | DONE | BLOCKED
 Each line links to a detailed PBI file in this folder.
-Order: current v1.4 polish -> trailer -> split space.cpp -> backlog.
+Order: planet-port -> clean-up -> trailer -> release.
+Stopped 2026-12-31: go on with continue-here.md
 
-=== CURRENT / ACTIVE ============================================================
-[IN_PROGRESS] trailer-v14 Release trailer v1.4: scene planning locked, first-pass 1920x1080@60 footage collection + scaffolding -> trailer-plan.md
-[IN_PROGRESS] v1.4-rel    1.4 release checklist (all v1.4 code polish done; trailer capture now, then PR/installers/notes) -> release-1.4.md
+=== v1.5, ROUND 1 ===============================================================
 
-=== NEXT ========================================================================
-[READY_NEXT]  (none — trailer capture running; branch feature/v1.4-release pushed for PR)
+=== v1.5, ROUND 2 (after the split) =============================================
 
-=== AFTER TRAILER ===============================================================
-[PLANNED]     space-split Split up space.cpp (first extraction: colony.h / colony.cpp, then UI/persistence/generation/render) -> space-split.md
+=== v1.5, ROUND 3 ===============================================================
+
+=== v1.5: LAST FEATURES, CLEAN-UP AND TRAILER (user, 2026-12-29) ===============
+[DONE]        planet-port   Living planets in the game, on branch v15/planets; test version in play_planets/, merge after the user's yes -> planet-port.md
+[DONE]        life-forms    Forms of life, chance of life, asteroids that carry life -> life-forms.md
+[DONE]        irregular     Asteroids and other small bodies are lumpy instead of round -> irregular-shapes.md
+[DONE]        impacts       More dust, thrown up from the point of contact, when bodies collide -> impacts.md
+[DONE]        mass-limits   Asteroid below 5, rocky to 20, terrestrial to 120 -> mass-limits.md
+[DONE]        contacts      Bodies collide slightly inside each other -> impacts.md
+[DONE]        density       Size of a world depends on what it is made of -> density.md
+[DONE]        info-texts    No texts that contradict their rows -> info-texts.md
+[PAUSED]      crash         Seen twice in hidden test games, not reproduced -> crash-0xC000041D.md
+[DONE]        clouds        Clouds on worlds with air, slight effect on climate, row Gravity -> clouds.md
+[DONE]        one-type      One rule for what an object is, gas clouds -> one-type-system.md, type-transitions.md
+[DONE]        cloud-feeding Trial: gas clouds become part of close objects; merged into v15/planets, speed stays -> cloud-feeding.md
+[DONE]        proto-systems Recipe B (found by a search) goes into the tool -> proto-systems.md
+[DONE]        speed-buttons Pause, slow, play, fast, fastest instead of the timestep slider -> speed-buttons.md
+[DONE]        info-click    Small objects are easier to hit with the Info tool (12 pixels), in v15/planets and play_planets
+[DONE]        trailer-1.5   Final: trailer_1.5_new9.mp4; published only when the user says so -> trailer-1.5.md
+[DONE]        world-texts   Plain texts about worlds, nothing about the real world -> world-texts.md, info-texts.md
+[PLANNED]     release-1.5   Clean-up, review, tests, installers, notes -> release-1.5.md
+
+=== v1.6 (user, 2026-12-29: improved "civ tech") ================================
+[DESIGN]      v1.6-plan     All of 1.6 as one design, ten questions for the user -> v1.6-plan.md
+[BUILT]       groundwork    Cheaper dust and trails, nothing visible; joined into v15/planets for 1.5 (user, 2026-12-31) -> v1.6-plan.md
+[PLANNED]     civ-tech      From single cells to interplanetary weapons: tech, government, population, living standard -> civ-tech-tree.md
+[PLANNED]     civ-battles   Civilizations fight each other: missiles, nukes, death ray -> civ-battles.md
+[DESIGN]      viewports     Small windows that keep an object in sight while you look around -> viewports.md
+[DESIGN]      info-windows  Several Object Info windows (pin), one kind of window with the viewports -> info-windows.md
+[PLANNED]     heat-effects  Hot worlds boil, trail gas and lose mass; gas giants stripped -> heat-effects.md
 
 === BACKLOG =====================================================================
-[DESIGN]      temp-model  Holistic layered temperature model (core/surface/climate, no floor; companion to remnant-hz) -> temperature-model.md
+[PLANNED]     performance   Drawing many bodies, dust against many bodies, faster gravity -> performance.md
+[DESIGN]      temp-model    Holistic layered temperature model (core/surface/climate, no floor; companion to remnant-hz) -> temperature-model.md
 
 === DONE ========================================================================
+[DONE]        play-test-3   Generated systems stay inside the circle; one scenario, Sol (part of planet-port) -> play-test-3.md
+[DONE]        composition   Worlds and atmospheres made of ingredients (part of planet-port) -> planet-composition.md
+[DONE]        life-types    Kinds of life by kind of world (part of planet-port) -> life-and-planets.md
+[DONE]        first-step    Right first step for new and loaded bodies, and after mergers and removals -> first-step.md
+[DONE]        lagrange-chk  Experiments: the Lagrange points shown are the mathematical ones -> lagrange-check.md
+[DONE]        play-test-2   Menus (bound size, fuel burn 10x, own scenarios) and more light when a small star is torn apart -> play-test-2.md
+[DONE]        moving-systems Hold Ctrl while dragging H or G to give the system a speed -> moving-systems.md
+[DONE]        breakup-gap   A bursting body, its pieces, dust and streams are one torn shape -> roche-fixes.md
+[DONE]        gfx-effects   Black holes, supernovae, one trail system -> graphics-effects.md
+[DONE]        play-fixes    Hotkeys, Auto Bound off by default, danger areas of all bodies while placing -> play-test-fixes.md
+[DONE]        roche-fixes   The Roche limit no longer jumps while a body sheds; stretching is smooth and saved -> roche-fixes.md
+[DONE]        roche-layer   Roche limit layer: a hatched danger area around the heavy body -> roche-layer.md
+[DONE]        orbit-layer   Orbit of the selected body as a layer -> orbit-layer.md
+[DONE]        scenarios     Scenario menu (built-in and own folders, save as scenario), incl. a recreation of the solar system -> scenario-menu.md
+[DONE]        roche         Roche limit rework: tidal heating, shedding, breakup -> roche-rework.md
+[DONE]        gfx-light     Smooth edges and light, lit planets, hot worlds -> graphics-light.md
+[DONE]        lagrange      Lagrange point layer, L1-L5 of the selected body and what it orbits -> lagrange-points.md
+[DONE]        space-split   Split up space.cpp -> space-split.md
+[DONE]        trailer-dir   One top-level trailer folder -> trailer-folder.md
+[DONE]        ui-control    UDP MOUSE/KEYDOWN/UI commands and interface tests -> ui-control.md
+[DONE]        tests         Unit, physics, scenario and repeatability tests, run.py -> v1.5-tests.md
+[DONE]        fast-builds   Parallel builds, shared game library, precompiled headers -> v1.5-fast-builds.md
+[DONE]        test-bench    Hidden test mode, UDP readouts, in-game screenshots, Python client -> v1.5-test-bench.md
+[DONE]        cleanup       Old benchmark and AI tooling replaced by tests/ -> cleanup.md
+[DONE]        trailer-v14   Release trailer v1.4 (published) -> trailer-plan.md
+[DONE]        v1.4-rel      1.4 release: tag v1.4.0, installers, notes (published 2026-12-27) -> release-1.4.md
 [DONE]        magnetar-roche Magnetar 10x magnetic Roche limit + purple ring (sim/predictor/preview/Object Info) -> magnetar-roche.md
-[DONE]        object-info Object Info rework: fixed width, aligned rows, educational descriptions (no type repetition) -> object-info.md
-[DONE]        remnant-hz  Slow remnant cooling + habitable zones for white dwarfs/neutron stars/pulsars -> remnant-habitable-zones.md
-[DONE]        diagnostics In-app error/warning reporting + console toggle (in-memory only, NO log file) -> error-reporting.md
-[DONE]        sysgen      Improved "Generate system" tool (habitable world, stability, moons, asteroid belt) -> system-generation.md
-[DONE]        viz-layers  Visualization layer system (6 layers + compact indicator) -> visualization-layers.md
-[DONE]        insight     System Visualizer implemented as System Insight panel -> system-visualizer.md
+[DONE]        object-info   Object Info rework: fixed width, aligned rows, educational descriptions (no type repetition) -> object-info.md
+[DONE]        remnant-hz    Slow remnant cooling + habitable zones for white dwarfs/neutron stars/pulsars -> remnant-habitable-zones.md
+[DONE]        diagnostics   In-app error/warning reporting + console toggle (in-memory only, NO log file) -> error-reporting.md
+[DONE]        sysgen        Improved "Generate system" tool (habitable world, stability, moons, asteroid belt) -> system-generation.md
+[DONE]        viz-layers    Visualization layer system (6 layers + compact indicator) -> visualization-layers.md
+[DONE]        insight       System Visualizer implemented as System Insight panel -> system-visualizer.md
