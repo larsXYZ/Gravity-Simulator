@@ -513,6 +513,36 @@ def swelling(version, fuel=26000.0, before=3.2):
 swelling("E3")
 
 
+def growing(version, fuel=31500.0, burn=10.0, before=3.2, faster=1.0):
+    """E3 without its steps (cut new8): one swell that gets faster and faster up to the burst. The size on the screen, with the movement of the camera, is an exponential curve (times e in 1/faster
+    seconds); the steps of simulated time follow from the radius the game gives the star at each time. The star has its full size when a tenth of its fuel is left: that last part runs within the picture of
+    the burst. Fuel burns at 10x, the most the option allows: the star then has no time to heat up to 10,000 K while it is small (white) and to cool down when it is large (gold), as in E3."""
+    file = f"v_10_supernova_{version}.json"
+    def change(d, by): by["Sun"].update(fuel=fuel); d["config"]["fuel_burn_rate"] = burn
+    BUILD.append(lambda: edit("v_10_supernova_E.json", file, change))
+    def take(f):
+        star = lambda: (lambda r: json.loads(r) if r.startswith("{") else None)(f.ask("OBJECT 0")); width = lambda t: path(t, [(0, 1520), (before, 1250), (before + 2, 2300), (before + 4, 2600)], log=True)
+        f.scene(SC / file, .5); f.cmd("STEP 1"); curve = [(0, star()["radius"])]; alive = True      # the radius is right from the first update on
+        while alive:      # many updates in one packet, or each waits for a picture
+            for r in f.ask("\n".join(["STEP 1", "OBJECT 0"] * 50)).split("\n")[1::2]:
+                o = json.loads(r) if r.startswith("{") else {}; alive = alive and o.get("type") == "STAR"
+                if alive: curve.append((len(curve) * .5, o["radius"]))
+        D = len(curve) * .5; full = max(r for _, r in curve); grown = [c for c in curve[1:] if c[1] < full - 1e-6]; T, R = zip(*grown); a, b = R[0] / width(0), full / width(before)
+        size = lambda t: (a + (b - a) * (math.exp(faster * t) - 1) / (math.exp(faster * before) - 1)) * width(t); when = lambda t: float(np.interp(size(t), R, T)); last = round(before * FPS) - 1      # the picture of the burst
+        f.scene(SC / file, .5); f.cmd("STEP 1"); gone = [when(0)]
+        def frame(t, o):
+            n = round(t * FPS); cam = f.at((0, 0), width(t), .55, .45)
+            if n == last + 1 and o[0] and o[0]["fuel"] > 0: raise RuntimeError("the star did not burst in its picture")      # the body itself is gone one update after the flash
+            if n > last: f.mark("death"); return 10, cam
+            if n == last: f.batch([f"SET timestep {(D - gone[0] - 5) / 5:.5f}", "STEP 5"]); return 10, cam
+            step = when((n + 1) / FPS) - gone[0]; gone[0] += step; return updates(step), cam
+        f.film("shot10_supernova", before + 4, frame, [0])
+    JOBS["10_supernova", version] = take, None
+
+
+growing("E4")
+
+
 # ---------------------------------------------------------------- 11: layers
 
 def lined(version, build_, big, small, stands, sizes, step=1.7):

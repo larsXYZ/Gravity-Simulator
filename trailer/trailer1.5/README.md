@@ -100,3 +100,8 @@ In 13F-H the title is typed letter by letter in the second hidden game, by messa
   1.7 s (at most 2% of it from one picture to the next, in 1F all at once), and time speeds up 0.25 s later but to 205 instead of 190, so that the land turns green and the lights come on at the same moments.
   The other takes have no such jump and stay; 9K2 filmed with this game would show seas and clouds on a world that already glows. `TRAILER_GAME` must be set for every command: without it the old `film_final` is used.
   `cut.py --name NAME [--preview] --pick "1F2 2D2 3F3 4F3 5K3 6H3 7E2 8F 9K2 10a- 10bE3 11A2 12A2 13K 14D2 15H3 16P 17C4"`
+- **The star grows in one swell** (`trailer_1.5_new8.mp4`, game `captures/film_15d`): new7 with `10bE4` instead of `10bE3`; all other takes, cuts and the music are the same. 10bE4 (`growing` in `versions.py`) is the star and
+  camera of 10bE3 without the steps: the take first measures the radius of the star over simulated time and then chooses the steps so that its size on the screen is an exponential curve, 130 to 403 pixels in the 2.7 s before the burst.
+  The star has its full size when a tenth of its fuel is left; that last part (240 time units) runs within the picture of the burst. The white flare of 10bE3: the fusion of a dying star grows up to 16 times while it is still small
+  and cannot give off the heat (10,000 K), then the large surface cools it to 5,300 K. With the fuel option at 10x (`fuel_burn_rate` in the scene) there is no time for that: 5,200 to 6,850 K, from gold slowly to a warm white.
+  `cut.py --name NAME [--preview] --pick "1F2 2D2 3F3 4F3 5K3 6H3 7E2 8F 9K2 10a- 10bE4 11A2 12A2 13K 14D2 15H3 16P 17C4"`
